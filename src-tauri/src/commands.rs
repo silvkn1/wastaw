@@ -301,7 +301,7 @@ struct BackupAccount {
     name: String,
     order: u32,
 }
-const BACKUP_APP: &str = "whatRust";
+const BACKUP_APP: &str = "Whatlas";
 const BACKUP_MAX_BYTES: u64 = 1 << 20;
 const ACCOUNT_NAME_MAX: usize = 64;
 /// Current backup schema. Backups from before the field existed are schema 1;
@@ -387,7 +387,7 @@ pub async fn export_backup(window: tauri::Webview, app: tauri::AppHandle) -> Res
         .file()
         .set_title(tr("Salvar backup do Whatlas"))
         .add_filter("JSON", &["json"])
-        .set_file_name("whatrust-backup.json")
+        .set_file_name("whatlas-backup.json")
         .set_parent(&window.window())
         .blocking_save_file()
     else {

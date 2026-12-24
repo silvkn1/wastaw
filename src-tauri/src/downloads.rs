@@ -178,7 +178,7 @@ pub fn validate_dir(dir: &Path) -> Result<(), String> {
     if !dir.is_dir() {
         return Err(tr("A pasta não existe.").into_owned());
     }
-    let probe = dir.join(format!(".whatrust-write-test-{}", std::process::id()));
+    let probe = dir.join(format!(".whatlas-write-test-{}", std::process::id()));
     match std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -781,7 +781,7 @@ fn path_starts_with(path: &Path, base: &Path) -> bool {
 /// and the dialog runs afterwards, off that callback, when the file is complete.
 #[cfg(any(windows, test))]
 pub fn staging_dir() -> PathBuf {
-    normalize_existing_or_parent(&std::env::temp_dir().join("whatrust-downloads"))
+    normalize_existing_or_parent(&std::env::temp_dir().join("whatlas-downloads"))
 }
 
 /// A fresh, empty folder under [`staging_dir`] for one download, with the
@@ -1156,7 +1156,7 @@ mod tests {
 
             // Raw std::env::temp_dir() (which may be an 8.3 short path like HYPEAM~1).
             let raw_short = std::env::temp_dir()
-                .join("whatrust-downloads")
+                .join("whatlas-downloads")
                 .join(p.parent().unwrap().file_name().unwrap())
                 .join("check.bin");
             assert!(

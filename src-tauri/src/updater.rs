@@ -624,7 +624,7 @@ pub struct Plan {
 
 /// Is `dir` somewhere we can create files?
 pub fn dir_writable(dir: &Path) -> bool {
-    let probe = dir.join(format!(".whatrust-write-test-{}", std::process::id()));
+    let probe = dir.join(format!(".whatlas-write-test-{}", std::process::id()));
     let ok = std::fs::File::create(&probe).is_ok();
     let _ = std::fs::remove_file(&probe);
     ok
@@ -695,7 +695,7 @@ fn private_dir() -> std::io::Result<PathBuf> {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    let dir = std::env::temp_dir().join(format!("whatrust-update-{}-{nanos}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("whatlas-update-{}-{nanos}", std::process::id()));
     std::fs::DirBuilder::new().mode(0o700).create(&dir)?;
     Ok(dir)
 }
@@ -706,7 +706,7 @@ fn private_dir() -> std::io::Result<PathBuf> {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    let dir = std::env::temp_dir().join(format!("whatrust-update-{}-{nanos}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("whatlas-update-{}-{nanos}", std::process::id()));
     std::fs::create_dir(&dir)?;
     Ok(dir)
 }
@@ -720,7 +720,7 @@ pub fn clean_stale() {
         let stale = e
             .file_name()
             .to_string_lossy()
-            .starts_with("whatrust-update-")
+            .starts_with("whatlas-update-")
             && e.metadata()
                 .and_then(|m| m.modified())
                 .ok()
@@ -750,7 +750,7 @@ pub fn fetch(
     // Ask for the checksum first: a release that cannot be verified is not downloaded at all.
     let want = expected_checksum(net, release, &plan.asset.name)?;
     let (dir, part, final_path, cleanup) = match &plan.dest {
-        Dest::Beside(d) => (d.clone(), d.join(".whatrust-update.part"), None, None),
+        Dest::Beside(d) => (d.clone(), d.join(".whatlas-update.part"), None, None),
         Dest::Downloads(d) => (
             d.clone(),
             d.join(format!(".{}.part", plan.asset.name)),
@@ -893,7 +893,7 @@ fn swap_bundle(new_app: &Path, bundle: &Path) -> Res<()> {
     let parent = bundle
         .parent()
         .ok_or_else(|| err(Kind::Io, tr("Caminho do aplicativo inválido.")))?;
-    let old = parent.join(format!(".whatrust-old-{}.app", std::process::id()));
+    let old = parent.join(format!(".whatlas-old-{}.app", std::process::id()));
     let _ = std::fs::remove_dir_all(&old);
     std::fs::rename(bundle, &old).map_err(|e| {
         err(
@@ -930,7 +930,7 @@ fn apply_mac_tar(staged: &Staged, bundle: &Path) -> Res<Outcome> {
     let parent = bundle
         .parent()
         .ok_or_else(|| err(Kind::Io, tr("Caminho do aplicativo inválido.")))?;
-    let work = parent.join(format!(".whatrust-update-{}", std::process::id()));
+    let work = parent.join(format!(".whatlas-update-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&work);
     std::fs::create_dir_all(&work)
         .map_err(|e| err(Kind::Io, format!("{}: {e}", work.display())))?;
@@ -1718,7 +1718,7 @@ mod tests {
             .unwrap()
             .flatten()
             .map(|e| e.file_name().to_string_lossy().into_owned())
-            .filter(|n| n.starts_with(".whatrust"))
+            .filter(|n| n.starts_with(".whatlas"))
             .collect()
     }
 
@@ -1892,7 +1892,7 @@ mod tests {
             .filter(|e| {
                 e.file_name()
                     .to_string_lossy()
-                    .starts_with("whatrust-update-")
+                    .starts_with("whatlas-update-")
             })
             .filter(|e| e.path().join(name).exists())
             .collect();
