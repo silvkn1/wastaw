@@ -37,10 +37,6 @@ pub const FLATPAK_COMMAND: &str =
     "curl -fsSL https://raw.githubusercontent.com/silvkn1/wastaw/master/install-flatpak.sh | sh";
 const ASSET_PREFIX: &str = "https://github.com/silvkn1/wastaw/releases/download/";
 const NOTES_LIMIT: usize = 60_000;
-/// Wastaw has not published a release yet. Turn this on in the first release itself:
-/// a build without it never hears of the next one. The background check also needs the
-/// `auto_update_check` setting, which is off by default in this fork.
-const CHECKS_ENABLED: bool = false;
 
 // ---- errors ---------------------------------------------------------------------------------
 
@@ -434,12 +430,6 @@ fn feed() -> (String, bool) {
     }
 }
 
-/// Whether releases are looked for at all. A feed override turns it on, so the
-/// updater can be tried before the first release.
-pub fn checks_enabled() -> bool {
-    CHECKS_ENABLED || feed().1
-}
-
 /// A path or `file://` URL, else `None` (a real URL).
 fn local_path(url: &str) -> Option<PathBuf> {
     if let Some(p) = url.strip_prefix("file://") {
@@ -515,10 +505,6 @@ pub(crate) fn fetch_text(net: &Net, url: &str) -> Res<String> {
 
 /// The newest published release.
 pub fn fetch_latest(net: &Net) -> Res<Release> {
-    let no_release = || err(Kind::NoAsset, tr("Nenhuma versão publicada encontrada."));
-    if !checks_enabled() {
-        return Err(no_release());
-    }
     let (url, _) = feed();
     let text = fetch_text(net, &url)?;
     let v: Value = serde_json::from_str(&text).map_err(|e| {
@@ -527,7 +513,7 @@ pub fn fetch_latest(net: &Net) -> Res<Release> {
             trf("Resposta inesperada do GitHub: {0}", &[&e]),
         )
     })?;
-    parse_release(&v).ok_or_else(no_release)
+    parse_release(&v).ok_or_else(|| err(Kind::NoAsset, tr("Nenhuma versão publicada encontrada.")))
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -2608,7 +2594,7 @@ mod tests {
     }
 
     #[test]
-    fn before_the_first_release_no_check_leaves_this_machine() {
+    fn a_plain_build_asks_github_for_the_newest_release() {
         let _g = env_lock();
         std::env::remove_var(FEED_ENV);
         let (port, rx) = fake_http_proxy("", false);
@@ -2616,9 +2602,14 @@ mod tests {
             proxy: Some(format!("http://127.0.0.1:{port}")),
         };
         let r = fetch_latest(&net);
-        let sent = rx.recv_timeout(Duration::from_millis(200));
-        assert!(sent.is_err(), "a request was sent: {sent:?}");
-        assert_eq!(r.unwrap_err().kind, Kind::NoAsset);
+        let heads = rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the proxy saw a request");
+        assert!(
+            heads[0].starts_with("CONNECT api.github.com:443 "),
+            "{heads:?}"
+        );
+        assert_eq!(r.unwrap_err().kind, Kind::Network);
     }
 
     // ---- the real thing, opt-in ----

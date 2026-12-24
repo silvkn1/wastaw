@@ -3,15 +3,12 @@
 //! notification and a tray item when a newer release exists, optional automatic
 //! installation, and the status the Settings → Updates page shows.
 //!
-//! Two switches in Settings control it: "Check for updates automatically" and
-//! "Install updates automatically", both off by default in this fork. The second
-//! only acts where no password is needed: AppImage and macOS bundles are
-//! replaced in place and take effect on the next start; a Windows installer is
-//! downloaded and verified in the background and runs when the user clicks
-//! "Restart and install", because it restarts the app.
-//!
-//! Until the first Wastaw release nothing is checked, whatever the switches say,
-//! unless a feed override is set (see `updater::checks_enabled`).
+//! Two switches in Settings control it: "Check for updates automatically" (on
+//! by default) and "Install updates automatically" (off by default in this
+//! fork). The second only acts where no password is needed: AppImage and macOS
+//! bundles are replaced in place and take effect on the next start; a Windows
+//! installer is downloaded and verified in the background and runs when the
+//! user clicks "Restart and install", because it restarts the app.
 //!
 //! The only hosts contacted are api.github.com (the release feed) and github.com
 //! (the assets), through the proxy chosen in Settings → Network.
@@ -148,7 +145,6 @@ pub fn status_json(app: &AppHandle) -> Value {
         .as_ref()
         .map(|r| updater::plan(m, r, updater::Arch::current(), std::path::Path::new("")).is_ok());
     json!({
-        "enabled": updater::checks_enabled(),
         "current": env!("CARGO_PKG_VERSION"),
         "state": s.state,
         "newer": s.latest.as_ref().is_some_and(|r| r.version > updater::current_version()),
@@ -192,9 +188,6 @@ fn publish(app: &AppHandle) {
 
 /// Ask GitHub for the newest release. Returns the newer release, if any.
 fn check(app: &AppHandle) -> Option<Release> {
-    if !updater::checks_enabled() {
-        return None;
-    }
     if BUSY.swap(true, Ordering::SeqCst) {
         return None;
     }

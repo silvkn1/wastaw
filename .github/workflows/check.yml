@@ -97,9 +97,6 @@ jobs:
       - name: release-notes renderer tests (HTML in a release body stays text)
         run: node settings-ui/notes.test.mjs
 
-      - name: update page tests (checks turned off until the first release)
-        run: node --test settings-ui/updates.test.mjs
-
       - name: notification-chime suppression tests
         run: node --test tests/suppress-web-notification-sounds.test.js
 

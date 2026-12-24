@@ -71,8 +71,7 @@ pub struct Settings {
     pub proxy_host: String,
     pub proxy_port: u32,
     /// Look for a newer release on GitHub shortly after start and every six
-    /// hours (api.github.com). Off by default in this fork until it publishes
-    /// its own releases.
+    /// hours (api.github.com). On by default.
     pub auto_update_check: bool,
     /// Download and install a newer release without asking, where that needs no
     /// password (AppImage, macOS app: replaced in place; Windows: downloaded and
@@ -158,7 +157,7 @@ impl Default for Settings {
             proxy_mode: crate::proxy::MODE_OFF.to_string(),
             proxy_host: String::new(),
             proxy_port: 0,
-            auto_update_check: false,
+            auto_update_check: true,
             auto_update_install: false,
             title_bar: crate::decorations::AUTO.to_string(),
             theme: crate::theme::SYSTEM.to_string(),
@@ -614,7 +613,7 @@ mod tests {
             !s.auto_update_install,
             "installing unasked is opt-in in this fork"
         );
-        assert!(!s.auto_update_check, "this fork has no releases yet");
+        assert!(s.auto_update_check, "looking for updates is on by default");
         let blank = Settings {
             download_dir: Some("  ".into()),
             ..Settings::default()
