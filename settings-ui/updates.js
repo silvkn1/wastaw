@@ -37,7 +37,10 @@
     $("upd_method").textContent = m.label;
     $("upd_last").textContent = when(s.lastCheck);
     $("auto_update_install_subtitle").textContent = autoInstallNote(m);
-    $("upd_check").disabled = ["checking", "downloading", "installing", "handoff"].includes(s.state);
+    const off = !s.enabled;
+    $("upd_check").disabled = off || ["checking", "downloading", "installing", "handoff"].includes(s.state);
+    $("auto_update_check").disabled = off;
+    $("auto_update_install").disabled = off;
 
     const v = s.latest ? s.latest.version : "";
     let title = "";
@@ -95,6 +98,10 @@
     // A message from the backend for a type that cannot install (and the opened path).
     if (s.state === "opened" && s.opened) message += " " + s.opened;
     if (m.needsPassword && install) message = t("Pede sua senha de administrador ao instalar.");
+    if (off) {
+      title = t("A verificação de atualizações está desativada");
+      message = t("O Whatlas ainda não publicou nenhuma versão.");
+    }
 
     show("upd_panel", !!title);
     $("upd_title").textContent = title;

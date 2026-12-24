@@ -87,6 +87,7 @@ select option { background: var(--bg); color: var(--fg); }
 .switch:checked { background: var(--green); }
 .switch:checked::before { transform: translateX(16px); }
 [dir=rtl] .switch:checked::before { transform: translateX(-16px); }
+.switch:disabled { opacity: .45; cursor: default; }
 [dir=rtl] select { background-position: left 12px center; }
 .account-row { border-radius:8px; display: flex; align-items: center; min-height: 88px; gap: 15px; padding: 12px; }
 .account-row:hover { background:var(--hover); }
