@@ -11,12 +11,13 @@
   // short `_akXX` class names it has kept stable since v2.3000 (the same
   // hooks the MIT-licensed "Privacy Extension for WhatsApp Web" by Lukas
   // Lenhardt maintains) and, for photos, the profile-picture CDN host.
+  // The `data-wa-anim-*` ones are the copies send-animation.js puts in the air.
   var GROUPS = [
-    { id: "chat", label: function () { return L("Todas as mensagens da conversa", "All messages in chat", "Sohbetteki tüm mesajlar"); }, amt: true, sel: ["#main [data-id]", "div._amk4 > ._amk6", "div._amk4 ._am2s"] },
+    { id: "chat", label: function () { return L("Todas as mensagens da conversa", "All messages in chat", "Sohbetteki tüm mesajlar"); }, amt: true, sel: ["#main [data-id]", "[data-wa-anim-text]", "[data-wa-anim-content]", "div._amk4 > ._amk6", "div._amk4 ._am2s"] },
     { id: "preview", label: function () { return L("Prévia das últimas mensagens", "Last message previews", "Son mesaj önizlemeleri"); }, amt: true, sel: ["#pane-side [data-testid='cell-frame-secondary']", "#pane-side [role='listitem'] div[role='gridcell']:nth-child(2) > div:nth-child(2)", "div._ak8k"] },
-    { id: "media", label: function () { return L("Prévia de mídia", "Media previews", "Medya önizlemeleri"); }, amt: true, sel: ["#main [data-id] img", "#main [data-id] video", "#main [data-id] canvas", "#main [data-id] [style*='background-image']", "div._ahy5 > div", "div._ak4o", "div._aju3 ._agtn > div", "div.xz9dduz > div:first-child", "div._ajwt > div:first-child > div:nth-child(2) > div", "div._ak3i"] },
+    { id: "media", label: function () { return L("Prévia de mídia", "Media previews", "Medya önizlemeleri"); }, amt: true, sel: ["#main [data-id] img", "[data-wa-anim-ghost] img", "[data-wa-anim-ghost] video", "[data-wa-anim-ghost] [style*='background-image']", "#main [data-id] video", "#main [data-id] canvas", "#main [data-id] [style*='background-image']", "div._ahy5 > div", "div._ak4o", "div._aju3 ._agtn > div", "div.xz9dduz > div:first-child", "div._ajwt > div:first-child > div:nth-child(2) > div", "div._ak3i"] },
     { id: "gallery", label: function () { return L("Galeria de mídia", "Media gallery", "Medya galerisi"); }, amt: true, sel: ["[data-animate-media-viewer] img", "[data-animate-media-viewer] video", "[role='dialog'] img", "[role='dialog'] video", "div._ajuf._ajuh._ajug > div", "div.x1conndi", "div.x4t2iug", "div._ak15 > ._ahwq"] },
-    { id: "input", label: function () { return L("Campo de texto", "Text input", "Metin girişi"); }, amt: false, sel: ["#main footer [contenteditable]", "div._ak1l", "div._ak1r", "div._ajwt [contenteditable]"] },
+    { id: "input", label: function () { return L("Campo de texto", "Text input", "Metin girişi"); }, amt: false, sel: ["#main footer [contenteditable]", "[data-wa-anim-text]", "div._ak1l", "div._ak1r", "div._ajwt [contenteditable]"] },
     { id: "avatars", label: function () { return L("Fotos de perfil", "Profile pictures", "Profil fotoğrafları"); }, amt: true, sel: ["#pane-side img", "#main header img", "#side header img", "img[src*='pps.whatsapp.net']", "[role='listitem'] ._ak8h", "[role='dialog'] ._ak8h", "div[role='button'][class=''] ._ak8h", "header > div[role='button']:first-child > div", "div._amk4 > div[role='button']", "div._ahz2", "div._ak4m", "div.overlay ._ak8h"] },
     { id: "names", label: function () { return L("Nomes de grupos e contatos", "Group and contact names", "Grup ve kişi adları"); }, amt: true, sel: ["#pane-side [data-testid='cell-frame-title']", "#main header span[dir='auto']", "#main [data-id] [data-testid='author']", "[role='listitem'] ._ak8q", "[role='listitem'] ._am_2", "div[role='button'][class=''] ._ak8q", "[role='dialog'] ._ak8q", "[role='dialog'] div.copyable-text", "div._ahxj", "div._ahz1", "div.overlay ._ak8q", "div._ak1d > div:first-child > div:first-child > :not(:first-child)"] }
   ];
@@ -58,7 +59,7 @@
     if (cfg.unblurHover && all.length)
       out.push(all.map(function (s) { return "html:hover:not([data-wr-idle='on']) " + s.slice(R.length + 1); }).join(",") + "{filter:none!important}");
     if (cfg.idle.on)
-      out.push("html[data-wr-idle='on'] #app{filter:blur(" + num(cfg.idle.amt, 1, 40) + "px)!important}");
+      out.push("html[data-wr-idle='on'] #app,html[data-wr-idle='on'] [data-wa-anim-ghost]{filter:blur(" + num(cfg.idle.amt, 1, 40) + "px)!important}");
     return out.join("\n");
   }
   function apply() {

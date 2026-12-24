@@ -452,6 +452,7 @@
     f.root.setAttribute("aria-hidden", "true");
     f.root.setAttribute("data-wa-anim-ghost", "");
     var text = typeset(f.typed, m);
+    text.setAttribute("data-wa-anim-text", ""); // privacy.js blurs both copies by these names
     f.root.appendChild(text);
     var room = m.max - m.left - 7;
     var wraps = text.getBoundingClientRect().width > room;
@@ -588,6 +589,7 @@
       background: "none"
     });
     var sheet = sheetOn(f, alpha(cs.backgroundColor) > 0.5 ? cs.backgroundColor : f.m.color);
+    real.setAttribute("data-wa-anim-content", "");
     sheet.appendChild(real);
     var shown = f.real ? Number(getComputedStyle(f.real).opacity) : 0;
     var before = f.real;
@@ -755,9 +757,6 @@
     var input = document.querySelector(INPUT);
     if (!input || !input.textContent.trim()) return;
     if (reduced.matches) { log("skipped: animations are turned off in the system settings"); return; }
-
-    // The copy lives outside the parts of the page that the privacy blur covers.
-    if (document.documentElement.getAttribute("data-wr-privacy") === "on") { log("skipped: privacy blur is on"); return; }
 
     // Everything about the text box is read now: it empties as soon as it sends.
     var lines = linesOf(input);
