@@ -109,9 +109,9 @@ jobs:
         run: |
           f="docs/release-notes/${RELEASE_TAG}.md"
           {
-            echo "body<<WHATRUST_NOTES_EOF"
+            echo "body<<WHATLAS_NOTES_EOF"
             if [ -n "$RELEASE_TAG" ] && [ -f "$f" ]; then cat "$f"; fi
-            echo "WHATRUST_NOTES_EOF"
+            echo "WHATLAS_NOTES_EOF"
           } >> "$GITHUB_OUTPUT"
 
       - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
