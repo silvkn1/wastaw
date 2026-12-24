@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>whatRust needs microphone access to record WhatsApp voice messages and calls.</string>
+  <string>Whatlas needs microphone access to record WhatsApp voice messages and calls.</string>
   <key>NSCameraUsageDescription</key>
-  <string>whatRust needs camera access for WhatsApp video calls.</string>
+  <string>Whatlas needs camera access for WhatsApp video calls.</string>
 </dict>
 </plist>

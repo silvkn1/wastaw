@@ -634,14 +634,14 @@ pub fn show_with_icon(app: &AppHandle, title: &str, body: &str, icon: Option<&Pa
 /// installed, or GNOME treats the sender as an unknown app and lists the
 /// notification without ever showing a banner (issue #119).
 /// - Flatpak: the Flatpak id.
-/// - AppImage: `whatrust`, the entry `install.sh` writes.
-/// - Otherwise (.deb/.rpm): `whatRust`, named after Tauri's productName.
+/// - AppImage: `whatlas`, the entry `install.sh` writes.
+/// - Otherwise (.deb/.rpm): `Whatlas`, named after Tauri's productName.
 #[cfg(any(target_os = "linux", test))]
 fn desktop_entry(flatpak_id: Option<&str>, appimage: bool) -> String {
     match (flatpak_id, appimage) {
         (Some(id), _) => id.to_string(),
-        (None, true) => "whatrust".to_string(),
-        (None, false) => "whatRust".to_string(),
+        (None, true) => "whatlas".to_string(),
+        (None, false) => "Whatlas".to_string(),
     }
 }
 
@@ -669,7 +669,7 @@ fn os_notify(
     };
     let app_icon = icon
         .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "whatrust".into());
+        .unwrap_or_else(|| "whatlas".into());
     let open_label = tr("Abrir");
     let actions: [&str; 2] = ["default", open_label.as_ref()];
     let entry = desktop_entry(
@@ -686,7 +686,7 @@ fn os_notify(
         Some("org.freedesktop.Notifications"),
         "Notify",
         &(
-            "whatRust",
+            "Whatlas",
             0u32,
             app_icon.as_str(),
             title,
@@ -717,7 +717,7 @@ fn os_notify(
 fn os_notify_without_actions(title: &str, body: &str, icon: Option<&Path>) -> bool {
     use notify_rust::{Hint, Notification, Urgency};
     let mut n = Notification::new();
-    n.appname("whatRust")
+    n.appname("Whatlas")
         .summary(title)
         .body(body)
         .hint(Hint::DesktopEntry(desktop_entry(
@@ -1203,11 +1203,11 @@ mod tests {
     #[test]
     fn desktop_entry_names_the_installed_desktop_file() {
         assert_eq!(
-            desktop_entry(Some("io.github.karem505.whatRust"), false),
-            "io.github.karem505.whatRust"
+            desktop_entry(Some("io.github.silvkn1.whatlas"), false),
+            "io.github.silvkn1.whatlas"
         );
-        assert_eq!(desktop_entry(None, true), "whatrust");
-        assert_eq!(desktop_entry(None, false), "whatRust");
+        assert_eq!(desktop_entry(None, true), "whatlas");
+        assert_eq!(desktop_entry(None, false), "Whatlas");
     }
     #[test]
     fn notification_xml_cannot_be_broken_by_message_content() {

@@ -381,9 +381,9 @@ fn flatpak_autostart_entry(flatpak_id: &str) -> String {
         "[Desktop Entry]\n\
          Type=Application\n\
          Version=1.0\n\
-         Name=whatRust\n\
-         Comment=Start whatRust minimized\n\
-         Exec=flatpak run --command=whatrust {flatpak_id} --minimized\n\
+         Name=Whatlas\n\
+         Comment=Start Whatlas minimized\n\
+         Exec=flatpak run --command=whatlas {flatpak_id} --minimized\n\
          Icon={flatpak_id}\n\
          Terminal=false\n\
          X-GNOME-Autostart-enabled=true\n\
@@ -654,23 +654,22 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn flatpak_id_validation_blocks_path_and_desktop_entry_injection() {
-        assert!(is_valid_flatpak_id("io.github.karem505.whatRust"));
+        assert!(is_valid_flatpak_id("io.github.silvkn1.whatlas"));
         assert!(!is_valid_flatpak_id("../../autostart"));
-        assert!(!is_valid_flatpak_id("io.github.karem505.whatRust\nExec=sh"));
-        assert!(!is_valid_flatpak_id("io..whatRust"));
-        assert!(!is_valid_flatpak_id("io.github.505whatRust"));
+        assert!(!is_valid_flatpak_id("io.github.silvkn1.whatlas\nExec=sh"));
+        assert!(!is_valid_flatpak_id("io..whatlas"));
+        assert!(!is_valid_flatpak_id("io.github.505whatlas"));
     }
 
     #[cfg(target_os = "linux")]
     #[test]
     fn flatpak_autostart_entry_reenters_the_sandbox() {
-        let entry = flatpak_autostart_entry("io.github.karem505.whatRust");
-        assert!(entry.contains(
-            "Exec=flatpak run --command=whatrust io.github.karem505.whatRust --minimized"
-        ));
-        assert!(entry.contains("Icon=io.github.karem505.whatRust"));
-        assert!(entry.contains("X-Flatpak=io.github.karem505.whatRust"));
-        assert!(!entry.contains("Exec=/app/bin/whatrust"));
+        let entry = flatpak_autostart_entry("io.github.silvkn1.whatlas");
+        assert!(entry
+            .contains("Exec=flatpak run --command=whatlas io.github.silvkn1.whatlas --minimized"));
+        assert!(entry.contains("Icon=io.github.silvkn1.whatlas"));
+        assert!(entry.contains("X-Flatpak=io.github.silvkn1.whatlas"));
+        assert!(!entry.contains("Exec=/app/bin/whatlas"));
     }
 
     #[test]

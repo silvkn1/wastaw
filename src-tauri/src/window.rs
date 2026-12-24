@@ -1793,7 +1793,7 @@ fn enable_webview_media(win: &tauri::Webview) {
                 // Turning quirks off lets CHROME_UA through unmodified.
                 settings.set_property("enable-site-specific-quirks", false);
                 // Opt-in inspector for live diagnosis: run `WHATRUST_DEVTOOLS=1
-                // whatrust` and right-click > Inspect Element.
+                // whatlas` and right-click > Inspect Element.
                 if std::env::var_os("WHATRUST_DEVTOOLS").is_some() {
                     settings.set_property("enable-developer-extras", true);
                 }
@@ -2216,7 +2216,7 @@ pub fn toggle_privacy_blur(app: &AppHandle) {
 
 /// Toggle the active account window: hide it if visible, otherwise show + focus it.
 /// The "show" path goes through `show_active`, which defers to the lock screen when
-/// the app is locked — so a toggle (e.g. an OS-bound `whatrust --toggle` on Wayland,
+/// the app is locked — so a toggle (e.g. an OS-bound `whatlas --toggle` on Wayland,
 /// where in-process global hotkeys can't fire) can NEVER reveal an account window
 /// while locked. The "hide" path only triggers when an account window is visible,
 /// which cannot happen while locked.

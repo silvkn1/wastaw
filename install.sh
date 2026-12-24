@@ -51,7 +51,7 @@ case "$OS" in
     download "$URL" "$OUT"
     chmod +x "$OUT"
     APPS="${HOME}/.local/share/applications"; mkdir -p "$APPS"
-    cat > "${APPS}/whatrust.desktop" <<EOF
+    cat > "${APPS}/whatlas.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=${APP}
@@ -64,7 +64,7 @@ EOF
     # the user already picked another handler.
     have update-desktop-database && update-desktop-database "$APPS" >/dev/null 2>&1 || true
     if have xdg-mime && [ -z "$(xdg-mime query default x-scheme-handler/whatsapp 2>/dev/null)" ]; then
-      xdg-mime default whatrust.desktop x-scheme-handler/whatsapp >/dev/null 2>&1 || true
+      xdg-mime default whatlas.desktop x-scheme-handler/whatsapp >/dev/null 2>&1 || true
     fi
     grn "Installed to ${OUT}"
     grn "Launch '${APP}' from your app menu, or run: ${OUT}"

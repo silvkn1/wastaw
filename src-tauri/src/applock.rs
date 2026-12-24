@@ -115,8 +115,8 @@ pub fn verify_password(password: &str, phc: &str) -> bool {
     }
 }
 
-/// Paths a factory reset removes, given whatRust's two app dirs. Pure so it can be
-/// unit-tested. `app_data_dir` is whatRust-exclusive (`<base>/com.karem.whatrust`) and
+/// Paths a factory reset removes, given Whatlas's two app dirs. Pure so it can be
+/// unit-tested. `app_data_dir` is Whatlas-exclusive (`<base>/io.github.silvkn1.whatlas`) and
 /// holds BOTH the default account's webview store (directly under it, on Linux/Windows)
 /// and the per-account `profiles/` dirs — removing it logs every account out.
 fn reset_targets(config_dir: &Path, data_dir: &Path) -> Vec<PathBuf> {
@@ -336,8 +336,8 @@ mod tests {
         let marker = reset_marker(&config);
         assert!(!marker.starts_with(&config));
         assert_eq!(
-            reset_marker(Path::new("com.karem.whatrust")),
-            Path::new("com.karem.whatrust.reset-pending")
+            reset_marker(Path::new("io.github.silvkn1.whatlas")),
+            Path::new("io.github.silvkn1.whatlas.reset-pending")
         );
         std::fs::write(&marker, b"reset-sessions-v1").unwrap();
         assert!(complete_reset_paths(&config, &config).unwrap());

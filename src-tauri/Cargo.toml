@@ -1,5 +1,5 @@
 [package]
-name = "whatrust"
+name = "whatlas"
 version = "0.7.2"
 edition = "2021"
 rust-version = "1.90"
@@ -12,7 +12,7 @@ panic = "abort"
 strip = true
 
 [lib]
-name = "whatrust_lib"
+name = "whatlas_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
