@@ -6,12 +6,11 @@ Thanks for helping. Bug reports, fixes and translations are all welcome. This pa
 
 Open an [issue](https://github.com/karem505/whatRust/issues) with:
 
-- the Whatlas version (Settings → About Whatlas) and how you installed it (Flatpak, AppImage, `.deb`/`.rpm`, `.exe`/`.msi`, `.dmg`, or built from source);
+- the Whatlas version (Settings → About Whatlas) and how you installed it (AppImage, `.deb`/`.rpm`, `.exe`/`.msi`, `.dmg`, or built from source);
 - your OS and desktop (for example Ubuntu 24.04 GNOME on Wayland, Windows 11 24H2);
 - the steps that show the problem;
 - the relevant lines of the log. The log never contains message text or file names:
-  - Linux (Flatpak): `~/.var/app/io.github.karem505.whatRust/data/whatRust/logs/whatrust.log`
-  - Linux (other installs) and macOS: `~/.local/share/Whatlas/logs/whatlas.log` (or under `$XDG_DATA_HOME` when it is set)
+  - Linux and macOS: `~/.local/share/Whatlas/logs/whatlas.log` (or under `$XDG_DATA_HOME` when it is set)
   - Windows: `%LOCALAPPDATA%\Whatlas\logs\whatlas.log`
 
 Screenshots help, but crop out chats, names and phone numbers.
@@ -39,7 +38,6 @@ Code layout:
 - `src-tauri/src/`: the Rust app (windows, accounts, notifications, downloads, settings).
 - `src-tauri/resources/*.js`: scripts injected into WhatsApp Web (`bridge.js` for notifications, the unread count and file drops, `media.js` for WebKitGTK media fixes, `integration.js` for the in-page controls).
 - `settings-ui/`: the Settings window.
-- `flatpak/` and `io.github.karem505.whatRust.yml`: the Flatpak build.
 
 ## Checks every pull request must pass
 
@@ -74,7 +72,6 @@ Things that often fail only on the other operating systems:
 - `clippy -D warnings` runs on all three systems. Code used only under `#[cfg(windows)]` or `#[cfg(target_os = "macos")]` is dead code elsewhere, so gate it with the same `cfg`.
 - Every user-visible string needs an English entry. Rust strings go through `tr("...")` with their pair in `src-tauri/src/i18n.rs`; Settings strings go in `settings-ui/i18n.js`. A test fails when one is missing.
 - A new Tauri command must be listed in `src-tauri/build.rs`, granted in the right file under `src-tauri/capabilities/`, and added to `src-tauri/src/ipc_acl_tests.rs`. WhatsApp's page (`main-remote`) must only get what it really needs.
-- If `Cargo.lock` gains a new crate, regenerate `flatpak/cargo-sources.json` (see `flatpak/README.md`); the Flatpak build is offline and fails on a missing crate.
 
 Pull requests from forks run CI after a maintainer approves the run.
 

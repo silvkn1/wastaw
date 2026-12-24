@@ -2,7 +2,7 @@
 fn offline_bundler_has_no_release_credentials() {
     let workflow = include_str!("../../.github/workflows/release.yml");
     let (_, build) = workflow.split_once("\n  build:").unwrap();
-    let (build, _) = build.split_once("\n  flatpak:").unwrap();
+    let (build, _) = build.split_once("\n  publish:").unwrap();
     let mut steps = build.split("\n      - ");
     let job = steps.next().unwrap();
     let checkout = steps
