@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- macOS menu bar: only the alpha channel counts, AppKit picks the colour. -->
+  <path fill="none" stroke="#000000" stroke-width="68" stroke-linecap="round" stroke-linejoin="round" d="M66 178L156 430L256 244L346 430L446 82"/>
+</svg>

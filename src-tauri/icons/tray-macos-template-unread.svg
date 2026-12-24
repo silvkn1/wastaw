@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- As tray-macos-template.svg, with the badge set apart by a transparent gap. -->
+  <mask id="gap"><rect width="512" height="512" fill="#ffffff"/><circle cx="410" cy="102" r="116" fill="#000000"/></mask>
+  <path mask="url(#gap)" fill="none" stroke="#000000" stroke-width="68" stroke-linecap="round" stroke-linejoin="round" d="M66 178L156 430L256 244L346 430L446 82"/>
+  <circle cx="410" cy="102" r="78" fill="#000000"/>
+</svg>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- app-icon.svg plus the unread badge. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#12875c"/>
+      <stop offset="1" stop-color="#04432f"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g fill="none" stroke-width="56" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#ffffff" d="M104 196L176 376L256 236L328 376"/>
+    <path stroke="#ffc233" d="M328 376L408 124"/>
+  </g>
+  <circle cx="398" cy="114" r="88" fill="#ea4335" stroke="#ffffff" stroke-width="20"/>
+</svg>

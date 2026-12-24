@@ -24,9 +24,9 @@ use tauri::{
 
 // macOS menu-bar items are expected to be *template* images: a monochrome
 // silhouette that AppKit tints for the current appearance (black on a light menu
-// bar, white on a dark one). Our green app mark is the one thing up there that
-// doesn't follow the system, so macOS gets its own pair of assets — generated
-// from the same app-icon.svg by `scripts/make-tray-template.mjs`. Windows and
+// bar, white on a dark one). Our colour app mark is the one thing up there that
+// doesn't follow the system, so macOS gets its own pair of assets, rendered by
+// `scripts/regen-icons.sh` like the rest. Windows and
 // Linux tray areas have no such convention and keep the colour icon.
 #[cfg(target_os = "macos")]
 const ICON_NORMAL: &[u8] = include_bytes!("../icons/tray-macos-template.png");
@@ -112,7 +112,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     TrayIconBuilder::with_id("main-tray")
         .icon(Image::from_bytes(ICON_NORMAL)?)
         .icon_as_template(ICON_IS_TEMPLATE)
-        .tooltip("WhatsApp")
+        .tooltip("Whatlas")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| {
@@ -305,7 +305,7 @@ fn update_badge_now(app: &AppHandle, requested: u32) {
     match badge_state(count) {
         BadgeState::Clear => {
             let _ = tray.set_title(None::<String>);
-            let _ = tray.set_tooltip(Some("WhatsApp"));
+            let _ = tray.set_tooltip(Some("Whatlas"));
             if let Ok(icon) = Image::from_bytes(ICON_NORMAL) {
                 // Set image + template flag atomically: on macOS a set_icon followed
                 // by set_icon_as_template renders the icon twice and visibly flickers.
@@ -314,7 +314,7 @@ fn update_badge_now(app: &AppHandle, requested: u32) {
         }
         BadgeState::Count(c) => {
             let _ = tray.set_title(Some(c.to_string()));
-            let _ = tray.set_tooltip(Some(trf("{0} conversas não lidas — WhatsApp", &[&c])));
+            let _ = tray.set_tooltip(Some(trf("{0} conversas não lidas — Whatlas", &[&c])));
             if let Ok(icon) = Image::from_bytes(ICON_UNREAD) {
                 let _ = tray.set_icon_with_as_template(Some(icon), ICON_IS_TEMPLATE);
             }
