@@ -15,15 +15,30 @@ Wastaw adalah fork dari **[whatRust](https://github.com/karem505/whatRust)** kar
 
 ## Status
 
-Wastaw masih tahap awal dan **belum punya rilis**. Untuk saat ini, aplikasi hanya bisa dijalankan dengan [build dari kode sumber](#build-dari-kode-sumber).
+Wastaw masih tahap awal. Rilis pertamanya adalah **versi 0.8.0**, dan semua rilis ada di halaman [Releases](https://github.com/silvkn1/wastaw/releases). Jika halaman itu masih kosong, gunakan [build dari kode sumber](#build-dari-kode-sumber).
 
-Wastaw baru dicoba di Windows 11. Kode untuk Linux dan macOS berasal dari whatRust dan belum dicoba lagi sejak menjadi Wastaw.
+Wastaw baru dicoba di Windows 11. Versi Linux dan macOS dibuat dan diuji otomatis, tetapi belum dicoba di perangkat sungguhan sejak menjadi Wastaw.
+
+## Memasang
+
+Unduh berkas untuk sistem Anda dari [rilis terbaru](https://github.com/silvkn1/wastaw/releases/latest):
+
+| Sistem | Berkas |
+|---|---|
+| Windows 10/11 | `x64-setup.exe`, atau `arm64-setup.exe` untuk Windows ARM |
+| Windows tanpa internet | `x64-setup-offline.exe`, jauh lebih besar karena membawa WebView2 |
+| Linux | `.deb`, `.rpm`, atau `.AppImage` |
+| macOS 12.1+ | `.dmg` |
+
+Installer belum ditandatangani, jadi Windows SmartScreen atau macOS bisa menampilkan peringatan. Setiap rilis menyertakan `SHA256SUMS` untuk mencocokkan berkas yang Anda unduh.
+
+Di Windows, installer mendaftarkan Wastaw sebagai pembuka tautan `whatsapp://`, dan bisa menggantikan aplikasi lain yang memakainya.
 
 ## Yang berbeda dari whatRust
 
 - **Animasi kirim ala iOS.** Teks yang dikirim melayang dari kolom ketik, menyusut menjadi balon, lalu mendarat di posisi pesan yang sebenarnya. Efeknya hanya visual: isi pesan tidak disimpan dan tidak dikirim ke mana pun. Saat blur privasi aktif, teks yang melayang ikut buram. Animasi dilewati jika efek animasi dimatikan di sistem operasi. Matikan lewat **Pengaturan → Tampilan → Animasi kirim ala iOS**, lalu mulai ulang Wastaw.
 - **Nama, ikon, dan identitas sendiri.** Data dan login Wastaw terpisah dari whatRust, jadi keduanya bisa terpasang bersamaan. Pintasan bawaannya sama (`Ctrl+Shift+W`), jadi ganti salah satunya.
-- **Pengecekan pembaruan dimatikan** sampai Wastaw punya rilis sendiri.
+- **Pembaruan dari repo ini.** Wastaw hanya mencari dan mengunduh versi baru dari rilisnya sendiri. Pemasangan otomatis mati sampai Anda menyalakannya.
 
 ## Fitur
 
@@ -70,7 +85,7 @@ cargo tauri dev      # jalankan untuk pengembangan
 cargo tauri build    # buat installer untuk sistem ini
 ```
 
-Installer hasil build tidak ditandatangani, jadi Windows SmartScreen atau macOS bisa menampilkan peringatan.
+Installer hasil build sendiri juga tidak ditandatangani.
 
 ## Mulai memakai
 
@@ -81,7 +96,7 @@ Installer hasil build tidak ditandatangani, jadi Windows SmartScreen atau macOS 
 ## Privasi dan keamanan
 
 - **Tidak ada telemetri.** Wastaw tidak mengumpulkan data. Obrolan berjalan antara halaman WhatsApp Web dan server WhatsApp.
-- **Permintaan ke GitHub.** Tab **Pengaturan → Masalah** mengambil daftar issue dari `api.github.com`, hanya setelah Anda memuat ulang daftarnya di sana. Selain itu Wastaw tidak menghubungi server lain atas kemauannya sendiri.
+- **Permintaan ke GitHub.** Wastaw menanyakan versi terbaru ke `api.github.com` sekitar satu menit setelah dibuka dan setiap enam jam. Matikan lewat **Pengaturan → Tentang Wastaw → Periksa pembaruan secara otomatis**. Pembaruan diunduh dari `github.com`. Tab **Pengaturan → Masalah** mengambil daftar issue, hanya setelah Anda memuat ulang daftarnya di sana. Selain itu Wastaw tidak menghubungi server lain atas kemauannya sendiri.
 - **Penyimpanan.** Pengaturan, log, dan sesi login disimpan di komputer Anda. Log tidak memuat isi pesan.
 - **Batas kunci aplikasi.** Kunci hanya membatasi siapa yang bisa membuka jendela Wastaw, dan **tidak mengenkripsi data di disk**. Untuk itu, gunakan BitLocker, FileVault, atau LUKS.
 - **Risiko klien tidak resmi.** WhatsApp yang menentukan aturan dan peninjauan akun. Wastaw tidak bisa menjamin atau memengaruhi keputusannya.
