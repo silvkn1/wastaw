@@ -224,7 +224,7 @@ mod tests {
         let url =
             new_issue_url("A title & more", "line one\nline two", "bug, help wanted").unwrap();
         assert_eq!(url.host_str(), Some("github.com"));
-        assert!(url.path().ends_with("/whatRust/issues/new"));
+        assert!(url.path().ends_with("/whatlas/issues/new"));
         let pairs: Vec<_> = url.query_pairs().collect();
         assert!(pairs.contains(&("title".into(), "A title & more".into())));
         assert!(pairs.contains(&("body".into(), "line one\nline two".into())));
@@ -236,7 +236,7 @@ mod tests {
         assert!(issue_url(0).is_err());
         assert_eq!(
             issue_url(142).unwrap().as_str(),
-            "https://github.com/karem505/whatRust/issues/142"
+            "https://github.com/silvkn1/whatlas/issues/142"
         );
     }
 }

@@ -76,8 +76,8 @@ pub struct Settings {
     pub auto_update_check: bool,
     /// Download and install a newer release without asking, where that needs no
     /// password (AppImage, macOS app: replaced in place; Windows: downloaded and
-    /// verified, installed on a click). Off by default in this fork: an upstream
-    /// release would replace it. Never for .deb or Flatpak.
+    /// verified, installed on a click). Off by default in this fork.
+    /// Never for .deb or Flatpak.
     pub auto_update_install: bool,
     /// Linux: window title bar. `auto` hides it on tiling window managers
     /// (Hyprland, Sway, i3, ...) where the compositor draws none and GTK's
@@ -612,7 +612,7 @@ mod tests {
         assert!(s.send_animation, "the send animation is on in this fork");
         assert!(
             !s.auto_update_install,
-            "upstream must not replace this fork"
+            "installing unasked is opt-in in this fork"
         );
         assert!(!s.auto_update_check, "this fork has no releases yet");
         let blank = Settings {

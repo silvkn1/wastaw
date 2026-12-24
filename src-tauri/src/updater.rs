@@ -29,12 +29,13 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-pub const REPO: &str = "karem505/whatRust";
+pub const REPO: &str = "silvkn1/whatlas";
 pub const FEED_ENV: &str = "WHATRUST_UPDATE_FEED";
 /// Where the Flatpak fallback sends people who cannot use the bundle directly.
+/// Nothing should reach this yet: there is no Flatpak build and no such script.
 pub const FLATPAK_COMMAND: &str =
-    "curl -fsSL https://raw.githubusercontent.com/karem505/whatRust/master/install-flatpak.sh | sh";
-const ASSET_PREFIX: &str = "https://github.com/karem505/whatRust/releases/download/";
+    "curl -fsSL https://raw.githubusercontent.com/silvkn1/whatlas/master/install-flatpak.sh | sh";
+const ASSET_PREFIX: &str = "https://github.com/silvkn1/whatlas/releases/download/";
 const NOTES_LIMIT: usize = 60_000;
 
 // ---- errors ---------------------------------------------------------------------------------
@@ -402,7 +403,7 @@ pub fn find_asset(release: &Release, kind: AssetKind, arch: Arch) -> Option<&Ass
     };
     release.assets.iter().find(|a| {
         let n = a.name.to_ascii_lowercase();
-        n.starts_with("whatrust") && n.ends_with(suffix) && n.contains(arch_token)
+        n.starts_with("whatlas") && n.ends_with(suffix) && n.contains(arch_token)
     })
 }
 
@@ -468,7 +469,7 @@ impl Net {
     fn agent(&self, body_limit: Duration) -> Res<ureq::Agent> {
         let mut b = ureq::Agent::config_builder()
             .user_agent(format!(
-                "whatRust/{} (+https://github.com/{REPO})",
+                "Whatlas/{} (+https://github.com/{REPO})",
                 env!("CARGO_PKG_VERSION")
             ))
             .timeout_connect(Some(Duration::from_secs(20)))
@@ -864,7 +865,7 @@ impl ApplyCtx {
             flatpak_id: std::env::var("FLATPAK_ID")
                 .ok()
                 .filter(|v| !v.is_empty())
-                .unwrap_or_else(|| "io.github.karem505.whatRust".into()),
+                .unwrap_or_else(|| "io.github.silvkn1.whatlas".into()),
         }
     }
 }
@@ -1209,25 +1210,25 @@ mod tests {
 
     fn release_json(tag: &str, assets: &[(&str, &str)]) -> Value {
         json!({
-            "tag_name": tag, "name": format!("whatRust {tag}"), "body": "**Fixes**\n- one",
-            "html_url": "https://github.com/karem505/whatRust/releases/tag/x",
+            "tag_name": tag, "name": format!("Whatlas {tag}"), "body": "**Fixes**\n- one",
+            "html_url": "https://github.com/silvkn1/whatlas/releases/tag/x",
             "published_at": "2026-10-17T10:00:00Z",
             "assets": assets.iter().map(|(n, u)| json!({"name": n, "browser_download_url": u, "size": 0})).collect::<Vec<_>>()
         })
     }
 
-    /// The asset names of a real release (v0.6.10), for one version.
+    /// The asset names of a full release, for one version.
     fn real_assets(v: &str) -> Vec<(String, String)> {
         [
-            format!("whatRust_{v}_x64-setup-offline.exe"),
-            format!("whatRust_{v}_x64-setup.exe"),
-            format!("whatRust_{v}_x64_en-US.msi"),
-            format!("whatRust_{v}_aarch64.dmg"),
-            "whatRust_aarch64.app.tar.gz".to_string(),
-            format!("whatRust_{v}_amd64.deb"),
-            format!("whatRust_{v}_amd64.AppImage"),
-            "whatRust_x86_64.flatpak".to_string(),
-            "whatRust_aarch64.flatpak".to_string(),
+            format!("Whatlas_{v}_x64-setup-offline.exe"),
+            format!("Whatlas_{v}_x64-setup.exe"),
+            format!("Whatlas_{v}_x64_en-US.msi"),
+            format!("Whatlas_{v}_aarch64.dmg"),
+            "Whatlas_aarch64.app.tar.gz".to_string(),
+            format!("Whatlas_{v}_amd64.deb"),
+            format!("Whatlas_{v}_amd64.AppImage"),
+            "Whatlas_x86_64.flatpak".to_string(),
+            "Whatlas_aarch64.flatpak".to_string(),
             "SHA256SUMS".to_string(),
         ]
         .into_iter()
@@ -1297,35 +1298,35 @@ mod tests {
         let pick = |k, a| find_asset(&r, k, a).map(|x| x.name.as_str());
         assert_eq!(
             pick(AssetKind::AppImage, Arch::X64),
-            Some("whatRust_1.2.3_amd64.AppImage")
+            Some("Whatlas_1.2.3_amd64.AppImage")
         );
         assert_eq!(
             pick(AssetKind::Deb, Arch::X64),
-            Some("whatRust_1.2.3_amd64.deb")
+            Some("Whatlas_1.2.3_amd64.deb")
         );
         assert_eq!(
             pick(AssetKind::Nsis, Arch::X64),
-            Some("whatRust_1.2.3_x64-setup.exe")
+            Some("Whatlas_1.2.3_x64-setup.exe")
         );
         assert_eq!(
             pick(AssetKind::Msi, Arch::X64),
-            Some("whatRust_1.2.3_x64_en-US.msi")
+            Some("Whatlas_1.2.3_x64_en-US.msi")
         );
         assert_eq!(
             pick(AssetKind::MacTar, Arch::Arm64),
-            Some("whatRust_aarch64.app.tar.gz")
+            Some("Whatlas_aarch64.app.tar.gz")
         );
         assert_eq!(
             pick(AssetKind::MacDmg, Arch::Arm64),
-            Some("whatRust_1.2.3_aarch64.dmg")
+            Some("Whatlas_1.2.3_aarch64.dmg")
         );
         assert_eq!(
             pick(AssetKind::Flatpak, Arch::X64),
-            Some("whatRust_x86_64.flatpak")
+            Some("Whatlas_x86_64.flatpak")
         );
         assert_eq!(
             pick(AssetKind::Flatpak, Arch::Arm64),
-            Some("whatRust_aarch64.flatpak")
+            Some("Whatlas_aarch64.flatpak")
         );
         // there is no build for these combinations: never fall back to another arch
         assert_eq!(pick(AssetKind::AppImage, Arch::Arm64), None);
@@ -1351,14 +1352,14 @@ mod tests {
         r.assets.insert(
             0,
             Asset {
-                name: "whatRust_1.2.3_amd64.deb.sig".into(),
+                name: "Whatlas_1.2.3_amd64.deb.sig".into(),
                 url: "u".into(),
                 size: 0,
             },
         );
         assert_eq!(
             find_asset(&r, AssetKind::Deb, Arch::X64).unwrap().name,
-            "whatRust_1.2.3_amd64.deb"
+            "Whatlas_1.2.3_amd64.deb"
         );
         // Offline NSIS installers sort before `*_x64-setup.exe` in GitHub's
         // release asset listing; the in-app updater must still pick the small
@@ -1366,7 +1367,7 @@ mod tests {
         r.assets.insert(
             0,
             Asset {
-                name: "whatRust_1.2.3_x64-offline-setup.exe".into(),
+                name: "Whatlas_1.2.3_x64-offline-setup.exe".into(),
                 url: "u".into(),
                 size: 0,
             },
@@ -1374,14 +1375,14 @@ mod tests {
         r.assets.insert(
             0,
             Asset {
-                name: "whatRust_1.2.3_x64-setup-offline.exe".into(),
+                name: "Whatlas_1.2.3_x64-setup-offline.exe".into(),
                 url: "u".into(),
                 size: 0,
             },
         );
         assert_eq!(
             find_asset(&r, AssetKind::Nsis, Arch::X64).unwrap().name,
-            "whatRust_1.2.3_x64-setup.exe"
+            "Whatlas_1.2.3_x64-setup.exe"
         );
     }
 
@@ -1408,25 +1409,32 @@ mod tests {
         let a = "a".repeat(64);
         let b = "B".repeat(64);
         let sums = format!(
-            "{a}  whatRust_1.0.0_amd64.AppImage\n{b} *whatRust_x86_64.flatpak\nnot-a-hash  junk\n"
+            "{a}  Whatlas_1.0.0_amd64.AppImage\n{b} *Whatlas_x86_64.flatpak\nnot-a-hash  junk\n"
         );
         assert_eq!(
-            checksum_for(&sums, "whatRust_1.0.0_amd64.AppImage").as_deref(),
+            checksum_for(&sums, "Whatlas_1.0.0_amd64.AppImage").as_deref(),
             Some(a.as_str())
         );
         assert_eq!(
-            checksum_for(&sums, "whatRust_x86_64.flatpak"),
+            checksum_for(&sums, "Whatlas_x86_64.flatpak"),
             Some(b.to_lowercase())
         );
-        assert_eq!(checksum_for(&sums, "whatRust_1.0.0_amd64.deb"), None);
+        assert_eq!(checksum_for(&sums, "Whatlas_1.0.0_amd64.deb"), None);
         assert_eq!(checksum_for(&sums, "junk"), None);
         // a prefix of a name is not a match
-        assert_eq!(checksum_for(&sums, "whatRust_1.0.0_amd64"), None);
+        assert_eq!(checksum_for(&sums, "Whatlas_1.0.0_amd64"), None);
     }
 
     #[test]
     fn real_downloads_must_come_from_the_repository() {
-        assert!(asset_url_ok(&format!("{ASSET_PREFIX}v1.0.0/x"), false));
+        assert!(asset_url_ok(
+            "https://github.com/silvkn1/whatlas/releases/download/v1.0.0/x",
+            false
+        ));
+        assert!(!asset_url_ok(
+            "https://github.com/karem505/whatRust/releases/download/v1.0.0/x",
+            false
+        ));
         assert!(!asset_url_ok("https://evil.example/x", false));
         assert!(!asset_url_ok(
             "https://github.com/someone/else/releases/download/v1/x",
@@ -1575,7 +1583,7 @@ mod tests {
         let img = d.join("w.AppImage");
         let p = plan(&Method::AppImage(img.clone()), &r, Arch::X64, &dl).unwrap();
         assert_eq!(p.dest, Dest::Beside(d.clone()));
-        assert_eq!(p.asset.name, "whatRust_1.2.3_amd64.AppImage");
+        assert_eq!(p.asset.name, "Whatlas_1.2.3_amd64.AppImage");
         assert_eq!(
             plan(&Method::Deb, &r, Arch::X64, &dl).unwrap().dest,
             Dest::Private
@@ -1635,7 +1643,7 @@ mod tests {
             release_json(
                 "v9.9.9",
                 &[
-                    ("whatRust_9.9.9_amd64.AppImage", "/local/path"),
+                    ("Whatlas_9.9.9_amd64.AppImage", "/local/path"),
                     ("SHA256SUMS", "/local/sums"),
                 ],
             )
@@ -1651,7 +1659,7 @@ mod tests {
         let rel = rel.unwrap();
         assert_eq!(rel.version, Version::new(9, 9, 9));
         assert_eq!(
-            rel.asset("whatRust_9.9.9_amd64.AppImage").unwrap().url,
+            rel.asset("Whatlas_9.9.9_amd64.AppImage").unwrap().url,
             "/local/path"
         );
         // without the override the real GitHub endpoint is used
@@ -1659,7 +1667,7 @@ mod tests {
         assert!(!overridden);
         assert_eq!(
             url,
-            "https://api.github.com/repos/karem505/whatRust/releases/latest"
+            "https://api.github.com/repos/silvkn1/whatlas/releases/latest"
         );
     }
 
@@ -1680,7 +1688,7 @@ mod tests {
         std::fs::write(&target, b"old").unwrap();
         let new = dir.join("dl-new.AppImage");
         std::fs::write(&new, new_bytes).unwrap();
-        let name = "whatRust_9.0.0_amd64.AppImage".to_string();
+        let name = "Whatlas_9.0.0_amd64.AppImage".to_string();
         let sums = dir.join("SHA256SUMS");
         let release = parse_release(&release_json(
             "v9.0.0",
@@ -1709,7 +1717,7 @@ mod tests {
             // opening the bundle unless a test provides a fake one.
             flatpak_spawn: dir.join("no-flatpak-spawn").display().to_string(),
             flatpak_info: dir.join("flatpak-info"),
-            flatpak_id: "io.github.karem505.whatRust".into(),
+            flatpak_id: "io.github.silvkn1.whatlas".into(),
         }
     }
 
@@ -1862,7 +1870,7 @@ mod tests {
         let _g = env_lock();
         std::env::set_var(FEED_ENV, "/x");
         let d = tempdir("private");
-        let name = "whatRust_9.0.1_x64-setup.exe";
+        let name = "Whatlas_9.0.1_x64-setup.exe";
         let setup = d.join("src-setup.exe");
         std::fs::write(&setup, b"installer").unwrap();
         let sums = d.join("SHA256SUMS");
@@ -1948,7 +1956,7 @@ mod tests {
         let log = d0.join("args.txt");
         let (d, staged) = staged_installer(
             "nsis",
-            "whatRust_9.0.0_x64-setup.exe",
+            "Whatlas_9.0.0_x64-setup.exe",
             AssetKind::Nsis,
             &format!("echo \"$@\" > {}", log.display()),
         );
@@ -1976,7 +1984,7 @@ mod tests {
     fn an_installer_that_cannot_start_is_an_error_not_a_quit() {
         let (d, staged) = staged_installer(
             "nsis-bad",
-            "whatRust_9.0.0_x64-setup.exe",
+            "Whatlas_9.0.0_x64-setup.exe",
             AssetKind::Nsis,
             "exit 0",
         );
@@ -1988,7 +1996,7 @@ mod tests {
         // MSI: msiexec missing
         let (d, staged) = staged_installer(
             "msi-bad",
-            "whatRust_9.0.0_x64_en-US.msi",
+            "Whatlas_9.0.0_x64_en-US.msi",
             AssetKind::Msi,
             "exit 0",
         );
@@ -2005,7 +2013,7 @@ mod tests {
     fn msiexec_gets_the_passive_arguments() {
         let (d, staged) = staged_installer(
             "msi",
-            "whatRust_9.0.0_x64_en-US.msi",
+            "Whatlas_9.0.0_x64_en-US.msi",
             AssetKind::Msi,
             "exit 0",
         );
@@ -2039,7 +2047,7 @@ mod tests {
     #[test]
     fn a_deb_is_installed_through_pkexec_dpkg_and_cleaned_up() {
         let (d, staged) =
-            staged_installer("deb", "whatRust_9.0.0_amd64.deb", AssetKind::Deb, "exit 0");
+            staged_installer("deb", "Whatlas_9.0.0_amd64.deb", AssetKind::Deb, "exit 0");
         let log = d.join("deb-args.txt");
         let fake = d.join("fake-pkexec");
         script(&fake, &format!("echo \"$@\" > {}", log.display()));
@@ -2059,7 +2067,7 @@ mod tests {
         // cancelled prompt: nothing installed, file removed
         let (d, staged) = staged_installer(
             "deb-cancel",
-            "whatRust_9.0.0_amd64.deb",
+            "Whatlas_9.0.0_amd64.deb",
             AssetKind::Deb,
             "exit 0",
         );
@@ -2076,7 +2084,7 @@ mod tests {
         // dpkg failure
         let (d, staged) = staged_installer(
             "deb-fail",
-            "whatRust_9.0.0_amd64.deb",
+            "Whatlas_9.0.0_amd64.deb",
             AssetKind::Deb,
             "exit 0",
         );
@@ -2095,7 +2103,7 @@ mod tests {
     fn without_pkexec_the_verified_deb_is_kept_for_the_user() {
         let (d, staged) = staged_installer(
             "deb-nopk",
-            "whatRust_9.0.0_amd64.deb",
+            "Whatlas_9.0.0_amd64.deb",
             AssetKind::Deb,
             "exit 0",
         );
@@ -2103,7 +2111,7 @@ mod tests {
         c.pkexec = "/nonexistent/pkexec".into();
         match apply(&Method::Deb, &staged, &c).unwrap() {
             Outcome::Manual { path, message } => {
-                assert_eq!(path, c.downloads.join("whatRust_9.0.0_amd64.deb"));
+                assert_eq!(path, c.downloads.join("Whatlas_9.0.0_amd64.deb"));
                 assert!(path.is_file());
                 assert!(message.contains("dpkg -i"), "{message}");
             }
@@ -2124,7 +2132,7 @@ mod tests {
 
     #[cfg(unix)]
     fn mac_staged(d: &Path, tar_args_root: &Path) -> Staged {
-        let tgz = d.join("whatRust_aarch64.app.tar.gz");
+        let tgz = d.join("Whatlas_aarch64.app.tar.gz");
         let st = std::process::Command::new("tar")
             .arg("-czf")
             .arg(&tgz)
@@ -2136,7 +2144,7 @@ mod tests {
         assert!(st.success());
         Staged {
             path: tgz,
-            name: "whatRust_aarch64.app.tar.gz".into(),
+            name: "Whatlas_aarch64.app.tar.gz".into(),
             kind: AssetKind::MacTar,
             cleanup: None,
         }
@@ -2232,21 +2240,21 @@ mod tests {
     #[test]
     fn flatpak_and_dmg_downloads_are_handed_back_to_be_opened() {
         let staged = Staged {
-            path: "/dl/whatRust_x86_64.flatpak".into(),
+            path: "/dl/Whatlas_x86_64.flatpak".into(),
             name: "n".into(),
             kind: AssetKind::Flatpak,
             cleanup: None,
         };
         assert_eq!(
             apply(&Method::Flatpak, &staged, &ctx(Path::new("/tmp"))).unwrap(),
-            Outcome::OpenFile("/dl/whatRust_x86_64.flatpak".into())
+            Outcome::OpenFile("/dl/Whatlas_x86_64.flatpak".into())
         );
     }
 
     #[test]
     fn flatpak_scope_follows_the_installation() {
-        let user = "[Instance]\napp-path=/home/u/.local/share/flatpak/app/io.github.karem505.whatRust/x86_64/stable/abc/files\n";
-        let system = "[Instance]\napp-path=/var/lib/flatpak/app/io.github.karem505.whatRust/x86_64/stable/abc/files\n";
+        let user = "[Instance]\napp-path=/home/u/.local/share/flatpak/app/io.github.silvkn1.whatlas/x86_64/stable/abc/files\n";
+        let system = "[Instance]\napp-path=/var/lib/flatpak/app/io.github.silvkn1.whatlas/x86_64/stable/abc/files\n";
         assert_eq!(flatpak_scope(user), Some("--user"));
         assert_eq!(flatpak_scope(system), Some("--system"));
         assert_eq!(
@@ -2286,15 +2294,15 @@ mod tests {
         let d = tempdir("flatpak-host-ok");
         let c = fake_flatpak(&d, 0);
         let staged = Staged {
-            path: d.join("whatRust_x86_64.flatpak"),
-            name: "whatRust_x86_64.flatpak".into(),
+            path: d.join("Whatlas_x86_64.flatpak"),
+            name: "Whatlas_x86_64.flatpak".into(),
             kind: AssetKind::Flatpak,
             cleanup: None,
         };
         let out = apply(&Method::Flatpak, &staged, &c).unwrap();
         assert_eq!(
             out,
-            Outcome::Restart(Relaunch::FlatpakRun("io.github.karem505.whatRust".into()))
+            Outcome::Restart(Relaunch::FlatpakRun("io.github.silvkn1.whatlas".into()))
         );
         let args = std::fs::read_to_string(d.join("args")).unwrap();
         assert_eq!(
@@ -2312,8 +2320,8 @@ mod tests {
         let d = tempdir("flatpak-host-fail");
         let c = fake_flatpak(&d, 1);
         let staged = Staged {
-            path: d.join("whatRust_x86_64.flatpak"),
-            name: "whatRust_x86_64.flatpak".into(),
+            path: d.join("Whatlas_x86_64.flatpak"),
+            name: "Whatlas_x86_64.flatpak".into(),
             kind: AssetKind::Flatpak,
             cleanup: None,
         };
@@ -2330,7 +2338,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn flatpak_relaunch_runs_on_the_host() {
-        let c = relaunch_command(&Relaunch::FlatpakRun("io.github.karem505.whatRust".into()));
+        let c = relaunch_command(&Relaunch::FlatpakRun("io.github.silvkn1.whatlas".into()));
         let args: Vec<_> = c
             .get_args()
             .map(|a| a.to_string_lossy().into_owned())
@@ -2343,7 +2351,7 @@ mod tests {
                 "sh",
                 "-c",
                 "sleep 2; exec flatpak run \"$0\"",
-                "io.github.karem505.whatRust"
+                "io.github.silvkn1.whatlas"
             ]
         );
     }
@@ -2357,7 +2365,7 @@ mod tests {
         let src = d.join("src.flatpak");
         std::fs::write(&src, b"bundle").unwrap();
         let sums = d.join("SHA256SUMS");
-        let name = "whatRust_x86_64.flatpak";
+        let name = "Whatlas_x86_64.flatpak";
         std::fs::write(&sums, format!("{}  {name}\n", sha(b"bundle"))).unwrap();
         let rel = parse_release(&release_json(
             "v9.0.0",
@@ -2536,7 +2544,7 @@ mod tests {
             inner.starts_with("get /repos/x/releases/latest "),
             "{inner}"
         );
-        assert!(inner.contains("user-agent: whatrust/"), "{inner}");
+        assert!(inner.contains("user-agent: whatlas/"), "{inner}");
         assert!(
             inner.contains("accept: application/vnd.github+json"),
             "{inner}"
@@ -2550,7 +2558,7 @@ mod tests {
         let (port, rx) = fake_http_proxy("", false);
         std::env::set_var(
             FEED_ENV,
-            "https://api.github.com/repos/karem505/whatRust/releases/latest",
+            "https://api.github.com/repos/silvkn1/whatlas/releases/latest",
         );
         let net = Net {
             proxy: Some(format!("http://127.0.0.1:{port}")),
