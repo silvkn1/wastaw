@@ -78,7 +78,7 @@ Pull requests from forks run CI after a maintainer approves the run.
 
 ## Pull requests
 
-- Branch from `master`, one fix or feature per pull request.
+- Branch from `whatlas`, one fix or feature per pull request.
 - Describe what changed, why, and how you tested it, including on which OS. Say what you could not test (for example "not tried on macOS").
 - New behaviour that changes what existing users see (a new setting, a new shortcut, anything that alters the page) should start off, or keep today's behaviour by default.
 - Add or extend a test for the logic you change.
