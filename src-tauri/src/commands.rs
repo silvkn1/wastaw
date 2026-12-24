@@ -385,7 +385,7 @@ pub async fn export_backup(window: tauri::Webview, app: tauri::AppHandle) -> Res
     let Some(path) = app
         .dialog()
         .file()
-        .set_title(tr("Salvar backup do whatRust"))
+        .set_title(tr("Salvar backup do Whatlas"))
         .add_filter("JSON", &["json"])
         .set_file_name("whatrust-backup.json")
         .set_parent(&window.window())
@@ -409,18 +409,18 @@ fn merge_backup(
     f: &mut accounts::AccountsFile,
 ) -> Result<(Settings, usize, Vec<String>), String> {
     if backup.app != BACKUP_APP || backup.format != 1 {
-        return Err(tr("Este arquivo não é um backup do whatRust.").into());
+        return Err(tr("Este arquivo não é um backup do Whatlas.").into());
     }
     if backup.schema_version > BACKUP_SCHEMA_VERSION {
         return Err(tr(
-            "Este backup foi criado por uma versão mais nova do whatRust. Atualize o aplicativo e tente novamente.",
+            "Este backup foi criado por uma versão mais nova do Whatlas. Atualize o aplicativo e tente novamente.",
         )
         .into());
     }
     let mut warnings = Vec::new();
     if backup.schema_version < BACKUP_SCHEMA_VERSION {
         warnings.push(
-            tr("O backup foi criado por uma versão anterior do whatRust; configurações ausentes receberam os padrões atuais.")
+            tr("O backup foi criado por uma versão anterior do Whatlas; configurações ausentes receberam os padrões atuais.")
                 .into(),
         );
     }
@@ -493,7 +493,7 @@ pub async fn import_backup(
     let Some(path) = app
         .dialog()
         .file()
-        .set_title(tr("Restaurar backup do whatRust"))
+        .set_title(tr("Restaurar backup do Whatlas"))
         .add_filter("JSON", &["json"])
         .set_parent(&window.window())
         .blocking_pick_file()
@@ -501,7 +501,7 @@ pub async fn import_backup(
         return Ok(None);
     };
     let path = path.into_path().map_err(|e| e.to_string())?;
-    let not_backup = || tr("Este arquivo não é um backup do whatRust.").into_owned();
+    let not_backup = || tr("Este arquivo não é um backup do Whatlas.").into_owned();
     if std::fs::metadata(&path).map_err(|e| e.to_string())?.len() > BACKUP_MAX_BYTES {
         return Err(not_backup());
     }
@@ -1386,7 +1386,7 @@ pub fn set_biometric_enabled(
         }
         if !crate::biometric::authenticate(
             &app,
-            tr("Ativar desbloqueio por biometria no whatRust").as_ref(),
+            tr("Ativar desbloqueio por biometria no Whatlas").as_ref(),
         )? {
             return Err(tr("Não foi possível confirmar a biometria.").into());
         }
@@ -1456,7 +1456,7 @@ pub fn unlock_biometric(window: tauri::Webview, app: tauri::AppHandle) -> Result
     if !applock::load(&app).biometric_enabled {
         return Err(tr("O desbloqueio por biometria não está ativado.").into());
     }
-    if crate::biometric::authenticate(&app, tr("Desbloquear o whatRust").as_ref())? {
+    if crate::biometric::authenticate(&app, tr("Desbloquear o Whatlas").as_ref())? {
         lock::unlock(&app);
         Ok(true)
     } else {

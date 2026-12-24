@@ -249,7 +249,7 @@ fn announce(app: &AppHandle, rel: &Release) {
     save_persisted(app, &p);
     crate::notify::show_update(
         app,
-        &trf("whatRust {0} está disponível", &[&rel.version]),
+        &trf("Whatlas {0} está disponível", &[&rel.version]),
         &tr("Abra Configurações → Atualizações para ver as novidades e instalar."),
     );
 }
@@ -325,8 +325,8 @@ fn finish(app: &AppHandle, rel: &Release, outcome: Outcome, auto: bool) {
             if auto {
                 crate::notify::show_update(
                     app,
-                    &trf("whatRust {0} foi instalado", &[&rel.version]),
-                    &tr("Reinicie o whatRust para usar a nova versão (Configurações → Atualizações)."),
+                    &trf("Whatlas {0} foi instalado", &[&rel.version]),
+                    &tr("Reinicie o Whatlas para usar a nova versão (Configurações → Atualizações)."),
                 );
             }
         }
@@ -419,7 +419,7 @@ fn run_install(app: &AppHandle, auto: bool) {
         publish(app);
         crate::notify::show_update(
             app,
-            &trf("whatRust {0} está pronto para instalar", &[&rel.version]),
+            &trf("Whatlas {0} está pronto para instalar", &[&rel.version]),
             &tr("Abra Configurações → Atualizações e clique em Reiniciar e instalar."),
         );
         return;
@@ -467,7 +467,7 @@ pub fn restart(app: &AppHandle) -> Result<(), String> {
         return Err(tr("Não há atualização instalada para reiniciar.").into_owned());
     };
     if !updater::relaunch(&plan) {
-        return Err(tr("Não foi possível reiniciar o whatRust. Abra-o manualmente.").into_owned());
+        return Err(tr("Não foi possível reiniciar o Whatlas. Abra-o manualmente.").into_owned());
     }
     quit(app);
     Ok(())

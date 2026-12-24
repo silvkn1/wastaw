@@ -509,7 +509,7 @@ pub(crate) fn build_account_window(
     let icon = crate::appicon::for_account(app, &account.id);
 
     let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(url))
-        .title(format!("whatRust — {}", account.name))
+        .title(format!("Whatlas — {}", account.name))
         .inner_size(1100.0, 800.0)
         .min_inner_size(560.0, 480.0)
         .decorations(crate::decorations::show(app))
@@ -2306,7 +2306,7 @@ fn open_settings_legacy(app: &AppHandle) {
     }
     match WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html".into()))
         .initialization_script(crate::i18n::init_script())
-        .title(tr("whatRust — Configurações"))
+        .title(tr("Whatlas — Configurações"))
         .inner_size(440.0, 680.0)
         .min_inner_size(440.0, 520.0)
         .decorations(crate::decorations::show(app))

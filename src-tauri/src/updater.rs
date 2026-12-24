@@ -302,7 +302,7 @@ impl Method {
     pub fn how_to(&self) -> String {
         match self {
             Method::Source => tr("Compilado do código-fonte: atualize o código e compile de novo, ou instale uma versão publicada.").into_owned(),
-            Method::Other => tr("Esta instalação não pode ser atualizada pelo whatRust. Baixe a nova versão na página de lançamentos ou use o gerenciador de pacotes.").into_owned(),
+            Method::Other => tr("Esta instalação não pode ser atualizada pelo Whatlas. Baixe a nova versão na página de lançamentos ou use o gerenciador de pacotes.").into_owned(),
             _ => String::new(),
         }
     }
@@ -744,7 +744,7 @@ pub fn fetch(
     if !asset_url_ok(&plan.asset.url, overridden) {
         return Err(err(
             Kind::Unsupported,
-            tr("O endereço do arquivo não pertence às versões oficiais do whatRust."),
+            tr("O endereço do arquivo não pertence às versões oficiais do Whatlas."),
         ));
     }
     // Ask for the checksum first: a release that cannot be verified is not downloaded at all.

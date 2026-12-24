@@ -68,7 +68,7 @@
       return t.core.invoke(cmd, args).catch(function (e) {
         if (warnedCmds[cmd]) return;
         warnedCmds[cmd] = true;
-        try { console.warn("[whatRust] " + cmd + " was refused"); } catch (e2) {}
+        try { console.warn("[Whatlas] " + cmd + " was refused"); } catch (e2) {}
       });
     }
     return Promise.resolve();
@@ -918,11 +918,11 @@
   try {
     var drop = {};
     drop.log = function (m) {
-      try { console.log("[whatRust drop] " + m); } catch (e) {}
+      try { console.log("[Whatlas drop] " + m); } catch (e) {}
       try { invoke("dlog", { msg: String(m).slice(0, 280) }); } catch (e) {}
     };
     drop.attachFailed = function () {
-      nativeNotify("whatRust", L("Não foi possível anexar os arquivos. Use o botão de anexo (+) e tente novamente.", "Could not attach the files. Use the attach button (+) and try again.", "Dosyalar eklenemedi. Ekle (+) düğmesini kullanıp tekrar deneyin."));
+      nativeNotify("Whatlas", L("Não foi possível anexar os arquivos. Use o botão de anexo (+) e tente novamente.", "Could not attach the files. Use the attach button (+) and try again.", "Dosyalar eklenemedi. Ekle (+) düğmesini kullanıp tekrar deneyin."));
     };
     // Decode one base64 stanza to bytes. Modern WebKit (18.4+) has
     // Uint8Array.fromBase64 — ~10x faster than atob + a char loop on multi-MB

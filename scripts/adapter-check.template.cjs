@@ -27,7 +27,7 @@ async (page) => {
   check('scroll_history_is_silent',(await signals()).length===count);
   await page.evaluate(()=>document.getElementById('messages').innerHTML='<div data-id="false_chatB_history">Outra conversa</div>');await page.clock.runFor(300);
   check('conversation_change_is_silent',(await signals()).length===count);
-  await page.getByRole('button',{name:'Configurações do whatRust'}).click();
+  await page.getByRole('button',{name:'Configurações do Whatlas'}).click();
   check('settings_uses_limited_opener',await page.evaluate(()=>window.calls.some(c=>c.cmd==='open_app_panel')));
   await page.evaluate(()=>document.querySelector('#app>header').remove());await page.clock.runFor(300);
   check('missing_header_activates_recovery',await page.evaluate(()=>window.calls.some(c=>c.cmd==='report_integration'&&c.args.mounted===false)));

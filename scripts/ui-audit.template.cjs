@@ -63,7 +63,7 @@ async(page)=>{
  await page.waitForFunction(()=>document.getElementById('error').textContent.includes('Senha incorreta'));
  check('wrong_password_feedback_and_focus',await page.locator('#password').evaluate(e=>!e.value&&document.activeElement===e&&!document.getElementById('unlock').disabled));
  await page.getByRole('link',{name:'Esqueceu a senha? Redefinir…'}).click();
- check('reset_confirmation_portuguese',await page.getByRole('dialog').textContent().then(t=>t.includes('Redefinir o whatRust?')&&t.includes('todas as contas')&&t.includes('Cancelar')));
+ check('reset_confirmation_portuguese',await page.getByRole('dialog').textContent().then(t=>t.includes('Redefinir o Whatlas?')&&t.includes('todas as contas')&&t.includes('Cancelar')));
  await page.getByRole('button',{name:'Cancelar',exact:true}).click();
  check('cancel_reset_has_no_side_effect',await page.evaluate(()=>!window.__events.some(e=>e.cmd==='reset_app_lock')));
  return {passed:true,count:checks.length,checks};
