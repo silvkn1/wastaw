@@ -4,7 +4,7 @@ Thanks for helping. Bug reports, fixes and translations are all welcome. This pa
 
 ## Reporting a bug
 
-Open an [issue](https://github.com/karem505/whatRust/issues) with:
+Open an [issue](https://github.com/silvkn1/whatlas/issues) with:
 
 - the Whatlas version (Settings → About Whatlas) and how you installed it (AppImage, `.deb`/`.rpm`, `.exe`/`.msi`, `.dmg`, or built from source);
 - your OS and desktop (for example Ubuntu 24.04 GNOME on Wayland, Windows 11 24H2);

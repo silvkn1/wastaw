@@ -209,7 +209,7 @@ mod tests {
     #[test]
     fn ordinary_links_are_not_whatsapp_links() {
         for raw in [
-            "https://github.com/karem505/whatRust",
+            "https://github.com/silvkn1/whatlas",
             "https://web.whatsapp.com/",
             "https://www.whatsapp.com/download",
             "mailto:someone@example.com",

@@ -552,7 +552,7 @@ function renderIssues(error) {
     const li = document.createElement("li");
     li.className = "issue";
     const link = document.createElement("a");
-    link.href = issue.url || `https://github.com/karem505/whatRust/issues/${issue.number}`;
+    link.href = issue.url || `https://github.com/silvkn1/whatlas/issues/${issue.number}`;
     link.textContent = `#${issue.number} ${issue.title}`;
     link.addEventListener("click", (e) => {
       e.preventDefault();

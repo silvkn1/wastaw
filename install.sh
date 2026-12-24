@@ -1,14 +1,14 @@
 #!/bin/sh
-# whatRust one-line installer — Linux & macOS.
+# Whatlas one-line installer — Linux & macOS.
 #
-#   curl -fsSL https://raw.githubusercontent.com/karem505/whatRust/master/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/silvkn1/whatlas/HEAD/install.sh | sh
 #
 # Downloads the latest published GitHub release and installs it
 # (AppImage on Linux, .app into /Applications on macOS). No build toolchain needed.
 set -eu
 
-REPO="karem505/whatRust"
-APP="whatRust"
+REPO="silvkn1/whatlas"
+APP="Whatlas"
 API="https://api.github.com/repos/${REPO}/releases/latest"
 
 red() { printf '\033[31m%s\033[0m\n' "$*" >&2; }
@@ -60,7 +60,7 @@ Terminal=false
 Categories=Network;InstantMessaging;
 MimeType=x-scheme-handler/whatsapp;
 EOF
-    # Open whatsapp:// links ("Open app" buttons on websites) in whatRust, unless
+    # Open whatsapp:// links ("Open app" buttons on websites) in Whatlas, unless
     # the user already picked another handler.
     have update-desktop-database && update-desktop-database "$APPS" >/dev/null 2>&1 || true
     if have xdg-mime && [ -z "$(xdg-mime query default x-scheme-handler/whatsapp 2>/dev/null)" ]; then
@@ -80,7 +80,7 @@ EOF
     [ -n "$URL" ] || { red "No .dmg asset in the latest release."; exit 1; }
     TMP=$(mktemp -d); DMG="${TMP}/${APP}.dmg"
     # Mount at a private path instead of parsing hdiutil's output: with the
-    # image already open, macOS picks "/Volumes/whatRust 1", whose space the old
+    # image already open, macOS picks "/Volumes/Whatlas 1", whose space the old
     # parsing split on (#58). The trap detaches and cleans up on every exit.
     MNT="${TMP}/mnt"
     mkdir "$MNT"

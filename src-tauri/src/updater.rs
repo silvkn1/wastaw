@@ -1457,6 +1457,24 @@ mod tests {
         assert!(asset_url_ok("/tmp/local", true));
     }
 
+    /// These files cannot read `REPO`, and a merge from upstream can bring its name back.
+    #[test]
+    fn install_scripts_and_settings_page_name_the_same_repository() {
+        let sh = include_str!("../../install.sh");
+        let ps1 = include_str!("../../install.ps1");
+        let page = include_str!("../../settings-ui/main.js");
+        assert!(sh.contains(&format!("\nREPO=\"{REPO}\"")), "install.sh");
+        assert!(ps1.contains(&format!("\n$repo = '{REPO}'")), "install.ps1");
+        assert!(
+            page.contains(&format!("https://github.com/{REPO}/issues/")),
+            "main.js"
+        );
+        // Under upstream's name the script would overwrite an installed whatRust.
+        for (file, script) in [("install.sh", sh), ("install.ps1", ps1)] {
+            assert!(!script.to_lowercase().contains("whatrust"), "{file}");
+        }
+    }
+
     // ---- install type ----
 
     fn env(os: Os, exe: &str) -> Env {

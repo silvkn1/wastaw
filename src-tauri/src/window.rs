@@ -2700,8 +2700,8 @@ mod tests {
         use super::{new_window_route, NewWindowRoute};
         let route = |u: &str| new_window_route(&u.parse().unwrap());
         assert_eq!(
-            route("https://github.com/karem505/whatRust"),
-            NewWindowRoute::External("https://github.com/karem505/whatRust".parse().unwrap())
+            route("https://github.com/silvkn1/whatlas"),
+            NewWindowRoute::External("https://github.com/silvkn1/whatlas".parse().unwrap())
         );
         assert!(matches!(route("mailto:a@b.c"), NewWindowRoute::External(_)));
         assert_eq!(
