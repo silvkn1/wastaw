@@ -75,7 +75,8 @@ pub struct Settings {
     pub auto_update_check: bool,
     /// Download and install a newer release without asking, where that needs no
     /// password (AppImage, macOS app: replaced in place; Windows: downloaded and
-    /// verified, installed on a click). On by default; never for .deb or Flatpak.
+    /// verified, installed on a click). Off by default in this fork: an upstream
+    /// release would replace it. Never for .deb or Flatpak.
     pub auto_update_install: bool,
     /// Linux: window title bar. `auto` hides it on tiling window managers
     /// (Hyprland, Sway, i3, ...) where the compositor draws none and GTK's
@@ -103,6 +104,9 @@ pub struct Settings {
     /// page. Read when an account page is created, so a change applies after a
     /// restart.
     pub sidebar_resize: bool,
+    /// iOS-style animation when a message is sent. On by default in this fork.
+    /// Read when an account page is created, so a change applies after a restart.
+    pub send_animation: bool,
     /// Show unread counts: on the tray icon, the dock/taskbar badge, the window
     /// title and in the app's own account lists (issue #100). Notifications are
     /// unaffected. On by default.
@@ -154,13 +158,14 @@ impl Default for Settings {
             proxy_host: String::new(),
             proxy_port: 0,
             auto_update_check: true,
-            auto_update_install: true,
+            auto_update_install: false,
             title_bar: crate::decorations::AUTO.to_string(),
             theme: crate::theme::SYSTEM.to_string(),
             rendering: RENDERING_AUTO.to_string(),
             hide_app_banner: true,
             page_overlays: true,
             sidebar_resize: false,
+            send_animation: true,
             show_unread_counts: true,
             show_profile_picker: false,
             sleep_idle_hours: 0,
@@ -603,6 +608,11 @@ mod tests {
         assert!(!s.custom_icon);
         assert!(!s.auto_extract_zips);
         assert!(!s.sidebar_resize, "the chat list divider is opt-in");
+        assert!(s.send_animation, "the send animation is on in this fork");
+        assert!(
+            !s.auto_update_install,
+            "upstream must not replace this fork"
+        );
         let blank = Settings {
             download_dir: Some("  ".into()),
             ..Settings::default()

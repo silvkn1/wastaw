@@ -64,6 +64,8 @@ const BRIDGE_JS: &str = include_str!("../resources/bridge.js");
 const UPSELL_JS: &str = include_str!("../resources/upsell.js");
 /// Draggable divider between WhatsApp's chat list and conversation pane.
 const SIDEBAR_RESIZE_JS: &str = include_str!("../resources/sidebar-resize.js");
+/// iOS-style animation for messages the user sends.
+const SEND_ANIMATION_JS: &str = include_str!("../resources/send-animation.js");
 /// Opens (or closes) the privacy blur panel in an account page (privacy.js).
 #[cfg(windows)]
 pub(crate) const PRIVACY_PANEL_JS: &str =
@@ -174,6 +176,11 @@ macro_rules! account_webview {
             .initialization_script(include_str!("../resources/privacy.js"))
             .initialization_script(if crate::settings::load($app).sidebar_resize {
                 SIDEBAR_RESIZE_JS
+            } else {
+                ""
+            })
+            .initialization_script(if crate::settings::load($app).send_animation {
+                SEND_ANIMATION_JS
             } else {
                 ""
             })
