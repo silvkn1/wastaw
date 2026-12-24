@@ -19,7 +19,7 @@
     accountBadge.hidden=!accountBadge.textContent;
     accountButton.setAttribute("aria-label",L("Trocar conta","Switch account","Hesap değiştir")+(own?": "+own.name:"")+(own&&own.unread?" · "+own.unread+L(" conversas não lidas"," unread chats"," okunmamış sohbet"):""));
     accountButton.title=own ? L("Conta: ","Account: ","Hesap: ")+own.name+L(" — Trocar conta"," — Switch account"," — Hesap değiştir") : L("Trocar conta do WhatsApp","Switch WhatsApp account","WhatsApp hesabını değiştir");
-    gear.setAttribute("aria-label",L("Configurações do Whatlas","Whatlas settings","Whatlas ayarları"));gear.title=L("Configurações do Whatlas","Whatlas settings","Whatlas ayarları");menu.setAttribute("aria-label",L("Contas do Whatlas","Whatlas accounts","Whatlas hesapları"));
+    gear.setAttribute("aria-label",L("Configurações do Wastaw","Wastaw settings","Wastaw ayarları"));gear.title=L("Configurações do Wastaw","Wastaw settings","Wastaw ayarları");menu.setAttribute("aria-label",L("Contas do Wastaw","Wastaw accounts","Wastaw hesapları"));
     menu.replaceChildren();
     var title=document.createElement("h2");title.textContent=L("Suas contas","Your accounts","Hesaplarınız");menu.appendChild(title);
     state.accounts.forEach(function(a){var b=button(a.name+(a.unread?" · "+a.unread+L(" conversas não lidas"," unread chats"," okunmamış sohbet"):""),function(){menu.close();call("switch_account",{id:a.id});});b.setAttribute("aria-current",String(a.id===state.current_id));b.dataset.item=a.id;menu.appendChild(b);});
@@ -58,11 +58,11 @@
     accountName=document.createElement("span");accountName.className="account-name";
     accountBadge=document.createElement("span");accountBadge.className="badge";accountBadge.setAttribute("aria-hidden","true");
     accountButton.append(people,accountName,accountBadge);accountButton.setAttribute("aria-haspopup","dialog");accountButton.setAttribute("aria-expanded","false");
-    gear=button("⚙",openPanel);gear.setAttribute("aria-label","Configurações do Whatlas");gear.title="Configurações do Whatlas";
+    gear=button("⚙",openPanel);gear.setAttribute("aria-label","Configurações do Wastaw");gear.title="Configurações do Wastaw";
     gear.textContent="";
     // Gear path: Lucide "settings" icon (ISC licence, https://lucide.dev).
     var svg=document.createElementNS("http://www.w3.org/2000/svg","svg"),path=document.createElementNS("http://www.w3.org/2000/svg","path");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");path.setAttribute("d","M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915 M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0");svg.appendChild(path);gear.appendChild(svg);
-    menu=document.createElement("dialog");menu.setAttribute("aria-label","Contas do Whatlas");menu.addEventListener("click",function(e){var r=menu.getBoundingClientRect();if(e.target===menu&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))menu.close();});menu.addEventListener("close",function(){accountButton.setAttribute("aria-expanded","false");accountButton.focus();});
+    menu=document.createElement("dialog");menu.setAttribute("aria-label","Contas do Wastaw");menu.addEventListener("click",function(e){var r=menu.getBoundingClientRect();if(e.target===menu&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))menu.close();});menu.addEventListener("close",function(){accountButton.setAttribute("aria-expanded","false");accountButton.focus();});
     bar.append(accountButton,gear);root.append(style,bar,menu);draw();
   }
   function resolvedTheme(){

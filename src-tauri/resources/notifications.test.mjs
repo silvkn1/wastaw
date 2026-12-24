@@ -84,8 +84,8 @@ test('IPC rejection is visible without logging private notification content', as
   const { window, errors } = harness({ reject: true });
   new window.Notification('private title', { body: 'private body' });
   await new Promise(resolve => setImmediate(resolve));
-  assert.ok(errors.includes('[Whatlas] notify was refused'));
-  assert.ok(errors.includes('[Whatlas] set_unread was refused'));
+  assert.ok(errors.includes('[Wastaw] notify was refused'));
+  assert.ok(errors.includes('[Wastaw] set_unread was refused'));
   assert.ok(errors.every(message => !message.includes('private')));
 });
 

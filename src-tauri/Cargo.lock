@@ -4837,6 +4837,46 @@ dependencies = [
 ]
 
 [[package]]
+name = "wastaw"
+version = "0.7.2"
+dependencies = [
+ "argon2",
+ "block2",
+ "chrono",
+ "dispatch2",
+ "flate2",
+ "gtk",
+ "notify-rust",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "objc2-local-authentication",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-autostart",
+ "tauri-plugin-dialog",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-notification",
+ "tauri-plugin-single-instance",
+ "tauri-plugin-window-state",
+ "tauri-winrt-notification",
+ "tokio",
+ "ureq",
+ "user-idle",
+ "webkit2gtk",
+ "webview2-com",
+ "windows",
+ "windows-core",
+ "windows-future",
+ "zbus",
+ "zbus_polkit",
+]
+
+[[package]]
 name = "web-sys"
 version = "0.3.99"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4965,46 +5005,6 @@ dependencies = [
  "thiserror 2.0.18",
  "windows",
  "windows-core",
-]
-
-[[package]]
-name = "whatlas"
-version = "0.7.2"
-dependencies = [
- "argon2",
- "block2",
- "chrono",
- "dispatch2",
- "flate2",
- "gtk",
- "notify-rust",
- "objc2",
- "objc2-core-foundation",
- "objc2-foundation",
- "objc2-local-authentication",
- "semver",
- "serde",
- "serde_json",
- "sha2",
- "tauri",
- "tauri-build",
- "tauri-plugin-autostart",
- "tauri-plugin-dialog",
- "tauri-plugin-global-shortcut",
- "tauri-plugin-notification",
- "tauri-plugin-single-instance",
- "tauri-plugin-window-state",
- "tauri-winrt-notification",
- "tokio",
- "ureq",
- "user-idle",
- "webkit2gtk",
- "webview2-com",
- "windows",
- "windows-core",
- "windows-future",
- "zbus",
- "zbus_polkit",
 ]
 
 [[package]]

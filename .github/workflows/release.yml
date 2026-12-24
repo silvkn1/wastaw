@@ -109,9 +109,9 @@ jobs:
         run: |
           f="docs/release-notes/${RELEASE_TAG}.md"
           {
-            echo "body<<WHATLAS_NOTES_EOF"
+            echo "body<<WASTAW_NOTES_EOF"
             if [ -n "$RELEASE_TAG" ] && [ -f "$f" ]; then cat "$f"; fi
-            echo "WHATLAS_NOTES_EOF"
+            echo "WASTAW_NOTES_EOF"
           } >> "$GITHUB_OUTPUT"
 
       - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
@@ -122,7 +122,7 @@ jobs:
           # run); otherwise tagName is empty so it just builds (no release
           # named after the branch). The draft is published by the publish job.
           tagName: ${{ env.RELEASE_TAG }}
-          releaseName: ${{ env.RELEASE_TAG != '' && format('Whatlas {0}', env.RELEASE_TAG) || '' }}
+          releaseName: ${{ env.RELEASE_TAG != '' && format('Wastaw {0}', env.RELEASE_TAG) || '' }}
           releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: ${{ env.RELEASE_TAG != '' }}
           prerelease: false

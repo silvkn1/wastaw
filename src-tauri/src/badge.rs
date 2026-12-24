@@ -42,13 +42,13 @@ pub fn set(app: &AppHandle, count: u32) {
 mod launcher {
     /// Desktop file id (with `.desktop`) that the dock matches the signal to.
     /// - Flatpak: `<FLATPAK_ID>.desktop`.
-    /// - AppImage: `whatlas.desktop`, the entry `install.sh` writes.
-    /// - Otherwise (.deb): `Whatlas.desktop`, named after Tauri's productName.
+    /// - AppImage: `wastaw.desktop`, the entry `install.sh` writes.
+    /// - Otherwise (.deb): `Wastaw.desktop`, named after Tauri's productName.
     pub(super) fn desktop_id(flatpak_id: Option<&str>, appimage: bool) -> String {
         match (flatpak_id, appimage) {
             (Some(id), _) => format!("{id}.desktop"),
-            (None, true) => "whatlas.desktop".to_string(),
-            (None, false) => "Whatlas.desktop".to_string(),
+            (None, true) => "wastaw.desktop".to_string(),
+            (None, false) => "Wastaw.desktop".to_string(),
         }
     }
 
@@ -167,18 +167,18 @@ mod launcher {
 
         #[test]
         fn desktop_id_per_install_type() {
-            let id = "io.github.silvkn1.whatlas";
+            let id = "io.github.silvkn1.wastaw";
             assert_eq!(desktop_id(Some(id), false), format!("{id}.desktop"));
             assert_eq!(desktop_id(Some(id), true), format!("{id}.desktop"));
-            assert_eq!(desktop_id(None, true), "whatlas.desktop");
-            assert_eq!(desktop_id(None, false), "Whatlas.desktop");
+            assert_eq!(desktop_id(None, true), "wastaw.desktop");
+            assert_eq!(desktop_id(None, false), "Wastaw.desktop");
         }
 
         #[test]
         fn object_path_is_valid_and_stable() {
-            let p = object_path("application://Whatlas.desktop");
-            assert_eq!(p, object_path("application://Whatlas.desktop"));
-            assert_ne!(p, object_path("application://whatlas.desktop"));
+            let p = object_path("application://Wastaw.desktop");
+            assert_eq!(p, object_path("application://Wastaw.desktop"));
+            assert_ne!(p, object_path("application://wastaw.desktop"));
             let tail = p
                 .strip_prefix("/com/canonical/unity/launcherentry/")
                 .unwrap();

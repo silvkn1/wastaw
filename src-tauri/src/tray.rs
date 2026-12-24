@@ -112,7 +112,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     TrayIconBuilder::with_id("main-tray")
         .icon(Image::from_bytes(ICON_NORMAL)?)
         .icon_as_template(ICON_IS_TEMPLATE)
-        .tooltip("Whatlas")
+        .tooltip("Wastaw")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| {
@@ -305,7 +305,7 @@ fn update_badge_now(app: &AppHandle, requested: u32) {
     match badge_state(count) {
         BadgeState::Clear => {
             let _ = tray.set_title(None::<String>);
-            let _ = tray.set_tooltip(Some("Whatlas"));
+            let _ = tray.set_tooltip(Some("Wastaw"));
             if let Ok(icon) = Image::from_bytes(ICON_NORMAL) {
                 // Set image + template flag atomically: on macOS a set_icon followed
                 // by set_icon_as_template renders the icon twice and visibly flickers.
@@ -314,7 +314,7 @@ fn update_badge_now(app: &AppHandle, requested: u32) {
         }
         BadgeState::Count(c) => {
             let _ = tray.set_title(Some(c.to_string()));
-            let _ = tray.set_tooltip(Some(trf("{0} conversas não lidas — Whatlas", &[&c])));
+            let _ = tray.set_tooltip(Some(trf("{0} conversas não lidas — Wastaw", &[&c])));
             if let Ok(icon) = Image::from_bytes(ICON_UNREAD) {
                 let _ = tray.set_icon_with_as_template(Some(icon), ICON_IS_TEMPLATE);
             }

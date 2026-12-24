@@ -1,18 +1,18 @@
-# Whatlas one-line installer — Windows.
+# Wastaw one-line installer — Windows.
 #
-#   irm https://raw.githubusercontent.com/silvkn1/whatlas/HEAD/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/silvkn1/wastaw/HEAD/install.ps1 | iex
 #
 # Downloads the latest published GitHub release installer (NSIS .exe, falling back
 # to the .msi) and runs it.
 $ErrorActionPreference = 'Stop'
-$repo = 'silvkn1/whatlas'
-$app  = 'Whatlas'
+$repo = 'silvkn1/wastaw'
+$app  = 'Wastaw'
 
 Write-Host "Installing $app (latest)..." -ForegroundColor Green
 
 try {
   $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" `
-    -Headers @{ 'User-Agent' = 'whatlas-installer' }
+    -Headers @{ 'User-Agent' = 'wastaw-installer' }
 } catch {
   throw "Couldn't reach the GitHub release. Is $repo public with a published release? ($_)"
 }

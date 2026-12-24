@@ -1,17 +1,17 @@
-# Contributing to Whatlas
+# Contributing to Wastaw
 
-Thanks for helping. Bug reports, fixes and translations are all welcome. This page covers how to build Whatlas, which checks a pull request has to pass, and how to send one.
+Thanks for helping. Bug reports, fixes and translations are all welcome. This page covers how to build Wastaw, which checks a pull request has to pass, and how to send one.
 
 ## Reporting a bug
 
-Open an [issue](https://github.com/silvkn1/whatlas/issues) with:
+Open an [issue](https://github.com/silvkn1/wastaw/issues) with:
 
-- the Whatlas version (Settings → About Whatlas) and how you installed it (AppImage, `.deb`/`.rpm`, `.exe`/`.msi`, `.dmg`, or built from source);
+- the Wastaw version (Settings → About Wastaw) and how you installed it (AppImage, `.deb`/`.rpm`, `.exe`/`.msi`, `.dmg`, or built from source);
 - your OS and desktop (for example Ubuntu 24.04 GNOME on Wayland, Windows 11 24H2);
 - the steps that show the problem;
 - the relevant lines of the log. The log never contains message text or file names:
-  - Linux and macOS: `~/.local/share/Whatlas/logs/whatlas.log` (or under `$XDG_DATA_HOME` when it is set)
-  - Windows: `%LOCALAPPDATA%\Whatlas\logs\whatlas.log`
+  - Linux and macOS: `~/.local/share/Wastaw/logs/wastaw.log` (or under `$XDG_DATA_HOME` when it is set)
+  - Windows: `%LOCALAPPDATA%\Wastaw\logs\wastaw.log`
 
 Screenshots help, but crop out chats, names and phone numbers.
 

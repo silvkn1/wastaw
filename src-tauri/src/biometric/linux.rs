@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use zbus::blocking::Connection;
 use zbus_polkit::policykit1::{AuthorityProxyBlocking, CheckAuthorizationFlags, Subject};
 
-const ACTION_ID: &str = "io.github.silvkn1.whatlas.unlock";
+const ACTION_ID: &str = "io.github.silvkn1.wastaw.unlock";
 
 pub fn availability() -> Availability {
     // Connection::system() and AuthorityProxyBlocking::new both return zbus::Result,

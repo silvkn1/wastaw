@@ -21,10 +21,10 @@
   // What the "Install updates automatically" switch does for this install type.
   function autoInstallNote(m) {
     if (m.id === "appimage" || m.id === "macos") {
-      return t("Baixa, confere e substitui o aplicativo em segundo plano. A nova versão começa na próxima vez que você abrir o Whatlas.");
+      return t("Baixa, confere e substitui o aplicativo em segundo plano. A nova versão começa na próxima vez que você abrir o Wastaw.");
     }
     if (m.id === "windows-nsis") {
-      return t("Baixa e confere em segundo plano. O instalador roda quando você clica em Reiniciar e instalar, porque ele reinicia o Whatlas.");
+      return t("Baixa e confere em segundo plano. O instalador roda quando você clica em Reiniciar e instalar, porque ele reinicia o Wastaw.");
     }
     return t("Não se aplica a este tipo de instalação: ela precisa de senha ou é atualizada por outra ferramenta. Você instala com um clique.");
   }
@@ -75,17 +75,17 @@
         break;
       case "staged":
         title = t("A versão {0} está pronta para instalar", [v]);
-        message = t("O instalador já foi baixado e conferido. O Whatlas vai fechar e abrir de novo ao instalar.");
+        message = t("O instalador já foi baixado e conferido. O Wastaw vai fechar e abrir de novo ao instalar.");
         apply = true;
         break;
       case "ready":
         title = t("A versão {0} foi instalada", [v]);
-        message = t("Reinicie o Whatlas para usar a nova versão.");
+        message = t("Reinicie o Wastaw para usar a nova versão.");
         restart = true;
         break;
       case "handoff":
         title = t("Instalando a versão {0}…", [v]);
-        message = t("O instalador assumiu. O Whatlas vai fechar e abrir de novo sozinho.");
+        message = t("O instalador assumiu. O Wastaw vai fechar e abrir de novo sozinho.");
         break;
       case "opened":
         title = t("Arquivo baixado e conferido");
@@ -100,7 +100,7 @@
     if (m.needsPassword && install) message = t("Pede sua senha de administrador ao instalar.");
     if (off) {
       title = t("A verificação de atualizações está desativada");
-      message = t("O Whatlas ainda não publicou nenhuma versão.");
+      message = t("O Wastaw ainda não publicou nenhuma versão.");
     }
 
     show("upd_panel", !!title);

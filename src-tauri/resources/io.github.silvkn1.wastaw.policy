@@ -3,10 +3,10 @@
  "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
-  <vendor>Whatlas</vendor>
-  <action id="io.github.silvkn1.whatlas.unlock">
-    <description>Unlock Whatlas</description>
-    <message>Authenticate to unlock Whatlas</message>
+  <vendor>Wastaw</vendor>
+  <action id="io.github.silvkn1.wastaw.unlock">
+    <description>Unlock Wastaw</description>
+    <message>Authenticate to unlock Wastaw</message>
     <defaults>
       <allow_any>auth_self</allow_any>
       <allow_inactive>auth_self</allow_inactive>

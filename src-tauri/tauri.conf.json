@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Whatlas",
+  "productName": "Wastaw",
   "version": "0.7.2",
-  "identifier": "io.github.silvkn1.whatlas",
+  "identifier": "io.github.silvkn1.wastaw",
   "build": {
     "frontendDist": "../settings-ui"
   },
@@ -41,12 +41,12 @@
     "linux": {
       "deb": {
         "files": {
-          "/usr/share/polkit-1/actions/io.github.silvkn1.whatlas.policy": "resources/io.github.silvkn1.whatlas.policy"
+          "/usr/share/polkit-1/actions/io.github.silvkn1.wastaw.policy": "resources/io.github.silvkn1.wastaw.policy"
         }
       },
       "rpm": {
         "files": {
-          "/usr/share/polkit-1/actions/io.github.silvkn1.whatlas.policy": "resources/io.github.silvkn1.whatlas.policy"
+          "/usr/share/polkit-1/actions/io.github.silvkn1.wastaw.policy": "resources/io.github.silvkn1.wastaw.policy"
         }
       }
     },
@@ -64,7 +64,7 @@
           "PortugueseBR"
         ],
         "installMode": "currentUser",
-        "startMenuFolder": "Whatlas",
+        "startMenuFolder": "Wastaw",
         "template": "windows/installer.nsi"
       }
     }

@@ -66,7 +66,7 @@ test("checks turned off: the controls are disabled and the page says why", async
   for (const id of CONTROLS) assert.equal($(id).disabled, true, `${id} is disabled`);
   assert.equal($("upd_panel").hidden, false);
   assert.equal($("upd_title").textContent, "A verificação de atualizações está desativada");
-  assert.equal($("upd_message").textContent, "O Whatlas ainda não publicou nenhuma versão.");
+  assert.equal($("upd_message").textContent, "O Wastaw ainda não publicou nenhuma versão.");
   assert.equal($("upd_message").hidden, false);
   for (const id of ["upd_install", "upd_apply", "upd_restart", "upd_page"]) {
     assert.equal($(id).hidden, true, `${id} is hidden`);

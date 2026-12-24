@@ -94,7 +94,7 @@ pub fn run() {
         cfg!(debug_assertions) && std::env::var("WHATRUST_SMOKE").as_deref() == Ok("1");
     let mut context = tauri::generate_context!();
     if smoke_mode {
-        context.config_mut().identifier = "io.github.silvkn1.whatlas.smoke".into();
+        context.config_mut().identifier = "io.github.silvkn1.wastaw.smoke".into();
     }
     // Linux (issue #87): software rendering on GPUs too old for WebKit's GPU
     // compositor (blank window after login), or when Settings → Rendering asks
@@ -109,7 +109,7 @@ pub fn run() {
     {
         let single_instance = tauri_plugin_single_instance::Builder::<tauri::Wry>::new().callback(
             |app, args, _cwd| {
-                // `whatlas --toggle` (bind it to an OS keyboard shortcut — the reliable
+                // `wastaw --toggle` (bind it to an OS keyboard shortcut — the reliable
                 // global-hotkey path on Wayland, where in-process X11 grabs don't fire)
                 // toggles the active window. Otherwise a 2nd launch raises it, except an
                 // autostart relaunch carrying --minimized (stay hidden in the tray).
@@ -184,7 +184,7 @@ pub fn run() {
                 tauri_plugin_global_shortcut::Builder::new()
                     .with_handler(|app, shortcut, event| {
                         // In-process global hotkey (X11 / Windows / macOS). On Wayland
-                        // this won't fire — use `whatlas --toggle` via an OS shortcut.
+                        // this won't fire — use `wastaw --toggle` via an OS shortcut.
                         if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
                             let s = settings::load(app);
                             let is_blur = settings::is_blur_shortcut(&s, shortcut);
@@ -474,7 +474,7 @@ pub fn run() {
             Ok(())
         })
         .build(context)
-        .expect("error while building Whatlas")
+        .expect("error while building Wastaw")
         .run(|_app_handle, _event| {
             // Release global hotkeys before exit/restart so a relaunched instance
             // never hits "HotKey already registered" on Windows.

@@ -1,4 +1,4 @@
-// Whatlas: iOS-style send animation for WhatsApp Web. Purely visual: it
+// Wastaw: iOS-style send animation for WhatsApp Web. Purely visual: it
 // never stores or transmits message content.
 //
 // How it works. The moment the composer empties, a temporary copy of the typed

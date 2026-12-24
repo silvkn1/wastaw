@@ -180,7 +180,7 @@ mod tests {
                 "number": 142,
                 "title": "Feature",
                 "state": "open",
-                "html_url": "https://github.com/silvkn1/whatlas/issues/142",
+                "html_url": "https://github.com/silvkn1/wastaw/issues/142",
                 "user": { "login": "someone" },
                 "created_at": "2026-11-28T03:27:49Z",
                 "updated_at": "2026-11-28T06:43:27Z",
@@ -191,7 +191,7 @@ mod tests {
                 "number": 49,
                 "title": "A pull request",
                 "state": "closed",
-                "html_url": "https://github.com/silvkn1/whatlas/pull/49",
+                "html_url": "https://github.com/silvkn1/wastaw/pull/49",
                 "user": { "login": "someone" },
                 "pull_request": { "url": "https://api.github.com/repos/x/y/pulls/49" },
                 "labels": []
@@ -224,7 +224,7 @@ mod tests {
         let url =
             new_issue_url("A title & more", "line one\nline two", "bug, help wanted").unwrap();
         assert_eq!(url.host_str(), Some("github.com"));
-        assert!(url.path().ends_with("/whatlas/issues/new"));
+        assert!(url.path().ends_with("/wastaw/issues/new"));
         let pairs: Vec<_> = url.query_pairs().collect();
         assert!(pairs.contains(&("title".into(), "A title & more".into())));
         assert!(pairs.contains(&("body".into(), "line one\nline two".into())));
@@ -236,7 +236,7 @@ mod tests {
         assert!(issue_url(0).is_err());
         assert_eq!(
             issue_url(142).unwrap().as_str(),
-            "https://github.com/silvkn1/whatlas/issues/142"
+            "https://github.com/silvkn1/wastaw/issues/142"
         );
     }
 }

@@ -10,7 +10,7 @@ async(page)=>{
  }
  await page.selectOption('#accounts','acct-1');
  check('account_switch_preserved',await page.evaluate(()=>window.calls.some(c=>c.cmd==='open_account'&&c.args.id==='acct-1')));
- await page.getByRole('button',{name:'Configurações do Whatlas',exact:true}).click();
+ await page.getByRole('button',{name:'Configurações do Wastaw',exact:true}).click();
  check('settings_access_preserved',await page.evaluate(()=>window.calls.some(c=>c.cmd==='open_app_panel')));
  await page.setViewportSize({width:1000,height:800});
  check('full_window_empty_state',await page.getByRole('heading',{name:'Escolha uma conta para continuar'}).isVisible());

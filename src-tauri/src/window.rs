@@ -509,7 +509,7 @@ pub(crate) fn build_account_window(
     let icon = crate::appicon::for_account(app, &account.id);
 
     let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(url))
-        .title(format!("Whatlas — {}", account.name))
+        .title(format!("Wastaw — {}", account.name))
         .inner_size(1100.0, 800.0)
         .min_inner_size(560.0, 480.0)
         .decorations(crate::decorations::show(app))
@@ -1793,7 +1793,7 @@ fn enable_webview_media(win: &tauri::Webview) {
                 // Turning quirks off lets CHROME_UA through unmodified.
                 settings.set_property("enable-site-specific-quirks", false);
                 // Opt-in inspector for live diagnosis: run `WHATRUST_DEVTOOLS=1
-                // whatlas` and right-click > Inspect Element.
+                // wastaw` and right-click > Inspect Element.
                 if std::env::var_os("WHATRUST_DEVTOOLS").is_some() {
                     settings.set_property("enable-developer-extras", true);
                 }
@@ -2216,7 +2216,7 @@ pub fn toggle_privacy_blur(app: &AppHandle) {
 
 /// Toggle the active account window: hide it if visible, otherwise show + focus it.
 /// The "show" path goes through `show_active`, which defers to the lock screen when
-/// the app is locked — so a toggle (e.g. an OS-bound `whatlas --toggle` on Wayland,
+/// the app is locked — so a toggle (e.g. an OS-bound `wastaw --toggle` on Wayland,
 /// where in-process global hotkeys can't fire) can NEVER reveal an account window
 /// while locked. The "hide" path only triggers when an account window is visible,
 /// which cannot happen while locked.
@@ -2306,7 +2306,7 @@ fn open_settings_legacy(app: &AppHandle) {
     }
     match WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html".into()))
         .initialization_script(crate::i18n::init_script())
-        .title(tr("Whatlas — Configurações"))
+        .title(tr("Wastaw — Configurações"))
         .inner_size(440.0, 680.0)
         .min_inner_size(440.0, 520.0)
         .decorations(crate::decorations::show(app))
@@ -2700,8 +2700,8 @@ mod tests {
         use super::{new_window_route, NewWindowRoute};
         let route = |u: &str| new_window_route(&u.parse().unwrap());
         assert_eq!(
-            route("https://github.com/silvkn1/whatlas"),
-            NewWindowRoute::External("https://github.com/silvkn1/whatlas".parse().unwrap())
+            route("https://github.com/silvkn1/wastaw"),
+            NewWindowRoute::External("https://github.com/silvkn1/wastaw".parse().unwrap())
         );
         assert!(matches!(route("mailto:a@b.c"), NewWindowRoute::External(_)));
         assert_eq!(

@@ -634,14 +634,14 @@ pub fn show_with_icon(app: &AppHandle, title: &str, body: &str, icon: Option<&Pa
 /// installed, or GNOME treats the sender as an unknown app and lists the
 /// notification without ever showing a banner (issue #119).
 /// - Flatpak: the Flatpak id.
-/// - AppImage: `whatlas`, the entry `install.sh` writes.
-/// - Otherwise (.deb/.rpm): `Whatlas`, named after Tauri's productName.
+/// - AppImage: `wastaw`, the entry `install.sh` writes.
+/// - Otherwise (.deb/.rpm): `Wastaw`, named after Tauri's productName.
 #[cfg(any(target_os = "linux", test))]
 fn desktop_entry(flatpak_id: Option<&str>, appimage: bool) -> String {
     match (flatpak_id, appimage) {
         (Some(id), _) => id.to_string(),
-        (None, true) => "whatlas".to_string(),
-        (None, false) => "Whatlas".to_string(),
+        (None, true) => "wastaw".to_string(),
+        (None, false) => "Wastaw".to_string(),
     }
 }
 
@@ -669,7 +669,7 @@ fn os_notify(
     };
     let app_icon = icon
         .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "whatlas".into());
+        .unwrap_or_else(|| "wastaw".into());
     let open_label = tr("Abrir");
     let actions: [&str; 2] = ["default", open_label.as_ref()];
     let entry = desktop_entry(
@@ -686,7 +686,7 @@ fn os_notify(
         Some("org.freedesktop.Notifications"),
         "Notify",
         &(
-            "Whatlas",
+            "Wastaw",
             0u32,
             app_icon.as_str(),
             title,
@@ -717,7 +717,7 @@ fn os_notify(
 fn os_notify_without_actions(title: &str, body: &str, icon: Option<&Path>) -> bool {
     use notify_rust::{Hint, Notification, Urgency};
     let mut n = Notification::new();
-    n.appname("Whatlas")
+    n.appname("Wastaw")
         .summary(title)
         .body(body)
         .hint(Hint::DesktopEntry(desktop_entry(
@@ -1203,11 +1203,11 @@ mod tests {
     #[test]
     fn desktop_entry_names_the_installed_desktop_file() {
         assert_eq!(
-            desktop_entry(Some("io.github.silvkn1.whatlas"), false),
-            "io.github.silvkn1.whatlas"
+            desktop_entry(Some("io.github.silvkn1.wastaw"), false),
+            "io.github.silvkn1.wastaw"
         );
-        assert_eq!(desktop_entry(None, true), "whatlas");
-        assert_eq!(desktop_entry(None, false), "Whatlas");
+        assert_eq!(desktop_entry(None, true), "wastaw");
+        assert_eq!(desktop_entry(None, false), "Wastaw");
     }
     #[test]
     fn notification_xml_cannot_be_broken_by_message_content() {
