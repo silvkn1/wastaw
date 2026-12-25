@@ -2097,6 +2097,24 @@ mod tests {
     }
 
     #[test]
+    fn a_backup_carries_the_colour_theme() {
+        let chosen = Settings {
+            tint: "purple".into(),
+            ..Settings::default()
+        };
+        let backup = backup_of(chosen, vec![account("default", 0, None)]);
+        let json = serde_json::to_string(&backup).unwrap();
+        let mut f = accounts::AccountsFile::default();
+        let (s, _, _) = merge_backup(
+            serde_json::from_str(&json).unwrap(),
+            &Settings::default(),
+            &mut f,
+        )
+        .unwrap();
+        assert_eq!(s.tint, "purple");
+    }
+
+    #[test]
     fn the_startup_account_follows_its_new_id() {
         let mut backup = backup_of(
             Settings::default(),

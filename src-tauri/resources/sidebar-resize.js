@@ -44,7 +44,7 @@
     ".line{position:absolute;top:0;bottom:0;left:1px;width:2px;background:transparent;transition:background-color .12s ease;pointer-events:none}",
     ':host([data-rtl="true"]) .line{left:auto;right:1px}',
     ".handle:hover .line{background:rgba(134,150,160,.55)}",
-    ':host([data-dragging="true"]) .line{background:rgba(33,192,99,.85)}'
+    ':host([data-dragging="true"]) .line{background:var(--wastaw-accent-dark,#21c063);opacity:.85}'
   ].join("\n");
 
   var preferredWidth = loadWidth();

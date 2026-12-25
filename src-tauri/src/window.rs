@@ -69,6 +69,8 @@ const SEND_ANIMATION_JS: &str = include_str!("../resources/send-animation.js");
 /// Holds a send once when the text looks like sensitive data. Loaded before the
 /// send animation, so a held send does not animate.
 const SENSITIVE_JS: &str = include_str!("../resources/sensitive.js");
+/// Recolours WhatsApp's green accent with the chosen colour theme.
+const TINT_JS: &str = include_str!("../resources/tint.js");
 /// Opens (or closes) the privacy blur panel in an account page (privacy.js).
 #[cfg(windows)]
 pub(crate) const PRIVACY_PANEL_JS: &str =
@@ -91,6 +93,14 @@ pub fn apply_capture_block(app: &AppHandle, on: bool) {
     for (label, window) in app.windows() {
         let _ = window.set_content_protected(capture_protected(&label, on));
     }
+}
+
+/// The colour theme and tint.js as one, so the name is always set first.
+fn tint_init_script(tint: &str) -> String {
+    format!(
+        "window.__WASTAW_TINT=\"{}\";\n{TINT_JS}",
+        crate::tint::sanitize(tint)
+    )
 }
 
 /// The flag and the script as one, so the flag is always set first.
@@ -209,6 +219,8 @@ macro_rules! account_webview {
                     let _ = view.eval(page_state_script(view.app_handle(), view.label()));
                 }
             })
+            // Before integration.js, which passes later changes on to it.
+            .initialization_script(tint_init_script(&crate::tint::current()))
             .initialization_script(include_str!("../resources/integration.js"))
             .initialization_script(BRIDGE_JS)
             // Opt-in: block only automatic page chimes, not native OS notifications.
@@ -1072,6 +1084,7 @@ fn page_state_script(app: &AppHandle, label: &str) -> String {
     sound_script(sound_on(app, label), &settings)
         + &crate::modes::blur_script(app)
         + &sensitive_script(settings.warn_sensitive)
+        + &crate::tint::page_script(&crate::tint::current())
 }
 
 /// Largest single dropped file we will inline-inject into the page. The page must
@@ -2413,6 +2426,7 @@ fn open_settings_legacy(app: &AppHandle) {
     }
     match WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html".into()))
         .initialization_script(crate::i18n::init_script())
+        .initialization_script(crate::tint::init_script(&crate::tint::current()))
         .title(tr("Wastaw — Configurações"))
         .inner_size(440.0, 680.0)
         .min_inner_size(440.0, 520.0)
@@ -2953,6 +2967,27 @@ mod tests {
             "window.__wastawSensitive&&window.__wastawSensitive.set(true);"
         );
         assert!(sensitive_script(false).ends_with(".set(false);"));
+    }
+
+    #[test]
+    fn the_tint_is_injected_before_the_integration_script() {
+        let source = include_str!("window.rs");
+        let start = source.find("macro_rules! account_webview").unwrap();
+        let end = source.find("fn finish_download").unwrap();
+        let init = &source[start..end];
+        let tint = init
+            .find("tint_init_script(")
+            .expect("tint.js is not injected");
+        assert!(tint < init.find("../resources/integration.js").unwrap());
+    }
+
+    #[test]
+    fn the_page_starts_with_a_known_tint() {
+        use super::tint_init_script;
+        let init = tint_init_script("purple");
+        assert!(init.starts_with("window.__WASTAW_TINT=\"purple\";\n"));
+        assert!(init.ends_with(include_str!("../resources/tint.js")));
+        assert!(tint_init_script("\";alert(1)//").starts_with("window.__WASTAW_TINT=\"green\";\n"));
     }
 
     #[test]

@@ -40,6 +40,7 @@ mod settings;
 mod smoke;
 mod sound;
 mod theme;
+mod tint;
 mod tray;
 mod ui_health;
 mod unread;
@@ -338,6 +339,8 @@ pub fn run() {
             // Window model for this run (Linux/macOS opt-in; Windows always single).
             sessions::init_mode(&s);
             unread::set_show(s.show_unread_counts);
+            // Before any window, so first paint already has the chosen colour.
+            tint::seed(&s.tint);
             let args: Vec<String> = std::env::args().collect();
             let start_hidden = settings::start_hidden(s.start_minimized, &args);
 

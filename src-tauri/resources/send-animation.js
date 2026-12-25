@@ -249,7 +249,7 @@
     var ics = getComputedStyle(input);
     var light = Number((/\d+/.exec(ics.color) || [0])[0]) > 128;
     var m = {
-      color: light ? "#144d37" : "#d9fdd3", text: light ? "#e9edef" : "#111b21", radius: 7.5,
+      color: ics.getPropertyValue("--WDS-systems-bubble-surface-outgoing").trim() || (light ? "#144d37" : "#d9fdd3"), text: light ? "#e9edef" : "#111b21", radius: 7.5,
       right: main.right - 63, max: (main.width - 126) * 0.65,
       left: 9, top: 7, extra: 84, height: 0, font: typeOf(ics), size: 14.2
     };

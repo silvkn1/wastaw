@@ -51,6 +51,7 @@ Di Windows, installer mendaftarkan Wastaw sebagai pembuka tautan `whatsapp://`, 
 - Login tersimpan, jadi kode QR cukup dipindai sekali.
 - Ikon tray dengan penanda pesan belum dibaca. Menutup jendela tidak menghentikan aplikasi, kecuali diubah di Pengaturan.
 - Pintasan global untuk menampilkan atau menyembunyikan jendela.
+- Warna tema untuk Wastaw dan WhatsApp: Hijau (bawaan), Biru, Ungu, Merah muda, Jingga, atau Abu-abu. Pilih di **Pengaturan → Tampilan**.
 
 **Privasi**
 - Blur privasi untuk pesan, pratinjau, media, foto, atau nama. Buka panelnya dengan `Ctrl+Shift+P`.
@@ -114,6 +115,7 @@ Installer hasil build sendiri juga tidak ditandatangani.
 ## Keterbatasan
 
 - WhatsApp bisa mengubah halamannya kapan saja. Animasi, blur privasi, dan kontrol tambahan bisa berhenti bekerja sampai Wastaw disesuaikan. Jangan jadikan blur satu-satunya pelindung saat berbagi layar.
+- Warna tema di WhatsApp bisa kembali hijau jika WhatsApp mengubah halamannya. Tema chat yang Anda pilih di WhatsApp tetap berlaku.
 - Panggilan suara dan video tidak berfungsi di Linux. Pesan suara tetap bisa.
 - Di Wayland, pintasan global tidak berfungsi. Pasang perintah `wastaw --toggle` pada pintasan sistem sebagai gantinya.
 - Di Windows, ikon tray tidak menampilkan angka. Jumlah obrolan belum dibaca ada di tooltip-nya dan di tombol taskbar.

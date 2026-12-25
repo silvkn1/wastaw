@@ -1,5 +1,6 @@
 const invoke = window.__TAURI__.core.invoke;
 const LANGS = ["pt-BR", "en", "es", "ar", "id", "tr"];
+const TINTS = ["green", "blue", "purple", "pink", "orange", "slate"];
 const BOOLS = ["close_to_tray", "start_minimized", "autostart", "notifications", "notification_sound", "suppress_web_notification_sounds", "hotkey_enabled", "blur_hotkey_enabled", "menu_bar_icon", "menubar_only", "hide_dock_icon", "notify_when_focused", "notify_active_chat", "respect_muted", "quiet_hours", "single_window", "auto_update_check", "auto_update_install", "hide_app_banner", "page_overlays", "sidebar_resize", "send_animation", "show_unread_counts", "show_profile_picker", "auto_extract_zips", "notify_when_locked", "block_capture", "warn_sensitive"];
 const ZOOM_DEFAULT = 1;
 const SINGLE_WINDOW_SUBTITLE = "Uma janela com um seletor de contas; as contas ocultas continuam conectadas. Requer reiniciar o Wastaw.";
@@ -186,6 +187,10 @@ async function load() {
   document.getElementById("add_account").disabled = !accountsSupported;
   // Title bar (Linux): auto hides it on tiling window managers like Hyprland.
   document.getElementById("theme").value = ["light", "dark"].includes(s.theme) ? s.theme : "system";
+  const tint = TINTS.includes(s.tint) ? s.tint : "green";
+  const swatch = document.querySelector(`input[name="tint"][value="${tint}"]`);
+  if (swatch) swatch.checked = true;
+  document.documentElement.dataset.tint = tint;
   document.getElementById("title_bar_row").hidden = s.platform !== "linux";
   document.getElementById("title_bar").value = ["show", "hide"].includes(s.title_bar) ? s.title_bar : "auto";
   document.getElementById("title_bar_subtitle").textContent = s.tiling_wm
@@ -303,6 +308,7 @@ async function save() {
   s.blur_hotkey = window.HotkeyFmt.fromDisplay(document.getElementById("blur_hotkey").value.trim()) || "CmdOrCtrl+Shift+B";
   s.zoom = parseFloat(document.getElementById("zoom").value) || ZOOM_DEFAULT;
   s.theme = document.getElementById("theme").value || "system";
+  s.tint = document.querySelector('input[name="tint"]:checked')?.value || s.tint;
   s.title_bar = document.getElementById("title_bar").value || "auto";
   s.rendering = document.getElementById("rendering").value || "auto";
   s.language = document.getElementById("language").value;
@@ -729,6 +735,18 @@ window.addEventListener("DOMContentLoaded", () => {
   // effect of is guesswork, and the webview applies it immediately.
   document.getElementById("zoom").addEventListener("change", save);
   document.getElementById("theme").addEventListener("change", save);
+  // The colour shows here at once; saving passes it to the other pages.
+  for (const swatch of document.querySelectorAll('input[name="tint"]')) {
+    swatch.addEventListener("change", async () => {
+      document.documentElement.dataset.tint = swatch.value;
+      if (await save()) return;
+      // Not saved (say, an incomplete proxy): show the colour still in effect.
+      const saved = (await invoke("get_settings")).tint;
+      const back = document.querySelector(`input[name="tint"][value="${TINTS.includes(saved) ? saved : "green"}"]`);
+      back.checked = true;
+      document.documentElement.dataset.tint = back.value;
+    });
+  }
   document.getElementById("title_bar").addEventListener("change", save);
   document.getElementById("rendering").addEventListener("change", save);
   document.getElementById("quiet_hours").addEventListener("change", syncQuietRow);

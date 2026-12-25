@@ -168,6 +168,50 @@ fn preview_is_isolated(app: &AppHandle, page: &str) -> Result<bool, String> {
     ));
     Ok(address.contains("wastaw-preview") && read == "0" && refused && stayed)
 }
+/// Pick a colour theme in the open panel: the panel and WhatsApp's page must
+/// both take it, and a green choice must leave the page as WhatsApp made it.
+fn colour_theme_reaches_both(app: &AppHandle, page: &str) -> Result<bool, String> {
+    let pick = |name: &str| {
+        eval(
+            app,
+            "settings",
+            &format!("document.querySelector('input[name=tint][value={name}]').click();1"),
+        )
+    };
+    let accent = "getComputedStyle(document.documentElement).getPropertyValue('--wastaw-accent-dark').trim()";
+    let before = eval(app, "settings", "document.documentElement.dataset.tint")?;
+    pick("purple")?;
+    let purple = wait_until(|| eval(app, page, accent).is_ok_and(|v| v == "\"#b993f6\""));
+    let panel = eval(app, "settings", "document.documentElement.dataset.tint")? == "\"purple\"";
+    // How many of WhatsApp's own rules were found and repainted.
+    let repainted = eval(
+        app,
+        page,
+        "(document.querySelector('style[data-wastaw=tint]')?.textContent.match(/--WDS-accent:/g)||[]).length",
+    )?;
+    eval(
+        app,
+        "settings",
+        "document.querySelector('.settings-nav a[href=\"#sec-aparencia\"]').click();1",
+    )?;
+    std::thread::sleep(Duration::from_secs(2));
+    pick("green")?;
+    let green = wait_until(|| {
+        eval(
+            app,
+            page,
+            "!document.querySelector('style[data-wastaw=tint]')",
+        )
+        .is_ok_and(|v| v == "true")
+    });
+    if let Ok(name) = serde_json::from_str::<String>(&before) {
+        pick(&crate::tint::sanitize(&name))?;
+    }
+    crate::dlog::log(&format!(
+        "smoke: tint green={green} purple={purple} panel={panel} repainted={repainted}"
+    ));
+    Ok(green && purple && panel && repainted.parse::<u32>().is_ok_and(|n| n > 0))
+}
 pub fn start(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
@@ -280,6 +324,8 @@ pub fn start(app: &AppHandle) {
             result.push(json!({"test":"local_panel_same_window","pass":app.get_webview("settings").is_some_and(|v|v.window().label()=="main"&&crate::integration::trusted_local(&v))}));
             crate::dlog::log("smoke: local_panel_loaded");
             result.push(json!({"test":"local_panel_loaded","pass":eval(&app,"settings","document.querySelectorAll('.group').length>=7")?=="true"}));
+            crate::dlog::log("smoke: colour_theme_reaches_panel_and_page");
+            result.push(json!({"test":"colour_theme_reaches_panel_and_page","pass":colour_theme_reaches_both(&app,&label)?}));
             crate::sessions::close_panel(&app);
             crate::sessions::activate(&app, &label);
             eval(&app,&label,"window.__smokeDenied=null;window.__TAURI__.core.invoke('get_settings').then(()=>window.__smokeDenied=false,()=>window.__smokeDenied=true)")?;

@@ -90,6 +90,8 @@ pub struct BridgeState {
     pub locked_notice: bool,
     /// The active scene's blur (see `modes`).
     pub blur: crate::modes::Blur,
+    /// The colour theme (see `tint`).
+    pub tint: String,
 }
 fn bridge_state(app: &AppHandle, label: &str) -> BridgeState {
     BridgeState {
@@ -105,6 +107,7 @@ fn bridge_state(app: &AppHandle, label: &str) -> BridgeState {
         windows: cfg!(windows),
         locked_notice: crate::settings::load(app).notify_when_locked,
         blur: crate::modes::blur_state(app),
+        tint: crate::tint::current(),
     }
 }
 #[tauri::command]

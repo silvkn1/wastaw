@@ -86,6 +86,9 @@ pub struct Settings {
     /// Theme: `system` (default, follows WhatsApp and the OS), `light` or
     /// `dark`. Applies immediately. See `theme`.
     pub theme: String,
+    /// Colour theme: `green` (default), `blue`, `purple`, `pink`, `orange` or
+    /// `slate`. Applies immediately. See `tint`.
+    pub tint: String,
     /// Linux: `auto` uses the GPU, except on GPUs too old for WebKit's GPU
     /// compositor; `software` always renders in software (issue #87). Read at
     /// startup, so a change applies after a restart. See `gpu`.
@@ -177,6 +180,7 @@ impl Default for Settings {
             auto_update_install: false,
             title_bar: crate::decorations::AUTO.to_string(),
             theme: crate::theme::SYSTEM.to_string(),
+            tint: crate::tint::GREEN.to_string(),
             rendering: RENDERING_AUTO.to_string(),
             hide_app_banner: true,
             page_overlays: true,
@@ -354,6 +358,7 @@ impl Settings {
         self.call_volume = self.call_volume.min(100);
         self.title_bar = crate::decorations::sanitize(&self.title_bar);
         self.theme = crate::theme::sanitize(&self.theme);
+        self.tint = crate::tint::sanitize(&self.tint);
         self.rendering = sanitize_rendering(&self.rendering);
         self.sleep_idle_hours = self.sleep_idle_hours.min(24 * 7);
         if parse_hhmm(&self.quiet_start).is_none() {
@@ -494,6 +499,7 @@ pub fn apply(app: &AppHandle, s: &Settings) -> Option<String> {
     crate::modes::tick(app);
     crate::appicon::apply(app, s.custom_icon, false);
     crate::decorations::apply_all(app, &s.title_bar);
+    crate::tint::apply(app, &s.tint);
     crate::theme::apply(app, &s.theme);
 
     // Menu-bar mode is only available where a hidden WKWebView keeps running
@@ -722,6 +728,18 @@ mod tests {
             (100, 100)
         );
         assert_eq!(load(r#"{"notification_volume":0,"call_volume":5}"#), (0, 5));
+    }
+
+    #[test]
+    fn tint_defaults_to_green_and_is_sanitized() {
+        assert_eq!(Settings::default().tint, "green");
+        // A settings file from before the colour theme.
+        let old: Settings = serde_json::from_str(r#"{"theme":"dark"}"#).unwrap();
+        assert_eq!(old.tint, "green");
+        let bad: Settings = serde_json::from_str(r#"{"tint":"red;}"}"#).unwrap();
+        assert_eq!(bad.sanitized().tint, "green");
+        let blue: Settings = serde_json::from_str(r#"{"tint":"blue"}"#).unwrap();
+        assert_eq!(blue.sanitized().tint, "blue");
     }
 
     #[test]

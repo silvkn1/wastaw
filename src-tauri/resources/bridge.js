@@ -151,7 +151,7 @@
     trigger.setAttribute("aria-label", L("Trocar conta do WhatsApp", "Switch WhatsApp account", "WhatsApp hesabını değiştir"));
     trigger.setAttribute("aria-haspopup", "dialog");
     trigger.setAttribute("aria-expanded", "false");
-    trigger.style.cssText = "position:static;display:inline-flex;align-items:center;justify-content:center;flex:0 0 36px;align-self:center;width:36px;height:36px;margin-inline-start:8px;padding:0;border:1px solid #00806966;border-radius:50%;background:#00806922;color:inherit;font:600 24px system-ui;line-height:1;cursor:pointer;outline-offset:3px";
+    trigger.style.cssText = "position:static;display:inline-flex;align-items:center;justify-content:center;flex:0 0 36px;align-self:center;width:36px;height:36px;margin-inline-start:8px;padding:0;border:1px solid #00806966;border-color:color-mix(in srgb,var(--wastaw-accent-light,#008069) 40%,transparent);border-radius:50%;background:#00806922;background:color-mix(in srgb,var(--wastaw-accent-light,#008069) 13.33%,transparent);color:inherit;font:600 24px system-ui;line-height:1;cursor:pointer;outline-offset:3px";
     var oldDialog = document.getElementById("__whatrust_accounts_dialog");
     if (oldDialog) oldDialog.remove();
     var dialog = document.createElement("dialog");
@@ -812,7 +812,7 @@
         ".text{flex:1 1 100%;min-width:0;box-sizing:border-box;padding-inline-end:28px}",
         ".title{font-weight:600}",
         ".name{opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-        "button{all:unset;cursor:pointer;padding:6px 8px;border-radius:6px;color:#21c063;font-weight:600;white-space:nowrap}",
+        "button{all:unset;cursor:pointer;padding:6px 8px;border-radius:6px;color:var(--wastaw-accent-dark,#21c063);font-weight:600;white-space:nowrap}",
         "button:hover,button:focus-visible{background:rgba(255,255,255,.08)}",
         "button.close{position:absolute;top:6px;inset-inline-end:6px;color:#aebac1;font-weight:400;padding:6px 9px}",
         ".failed .title{color:#f15c6d}",

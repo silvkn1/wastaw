@@ -14,8 +14,8 @@
     tr: { title: "Hızlı palet", search: "Yanıt, hesap ve ortam ara", replies: "Kayıtlı yanıtlar", accounts: "Hesaplar", modes: "Ortamlar", noMode: "Ortam yok", current: "Geçerli", active: "Etkin", unread: "{0} okunmamış", empty: "Sonuç bulunamadı", noChat: "Önce bir sohbet açın", failed: "Palet şu anda kullanılamıyor", add: "Ayarlar'dan yanıt ekle", hint: "Enter seçer · Esc kapatır · Wastaw mesajı asla göndermez", reminders: "Hatırlatıcılar", in15m: "15 dakika sonra", in1h: "1 saat sonra", in3h: "3 saat sonra", tomorrow: "Yarın 08:00'de", reminded: "Hatırlatıcı kuruldu", full: "Zaten 50 hatırlatıcı var. Ayarlar'dan bazılarını silin." }
   };
   var CSS =
-    "dialog{--bg:#fff;--fg:#0a0a0a;--dim:#626262;--line:#e9ebeb;--hover:#f1f2f2;--accent:#1daa61;color-scheme:light;box-sizing:border-box;width:520px;max-width:calc(100vw - 24px);max-height:70vh;margin:12vh auto auto;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--fg);box-shadow:0 8px 36px #0006;font:14px/1.4 system-ui,sans-serif;text-align:start}" +
-    ":host([data-theme=dark]) dialog{--bg:#232626;--fg:#fafafa;--dim:#a1a5a5;--line:#2c3030;--hover:#2a2d2d;--accent:#21c063;color-scheme:dark}" +
+    "dialog{--bg:#fff;--fg:#0a0a0a;--dim:#626262;--line:#e9ebeb;--hover:#f1f2f2;--accent:var(--wastaw-accent-light,#1daa61);color-scheme:light;box-sizing:border-box;width:520px;max-width:calc(100vw - 24px);max-height:70vh;margin:12vh auto auto;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--fg);box-shadow:0 8px 36px #0006;font:14px/1.4 system-ui,sans-serif;text-align:start}" +
+    ":host([data-theme=dark]) dialog{--bg:#232626;--fg:#fafafa;--dim:#a1a5a5;--line:#2c3030;--hover:#2a2d2d;--accent:var(--wastaw-accent-dark,#21c063);color-scheme:dark}" +
     "dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#0006}*{box-sizing:border-box}[hidden]{display:none!important}" +
     "input{font:inherit;font-size:15px;color:inherit;background:var(--hover);border:0;border-radius:22px;margin:12px 12px 8px;padding:12px 16px;flex:none}input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}" +
     ".list{overflow-y:auto;min-height:0;padding:0 8px 4px;scrollbar-width:thin}" +
@@ -27,8 +27,8 @@
     "p{margin:0;padding:8px 18px;font-size:13px}.hint{color:var(--dim);font-size:12px;border-top:1px solid var(--line)}" +
     "button{font:inherit;cursor:pointer;margin:4px 12px 8px;padding:9px 16px;border:0;border-radius:22px;background:var(--accent);color:#0a0a0a;font-weight:500;flex:none}";
   var TOAST_CSS =
-    "p{--bg:#fff;--fg:#0a0a0a;--line:#1daa61;position:fixed;z-index:2147483647;left:50%;bottom:88px;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:calc(100vw - 24px);margin:0;padding:10px 18px;border:1px solid var(--line);border-radius:22px;background:var(--bg);color:var(--fg);box-shadow:0 8px 28px #0005;font:14px/1.4 system-ui,sans-serif;pointer-events:none}" +
-    ":host([data-theme=dark]) p{--bg:#232626;--fg:#fafafa;--line:#21c063}";
+    "p{--bg:#fff;--fg:#0a0a0a;--line:var(--wastaw-accent-light,#1daa61);position:fixed;z-index:2147483647;left:50%;bottom:88px;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:calc(100vw - 24px);margin:0;padding:10px 18px;border:1px solid var(--line);border-radius:22px;background:var(--bg);color:var(--fg);box-shadow:0 8px 28px #0005;font:14px/1.4 system-ui,sans-serif;pointer-events:none}" +
+    ":host([data-theme=dark]) p{--bg:#232626;--fg:#fafafa;--line:var(--wastaw-accent-dark,#21c063)}";
   var REMINDERS = [["15m", "in15m"], ["1h", "in1h"], ["3h", "in3h"], ["tomorrow", "tomorrow"]];
   var ui = null, swallowEnter = false;
 

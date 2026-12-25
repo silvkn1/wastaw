@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Wastaw — Configurações</title>
     <script src="i18n.js"></script>
+    <link rel="stylesheet" href="tints.css" />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="dialog.css" />
   </head>
@@ -197,6 +198,18 @@
               <option value="dark">Escuro</option>
             </select>
           </label>
+          <div class="row">
+            <span class="row-text"><span class="row-title" id="tint_title">Cor do tema</span>
+              <span class="row-subtitle" id="tint_subtitle">Muda a cor do Wastaw e do WhatsApp. Um tema de conversa escolhido no WhatsApp continua valendo.</span></span>
+            <div class="tints" role="radiogroup" aria-labelledby="tint_title" aria-describedby="tint_subtitle">
+              <input type="radio" name="tint" class="tint-dot" value="green" aria-label="Verde" title="Verde" checked>
+              <input type="radio" name="tint" class="tint-dot" value="blue" aria-label="Azul" title="Azul">
+              <input type="radio" name="tint" class="tint-dot" value="purple" aria-label="Roxo" title="Roxo">
+              <input type="radio" name="tint" class="tint-dot" value="pink" aria-label="Rosa" title="Rosa">
+              <input type="radio" name="tint" class="tint-dot" value="orange" aria-label="Laranja" title="Laranja">
+              <input type="radio" name="tint" class="tint-dot" value="slate" aria-label="Cinza" title="Cinza">
+            </div>
+          </div>
           <label class="row">
             <span class="row-text"><span class="row-title">Tamanho da interface</span>
               <span class="row-subtitle">Ajusta o tamanho do WhatsApp sem alterar as outras contas.</span></span>

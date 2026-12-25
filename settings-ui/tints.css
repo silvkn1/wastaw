@@ -1,0 +1,10 @@
+/* The colour theme (Settings -> Appearance): the accent of the local pages and
+   of the swatches. Same values as src-tauri/resources/tint.js; green sets
+   nothing, so each use names it as the fallback. */
+:root[data-tint=blue], .tint-dot[value=blue] { --accent-light: #2f8ae5; --accent-dark: #55a7f7; }
+:root[data-tint=purple], .tint-dot[value=purple] { --accent-light: #a06be8; --accent-dark: #b993f6; }
+:root[data-tint=pink], .tint-dot[value=pink] { --accent-light: #e05594; --accent-dark: #f283b5; }
+:root[data-tint=orange], .tint-dot[value=orange] { --accent-light: #d9731a; --accent-dark: #f29a52; }
+:root[data-tint=slate], .tint-dot[value=slate] { --accent-light: #768492; --accent-dark: #a3afbc; }
+/* The green swatch must not inherit the chosen colour. */
+.tint-dot[value=green] { --accent-light: initial; --accent-dark: initial; }

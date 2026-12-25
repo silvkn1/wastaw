@@ -114,3 +114,15 @@ test('no stripe when page overlays are off', () => {
   h.window.__whatrustState(state());
   assert.equal(h.stripe(), undefined);
 });
+
+test('the state hands the colour theme to tint.js', () => {
+  const h = harness();
+  const names = [];
+  h.window.__wastawTint = name => names.push(name);
+  h.window.__whatrustState(state({ tint: 'blue' }));
+  h.window.__whatrustState(state());
+  h.window.__whatrustState(state({ tint: 'green' }));
+  assert.deepEqual(names, ['blue', 'green']);
+  delete h.window.__wastawTint;
+  assert.doesNotThrow(() => h.window.__whatrustState(state({ tint: 'blue' })));
+});

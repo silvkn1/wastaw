@@ -45,7 +45,7 @@
     if(keepFocus){var restore=Array.from(menu.querySelectorAll("button")).find(function(b){return b.dataset.item===focusKey;})||menu.querySelector("button");if(restore)restore.focus();}
   }
   window.__wrRelang=function(){if(accountButton)draw();};
-  window.__whatrustState=function(next){if(!next)return;state=next;window.__whatrustPreferNative=!!next.native_notifications;window.__whatrustNotificationEpoch=next.notification_epoch||0;window.__whatrustLocked=!!next.notifications_locked;window.__whatrustLockedNotice=!!next.locked_notice;var privacy=window.__whatrustPrivacy;if(next.blur&&privacy&&privacy.force)privacy.force(next.blur.key,!!next.blur.on);drawStripe();draw();};
+  window.__whatrustState=function(next){if(!next)return;state=next;window.__whatrustPreferNative=!!next.native_notifications;window.__whatrustNotificationEpoch=next.notification_epoch||0;window.__whatrustLocked=!!next.notifications_locked;window.__whatrustLockedNotice=!!next.locked_notice;var privacy=window.__whatrustPrivacy;if(next.tint&&window.__wastawTint)window.__wastawTint(next.tint);if(next.blur&&privacy&&privacy.force)privacy.force(next.blur.key,!!next.blur.on);drawStripe();draw();};
   function create(){
     host=document.createElement("span");host.id="__whatrust_controls";host.setAttribute("data-whatrust","controls");
     host.style.cssText="display:inline-flex;align-items:center;flex:0 0 auto;min-width:84px;max-width:200px;margin-inline-start:8px;align-self:center";
@@ -53,13 +53,13 @@
     var style=document.createElement("style");style.textContent=`
       :host{color:inherit;font:13px system-ui}*{box-sizing:border-box}
       button{font:inherit;cursor:pointer;border:0;background:transparent;color:inherit}
-      button:hover{background:light-dark(#0a0a0a0a,#ffffff14)}button:focus-visible{outline:2px solid #21c063;outline-offset:2px}
+      button:hover{background:light-dark(#0a0a0a0a,#ffffff14)}button:focus-visible{outline:2px solid var(--wastaw-accent-dark,#21c063);outline-offset:2px}
       .bar{display:flex;align-items:center;gap:4px;flex:none;height:40px}
       .bar>button{display:inline-flex;align-items:center;justify-content:center;flex:none;height:40px;min-width:40px;padding:8px;border-radius:50%}
       .bar>.account{position:relative;gap:6px;border-radius:20px}
       .account-name{max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
       :host([data-compact="true"]) .account-name{display:none}
-      .badge{flex:none;min-width:16px;height:16px;padding:0 4px;border-radius:9px;background:#21c063;color:#0a0a0a;font:10px/16px system-ui;text-align:center}
+      .badge{flex:none;min-width:16px;height:16px;padding:0 4px;border-radius:9px;background:var(--wastaw-accent-dark,#21c063);color:#0a0a0a;font:10px/16px system-ui;text-align:center}
       :host([data-compact="true"]) .badge{position:absolute;inset-inline-end:0;top:0}
       .dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%}
       :host([data-compact="true"]) .account>.dot{position:absolute;inset-inline-start:6px;bottom:6px}

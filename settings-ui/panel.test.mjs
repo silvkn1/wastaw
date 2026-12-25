@@ -144,6 +144,17 @@ function createHarness(opts = {}) {
   }
 
   const prefsEl = new FakeEl("prefs", "MAIN");
+  const tints = ["green", "blue", "purple", "pink", "orange", "slate"].map((name) => {
+    const el = new FakeEl("tint-" + name, "INPUT");
+    el.value = name;
+    el.parent = prefsEl;
+    return el;
+  });
+  const tintQuery = (sel) => {
+    if (sel === 'input[name="tint"]:checked') return tints.find((el) => el.checked) || null;
+    const byValue = /^input\[name="tint"\]\[value="(\w+)"\]$/.exec(sel);
+    return byValue ? tints.find((el) => el.value === byValue[1]) || null : null;
+  };
   const getEl = (id) => {
     if (!elements.has(id)) {
       const el = new FakeEl(id);
@@ -228,8 +239,8 @@ function createHarness(opts = {}) {
       activeElement: null,
       documentElement: { lang: currentLang, dir: "ltr", dataset: {} },
       getElementById: getEl,
-      querySelector: (sel) => (sel === ".prefs" ? prefsEl : null),
-      querySelectorAll: () => [],
+      querySelector: (sel) => (sel === ".prefs" ? prefsEl : tintQuery(sel)),
+      querySelectorAll: (sel) => (sel === 'input[name="tint"]' ? tints : []),
       createElement: (tag) => new FakeEl("", tag.toUpperCase()),
       createElementNS: () => new FakeEl("", "SVG"),
       addEventListener: (type, fn) => addListener(docListeners, type, fn),
@@ -250,6 +261,7 @@ function createHarness(opts = {}) {
   return {
     ctx,
     getEl,
+    tints,
     invokeCalls,
     confirmCalls,
     cleanup: () => { for (const id of timeouts) clearTimeout(id); },
@@ -376,6 +388,30 @@ await check("failed save keeps dirty true and prompts before leaving", async () 
     await h.clickBack();
     assert.equal(h.confirmCalls.length, 1, "expected confirm prompt when save failed");
     assert.ok(!h.invokeCalls.some((c) => c.cmd === "close_app_panel"));
+  } finally {
+    h.cleanup();
+  }
+});
+
+await check("the colour theme loads, shows at once and is saved", async () => {
+  const h = createHarness({ initialLang: "en" });
+  const page = h.ctx.document.documentElement;
+  const checked = () => h.tints.filter((el) => el.checked).map((el) => el.value);
+  try {
+    await flush();
+    // A backend without the field reads as the default.
+    assert.deepEqual(checked(), ["green"]);
+    assert.equal(page.dataset.tint, "green");
+    const [green, , purple] = h.tints;
+    green.checked = false;
+    purple.checked = true;
+    purple.dispatchEvent(new h.ctx.Event("change", { bubbles: true }));
+    assert.equal(page.dataset.tint, "purple", "before the save answers");
+    await flush();
+    const saved = h.invokeCalls.filter((c) => c.cmd === "set_settings").pop();
+    assert.equal(saved.payload.settings.tint, "purple");
+    await h.clickBack();
+    assert.equal(h.confirmCalls.length, 0, "saved on change, so Back does not prompt");
   } finally {
     h.cleanup();
   }

@@ -2,7 +2,7 @@
 :root {
   color-scheme: light dark;
   --bg: #fff; --card: #fff; --panel: #f7f8fa; --fg: #0a0a0a; --dim: #626262;
-  --green: #1daa61; --on-green: #0a0a0a; --border: #e9ebeb;
+  --green: var(--accent-light,#1daa61); --on-green: #0a0a0a; --border: #e9ebeb;
   --control-hover: #00000014; --control-active: #00000024;
   --line: #e9ebeb; --hover: #f1f2f2; --switch-off: #b8bdbb;
   --danger: #c52c3a; --warn: #996600;
@@ -12,7 +12,7 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --bg: #161717; --card: #232626; --panel: #1d1f1f; --fg: #fafafa; --dim: #a1a5a5;
-    --green: #21c063; --on-green: #0a0a0a; --border: #2c3030;
+    --green: var(--accent-dark,#21c063); --on-green: #0a0a0a; --border: #2c3030;
     --control-hover: #ffffff14; --control-active: #ffffff24;
     --line: #2c3030; --hover: #2a2d2d; --switch-off: #626767;
     --danger: #ff707a; --warn: #e3b341;
@@ -22,7 +22,7 @@
 :root[data-theme="dark"] {
     color-scheme: dark;
     --bg: #161717; --card: #232626; --panel: #1d1f1f; --fg: #fafafa; --dim: #a1a5a5;
-    --green: #21c063; --on-green: #0a0a0a; --border: #2c3030;
+    --green: var(--accent-dark,#21c063); --on-green: #0a0a0a; --border: #2c3030;
     --control-hover: #ffffff14; --control-active: #ffffff24;
     --line: #2c3030; --hover: #2a2d2d; --switch-off: #626767;
     --danger: #ff707a; --warn: #e3b341;
@@ -88,6 +88,18 @@ select option { background: var(--bg); color: var(--fg); }
 .switch:checked::before { transform: translateX(16px); }
 [dir=rtl] .switch:checked::before { transform: translateX(-16px); }
 [dir=rtl] select { background-position: left 12px center; }
+/* Colour theme swatches: the checked one has a ring, not only its colour. */
+.tints { display: flex; flex-wrap: wrap; gap: 10px; }
+.tint-dot { appearance: none; -webkit-appearance: none; width: 30px; height: 30px; flex: 0 0 30px; margin: 0; border: 3px solid transparent; border-radius: 50%; background: var(--accent-light, #1daa61) padding-box; cursor: pointer; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tint-dot { background-color: var(--accent-dark, #21c063); } }
+:root[data-theme="dark"] .tint-dot { background-color: var(--accent-dark, #21c063); }
+.tint-dot:checked { box-shadow: 0 0 0 2px var(--fg); }
+.tint-dot:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; }
+@media (forced-colors: active) {
+  .tint-dot { forced-color-adjust: none; }
+  .tint-dot:checked { box-shadow: 0 0 0 2px CanvasText; }
+  .tint-dot:focus-visible { outline-color: Highlight; }
+}
 .account-row { border-radius:8px; display: flex; align-items: center; min-height: 88px; gap: 15px; padding: 12px; }
 .account-row:hover { background:var(--hover); }
 .account-row:hover .account-avatar:not(.has-photo) { background: var(--control-hover); }
