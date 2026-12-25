@@ -667,6 +667,7 @@ function testDownloadToastStylesheetIsWellFormed() {
     else if (ch === "}") { depth--; if (depth < 0) ok = false; }
   }
   assert(ok && depth === 0, "braces balance");
+  assert(/\.toast\{[^{}]*flex-wrap:wrap/.test(css), "buttons may wrap to a second row");
   for (const sel of [".toast{", ".text{", ".title{", "button{"]) {
     const at = css.indexOf(sel);
     assert(at >= 0, `${sel} present`);
@@ -695,6 +696,58 @@ async function testRiskyDownloadsAndFailures() {
   assert(buttonsOf(failed).every((b) => b.textContent !== "Abrir"), "nothing to open after a failure");
   for (let i = 0; i < 5; i++) w.__whatrustDownloadDone({ ok: true, id: 20 + i, name: i + ".jpg", canOpen: true });
   assert(toastsIn(document).length === 3, "at most three toasts stack up");
+}
+
+async function testDownloadToastOffersPreviewFirst() {
+  console.log("a file that can be previewed gets that button first; it sends only the id");
+  const { window: w, document, invocations } = makeHarness();
+  w.__whatrustDownloadDone({ ok: true, id: 6, name: "a.pdf", canOpen: true, canPreview: true });
+  const [toast] = toastsIn(document);
+  const buttons = buttonsOf(toast);
+  assert(buttons[0].textContent === "Pré-visualizar", `first button: ${buttons[0].textContent}`);
+  buttons[0].click();
+  const call = invocations.find((x) => x.cmd === "preview_download");
+  assert(call && call.args.id === 6 && Object.keys(call.args).length === 1, "Preview sends just the id");
+  assert(toastsIn(document).length === 0, "the toast closes after Preview");
+  w.__whatrustDownloadDone({ ok: true, id: 7, name: "a.zip", canOpen: true, canPreview: false });
+  const labels = buttonsOf(toastsIn(document)[0]).map((b) => b.textContent);
+  assert(!labels.includes("Pré-visualizar"), "no Preview button otherwise");
+}
+
+function testDownloadToastSpeaksEveryInterfaceLanguage() {
+  console.log("the download toast has all six interface languages");
+  const expected = {
+    "pt-BR": ["Download concluído", "Pré-visualizar", "Abrir", "Mostrar na pasta", "Fechar aviso"],
+    en: ["Download complete", "Preview", "Open", "Show in folder", "Dismiss notice"],
+    tr: ["İndirme tamamlandı", "Önizle", "Aç", "Klasörde göster", "Bildirimi kapat"],
+    id: ["Unduhan selesai", "Pratinjau", "Buka", "Tampilkan di folder", "Tutup pemberitahuan"],
+    es: ["Descarga completa", "Vista previa", "Abrir", "Mostrar en la carpeta", "Cerrar aviso"],
+    ar: ["اكتمل التنزيل", "معاينة", "فتح", "إظهار في المجلد", "إغلاق الإشعار"],
+  };
+  const failed = {
+    "pt-BR": ["Falha no download", "Não foi possível baixar o arquivo."],
+    en: ["Download failed", "The file could not be downloaded."],
+    tr: ["İndirme başarısız", "Dosya indirilemedi."],
+    id: ["Unduhan gagal", "Berkas tidak dapat diunduh."],
+    es: ["Error en la descarga", "No se pudo descargar el archivo."],
+    ar: ["فشل التنزيل", "تعذّر تنزيل الملف."],
+  };
+  for (const [lang, [title, preview, open, folder, dismiss]] of Object.entries(expected)) {
+    const { window: w, document } = makeHarness();
+    w.__WR_LANG = lang;
+    w.__whatrustDownloadDone({ ok: true, id: 1, name: "a.pdf", canOpen: true, canPreview: true });
+    const [toast] = toastsIn(document);
+    assert(toast.all().some((e) => e.textContent === title), `${lang} title`);
+    const buttons = buttonsOf(toast);
+    assert(
+      buttons.slice(0, 3).map((b) => b.textContent).join("|") === [preview, open, folder].join("|"),
+      `${lang} buttons: ${buttons.map((b) => b.textContent)}`
+    );
+    assert(buttons[3].attrs["aria-label"] === dismiss, `${lang} dismiss label`);
+    w.__whatrustDownloadDone({ ok: false });
+    const texts = toastsIn(document)[1].all().map((e) => e.textContent);
+    assert(failed[lang].every((t) => texts.includes(t)), `${lang} failure: ${texts}`);
+  }
 }
 
 async function testNotificationSoundMutesAlertTones() {
@@ -1215,6 +1268,8 @@ const tests = [
   testNotificationPathIsLoggedOnceWithoutContent,
   testDownloadToastOffersOpenAndShowInFolder,
   testRiskyDownloadsAndFailures,
+  testDownloadToastOffersPreviewFirst,
+  testDownloadToastSpeaksEveryInterfaceLanguage,
   testChromeShimsOnlyForAChromeUserAgent,
   testUnreadFollowsTitleAndChatListImmediately,
   testNotificationsReachTheNativeNotifyCommand,

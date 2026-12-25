@@ -30,6 +30,7 @@ mod native_icon;
 mod notif_icon;
 mod notify;
 mod opener;
+mod preview;
 mod proxy;
 mod reminders;
 mod scrollbars;
@@ -214,6 +215,8 @@ pub fn run() {
     builder
         .manage(accounts::UnreadMap::default())
         .manage(downloads::Downloads::default())
+        .manage(preview::Preview::default())
+        .register_asynchronous_uri_scheme_protocol(preview::SCHEME, preview::serve)
         .manage(notify::Recent::default())
         .manage(native_icon::Broker::default())
         .manage(integration::Integration::default())
@@ -239,6 +242,7 @@ pub fn run() {
             commands::dlog,
             commands::open_download,
             commands::reveal_download,
+            commands::preview_download,
             commands::switcher_accounts,
             commands::switch_account,
             commands::zoom_step,
@@ -540,7 +544,12 @@ pub fn run() {
                 ..
             } = &_event
             {
-                if !*has_visible_windows {
+                // A preview left open does not count.
+                let shown = *has_visible_windows
+                    && _app_handle.windows().iter().any(|(label, w)| {
+                        label != preview::LABEL && w.is_visible().unwrap_or(false)
+                    });
+                if !shown {
                     window::show_main(_app_handle);
                 }
             }

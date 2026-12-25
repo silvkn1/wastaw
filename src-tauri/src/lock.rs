@@ -160,6 +160,7 @@ fn lock_on_main(app: &AppHandle, prompt: bool) {
         *unlocked = false;
     }
     crate::notify::on_lock(app);
+    crate::preview::close(app);
     crate::integration::broadcast(app);
     let mut hidden = Vec::new();
     for (label, w) in app.windows() {
@@ -344,6 +345,17 @@ mod tests {
         assert!(validate_new_password("abcdef", "abcdef").is_ok());
         assert!(validate_new_password("abcdef", "abcdeg").is_err());
         assert!(validate_new_password("abc", "abc").is_err());
+    }
+
+    #[test]
+    fn locking_closes_the_preview_before_the_lock_screen_shows() {
+        let source = include_str!("lock.rs");
+        let body = &source[source.find("fn lock_on_main").unwrap()..];
+        let body = &body[..body.find("pub fn unlock").unwrap()];
+        let closed = body
+            .find("preview::close(app)")
+            .expect("preview stays open");
+        assert!(closed < body.rfind("show_lock_window(app)").unwrap());
     }
 
     #[test]

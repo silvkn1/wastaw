@@ -65,6 +65,7 @@ Di Windows, installer mendaftarkan Wastaw sebagai pembuka tautan `whatsapp://`, 
 **Lainnya**
 - Tautan grup, nomor, dan Channel WhatsApp terbuka di dalam Wastaw.
 - Tarik dan lepas berkas ke obrolan, tempel gambar dari clipboard, dan pilih folder unduhan sendiri, juga per akun.
+- Pratinjau gambar, PDF, dan berkas teks yang baru diunduh (Windows dan macOS), di jendela terpisah yang tidak bisa memanggil perintah Wastaw atau membuka alamat lain.
 - Proxy SOCKS5 atau HTTP, tanpa nama pengguna dan kata sandi. Di macOS perlu versi 14 atau lebih baru.
 - Cadangan pengaturan ke berkas JSON, tanpa login, obrolan, atau kata sandi kunci.
 - Antarmuka dalam bahasa Indonesia, Inggris, Spanyol, Arab, Turki, dan Portugis (Brasil). Panel blur dan beberapa kontrol di halaman WhatsApp baru tersedia dalam bahasa Inggris, Turki, dan Portugis.

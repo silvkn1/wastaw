@@ -111,6 +111,23 @@ pub fn open_download(app: tauri::AppHandle, id: u64) -> Result<(), String> {
     Ok(())
 }
 
+/// "Preview" on the download toast: the file is shown in a window of our own
+/// that the page cannot read (preview.rs). Only for the WhatsApp page.
+#[tauri::command(async)]
+pub fn preview_download(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+    id: u64,
+) -> Result<(), String> {
+    crate::integration::remote(&window)?;
+    lock::require_unlocked(&app)?;
+    let path = app
+        .state::<crate::downloads::Downloads>()
+        .path(id)
+        .ok_or_else(|| tr("Download não encontrado").into_owned())?;
+    crate::preview::open(&app, path)
+}
+
 /// "Show in folder" on the download toast.
 #[tauri::command]
 pub fn reveal_download(app: tauri::AppHandle, id: u64) -> Result<(), String> {
@@ -2145,6 +2162,7 @@ mod tests {
         let settings = include_str!("../capabilities/settings.json");
         for (command, from_page, from_settings) in [
             ("palette_state", true, false),
+            ("preview_download", true, false),
             ("set_mode", true, true),
             ("active_mode", false, true),
             ("set_account_color", false, true),
@@ -2162,6 +2180,43 @@ mod tests {
             );
             assert!(include_str!("../build.rs").contains(&format!("\"{command}\"")));
         }
+    }
+
+    /// The preview window shows files from other people: no capability may give
+    /// it a command.
+    #[test]
+    fn no_capability_reaches_the_preview_window() {
+        // The `*` wildcard only; the assertion below rejects the other globs.
+        fn matches(pattern: &str, label: &str) -> bool {
+            match pattern.split_once('*') {
+                None => pattern == label,
+                Some((head, tail)) => label
+                    .strip_prefix(head)
+                    .is_some_and(|rest| (0..=rest.len()).any(|at| matches(tail, &rest[at..]))),
+            }
+        }
+        assert!(matches("*", "preview") && matches("pre*w", "preview"));
+        assert!(!matches("wa-*", "preview"));
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/capabilities");
+        let mut seen = 0;
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            let text = std::fs::read_to_string(&path).unwrap();
+            let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+            for key in ["windows", "webviews"] {
+                for pattern in value[key].as_array().into_iter().flatten() {
+                    let pattern = pattern.as_str().unwrap();
+                    assert!(!pattern.contains(['?', '[', '{']), "{pattern}");
+                    assert!(
+                        !matches(pattern, crate::preview::LABEL),
+                        "{path:?} reaches the preview window"
+                    );
+                }
+            }
+            seen += 1;
+        }
+        assert!(seen >= 4);
+        assert!(!include_str!("../tauri.conf.json").contains("\"capabilities\""));
     }
 
     #[test]

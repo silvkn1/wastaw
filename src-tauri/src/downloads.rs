@@ -165,6 +165,7 @@ pub fn toast_js(done: Option<(u64, &Path)>) -> String {
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_else(|| "download".into()),
             "canOpen": !is_risky(path),
+            "canPreview": crate::preview::kind_of(path).is_some(),
         }),
         None => serde_json::json!({ "ok": false }),
     };
@@ -1062,6 +1063,20 @@ mod tests {
         assert!(!js.contains("/home/ada"), "{js}");
         assert!(toast_js(Some((8, Path::new("/dl/setup.exe")))).contains("\"canOpen\":false"));
         assert!(toast_js(None).contains("\"ok\":false"));
+    }
+
+    #[test]
+    fn the_toast_offers_a_preview_for_what_can_be_shown() {
+        let dir = scratch("canpreview");
+        let text = dir.join("a.txt");
+        std::fs::write(&text, "hello").unwrap();
+        let offered = format!("\"canPreview\":{}", !cfg!(target_os = "linux"));
+        assert!(toast_js(Some((1, &text))).contains(&offered));
+        let binary = dir.join("b.txt");
+        std::fs::write(&binary, b"a\0b").unwrap();
+        assert!(toast_js(Some((2, &binary))).contains("\"canPreview\":false"));
+        assert!(toast_js(Some((3, &dir.join("gone.png")))).contains("\"canPreview\":false"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

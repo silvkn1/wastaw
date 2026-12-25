@@ -27,6 +27,7 @@ fn main() {
             "dlog",
             "open_download",
             "reveal_download",
+            "preview_download",
             "switcher_accounts",
             "switch_account",
             "zoom_step",

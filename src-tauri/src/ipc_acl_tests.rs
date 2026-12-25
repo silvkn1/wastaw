@@ -31,6 +31,7 @@ const PAGE_COMMANDS: &[&str] = &[
     "palette_state",
     "set_mode",
     "add_reminder",
+    "preview_download",
 ];
 /// Commands only the local settings window may use.
 const SETTINGS_COMMANDS: &[&str] = &[

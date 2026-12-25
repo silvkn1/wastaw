@@ -56,11 +56,125 @@ fn fills_client(app: &AppHandle, label: &str) -> bool {
     });
     rx.recv_timeout(Duration::from_secs(3)).unwrap_or(false)
 }
+/// A one-page PDF that says "Contoh PDF".
+fn sample_pdf() -> Vec<u8> {
+    let text = "BT /F1 24 Tf 72 720 Td (Contoh PDF) Tj ET";
+    let objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R \
+         /Resources << /Font << /F1 5 0 R >> >> >>"
+            .to_string(),
+        format!("<< /Length {} >>\nstream\n{text}\nendstream", text.len()),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string(),
+    ];
+    let mut pdf = String::from("%PDF-1.4\n");
+    let mut xref = format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
+    for (i, object) in objects.iter().enumerate() {
+        xref += &format!("{:010} 00000 n \n", pdf.len());
+        pdf += &format!("{} 0 obj\n{object}\nendobj\n", i + 1);
+    }
+    let start = pdf.len();
+    pdf += &format!(
+        "{xref}trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n",
+        objects.len() + 1
+    );
+    pdf.into_bytes()
+}
+/// Preview three synthetic downloads the way the toast does, one window for
+/// all, leaving each on screen long enough to be photographed from outside.
+fn preview_documents(app: &AppHandle, label: &str, dir: &std::path::Path) -> Result<bool, String> {
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let mut shown = true;
+    for (name, bytes) in [
+        (
+            "contoh.png",
+            include_bytes!("../icons/128x128.png").to_vec(),
+        ),
+        ("contoh.pdf", sample_pdf()),
+        ("contoh.txt", b"Contoh <b>teks</b> & \"kutipan\"\n".to_vec()),
+    ] {
+        let path = dir.join(name);
+        std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+        let (id, _) = app
+            .state::<crate::downloads::Downloads>()
+            .finished(name, Some(path))
+            .ok_or("sample not recorded")?;
+        let page = app.get_webview(label).ok_or("missing webview")?;
+        crate::commands::preview_download(page, app.clone(), id)?;
+        // The first window starts a WebView2 of its own: slow on a busy computer.
+        shown &= (0..5).any(|_| {
+            wait_until(|| {
+                app.get_webview_window(crate::preview::LABEL)
+                    .is_some_and(|w| {
+                        w.is_visible().unwrap_or(false)
+                            && w.title().is_ok_and(|t| t.starts_with(name))
+                    })
+            })
+        });
+        // What the page must hold. The PDF viewer has no DOM of ours to ask:
+        // it is judged from the outside, by its picture.
+        let content = match name {
+            "contoh.png" => "!!document.images[0]&&document.images[0].naturalWidth>0",
+            "contoh.txt" => {
+                "(document.querySelector('pre')||{textContent:''}).textContent.includes('<b>teks</b>')"
+            }
+            _ => "true",
+        };
+        shown &=
+            wait_until(|| eval(app, crate::preview::LABEL, content).is_ok_and(|v| v == "true"));
+        std::thread::sleep(Duration::from_secs(3));
+        let windows = app.webview_windows();
+        shown &= windows
+            .keys()
+            .filter(|l| l.starts_with(crate::preview::LABEL))
+            .count()
+            == 1;
+    }
+    Ok(shown)
+}
+/// With a preview open: WhatsApp's page cannot read it, and the preview can
+/// neither call a command nor leave its own address.
+fn preview_is_isolated(app: &AppHandle, page: &str) -> Result<bool, String> {
+    let preview = crate::preview::LABEL;
+    // A JSON string, so it can go into the script below as it is.
+    let address = eval(app, preview, "location.href")?;
+    let read = eval(
+        app,
+        page,
+        &format!(
+            "(()=>{{try{{const x=new XMLHttpRequest();x.open('GET',{address},false);x.send();\
+             return x.responseText.length}}catch(e){{return 0}}}})()"
+        ),
+    )?;
+    eval(
+        app,
+        preview,
+        "window.__asked='pending';window.__TAURI_INTERNALS__.invoke('get_settings')\
+         .then(()=>{window.__asked='allowed'},()=>{window.__asked='refused'});1",
+    )?;
+    let refused =
+        wait_until(|| eval(app, preview, "window.__asked").is_ok_and(|v| v == "\"refused\""));
+    eval(
+        app,
+        preview,
+        "location.href='http://tauri.localhost/index.html';1",
+    )?;
+    std::thread::sleep(Duration::from_secs(1));
+    let stayed = eval(app, preview, "location.href")? == address;
+    crate::dlog::log(&format!(
+        "smoke: preview unread={} refused={refused} stayed={stayed}",
+        read == "0"
+    ));
+    Ok(address.contains("wastaw-preview") && read == "0" && refused && stayed)
+}
 pub fn start(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(8));
         let mut result: Vec<Value> = vec![];
+        let samples =
+            std::env::temp_dir().join(format!("wastaw-smoke-preview-{}", std::process::id()));
         let run = (|| -> Result<(), String> {
             let f = crate::accounts::load(&app);
             let a = &f.accounts[0];
@@ -342,6 +456,11 @@ pub fn start(app: &AppHandle) {
                 }
             }
             result.push(json!({"test":"notification_close_with_account_panel_navigation_12_cycles","pass":true}));
+            // Left open for the lock check below.
+            crate::dlog::log("smoke: document_preview_shows_the_file_in_one_window");
+            result.push(json!({"test":"document_preview_shows_the_file_in_one_window","pass":preview_documents(&app,&label,&samples)?}));
+            crate::dlog::log("smoke: document_preview_is_isolated");
+            result.push(json!({"test":"document_preview_is_isolated","pass":preview_is_isolated(&app,&label)?}));
             let panel = app.get_webview("settings").ok_or("missing local panel")?;
             crate::dlog::log("smoke: password_validation");
             result.push(json!({"test":"password_validation","pass":tauri::async_runtime::block_on(crate::commands::set_app_lock_password(panel.clone(),app.clone(),"abc".into(),"abc".into())).is_err()&&tauri::async_runtime::block_on(crate::commands::set_app_lock_password(panel.clone(),app.clone(),"test-pass".into(),"mismatch".into())).is_err()}));
@@ -367,11 +486,14 @@ pub fn start(app: &AppHandle) {
             crate::dlog::log("smoke: lock_preferences_persist");
             result.push(json!({"test":"lock_preferences_persist","pass":config.lock_on_launch&&config.lock_on_hide&&config.idle_secs==120}));
             crate::sessions::detach(&app, &b.id)?;
+            let previewing = app.get_webview_window(crate::preview::LABEL).is_some();
             crate::lock::lock_now(&app);
             if !wait_until(|| !crate::lock::is_unlocked(&app) && app.get_webview("lock").is_some())
             {
                 return Err("lock screen did not open".into());
             }
+            crate::dlog::log("smoke: locking_closes_the_preview");
+            result.push(json!({"test":"locking_closes_the_preview","pass":previewing&&wait_until(||app.get_webview_window(crate::preview::LABEL).is_none())}));
             crate::dlog::log("smoke: lock_hides_all_hosts");
             result.push(json!({"test":"lock_hides_all_hosts","pass":!app.get_window("main").unwrap().is_visible().unwrap_or(true)&&!app.get_window(&format!("detached-{}",b.id)).unwrap().is_visible().unwrap_or(true)}));
             crate::lock::lock_now(&app); // Repeated lock must preserve the hidden-host list.
@@ -508,6 +630,7 @@ pub fn start(app: &AppHandle) {
 
             Ok(())
         })();
+        let _ = std::fs::remove_dir_all(&samples);
         if let Err(e) = run {
             crate::dlog::log("smoke: native_smoke");
             result.push(json!({"test":"native_smoke","pass":false,"error":e}));

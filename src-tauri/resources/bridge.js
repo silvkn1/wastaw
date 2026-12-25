@@ -2,7 +2,11 @@
   "use strict";
   if (window.location.origin !== "https://web.whatsapp.com") return;
   // Interface language, injected by Rust and re-set live on a language change.
-  function L(pt, en, tr) { return window.__WR_LANG === "tr" && tr !== undefined ? tr : window.__WR_LANG === "en" ? en : pt; }
+  // A text without the current language falls back to Portuguese.
+  function L(pt, en, tr, id, es, ar) {
+    var own = { en: en, tr: tr, id: id, es: es, ar: ar }[window.__WR_LANG];
+    return own !== undefined ? own : pt;
+  }
 
   // 0a) Scrollbars (WebView2 / WebKitGTK only). WhatsApp Web's chat list and
   //     conversation panes have no scrollbar styling of their own, so the
@@ -777,8 +781,9 @@
   }
 
   // 3b) Download toast (issue #21). Rust calls __whatrustDownloadDone when a
-  //     download finishes: {ok:true,id,name,canOpen} or {ok:false}. Show a small
-  //     browser-style confirmation with Open / Show in folder, or the failure.
+  //     download finishes: {ok:true,id,name,canOpen,canPreview} or {ok:false}.
+  //     Show a small browser-style confirmation with Preview / Open / Show in
+  //     folder, or the failure.
   //     It lives in a shadow root so WhatsApp's styles can't reach it, the file
   //     name is set as text (never parsed as HTML), and the buttons only send the
   //     download's id back — Rust holds the path and decides what may be opened.
@@ -801,14 +806,15 @@
         ".stack{position:fixed;left:16px;bottom:16px;z-index:2147483647;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(134,150,160,.45) transparent;",
         "font:14px/1.35 system-ui,-apple-system,'Segoe UI',Roboto,Ubuntu,sans-serif;max-width:min(380px,calc(100vw - 32px))}",
         ".stack::-webkit-scrollbar{width:8px}.stack::-webkit-scrollbar-track{background:transparent}.stack::-webkit-scrollbar-thumb{background-color:rgba(134,150,160,.45);border:2px solid transparent;border-radius:4px;background-clip:padding-box}",
-        ".toast{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 14px;border-radius:10px;",
+        ".toast{position:relative;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;padding:10px 10px 10px 14px;border-radius:10px;",
         "background:#233138;color:#e9edef;box-shadow:0 4px 18px rgba(0,0,0,.35)}",
-        ".text{flex:1;min-width:0}",
+        // The text has its own row, beside the close button; the buttons go below.
+        ".text{flex:1 1 100%;min-width:0;box-sizing:border-box;padding-inline-end:28px}",
         ".title{font-weight:600}",
         ".name{opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
         "button{all:unset;cursor:pointer;padding:6px 8px;border-radius:6px;color:#21c063;font-weight:600;white-space:nowrap}",
         "button:hover,button:focus-visible{background:rgba(255,255,255,.08)}",
-        "button.close{color:#aebac1;font-weight:400;padding:6px 9px}",
+        "button.close{position:absolute;top:6px;inset-inline-end:6px;color:#aebac1;font-weight:400;padding:6px 9px}",
         ".failed .title{color:#f15c6d}",
       ].join("");
       var stack = document.createElement("div");
@@ -837,10 +843,14 @@
       text.className = "text";
       var title = document.createElement("div");
       title.className = "title";
-      title.textContent = d.ok ? L("Download concluído", "Download complete", "İndirme tamamlandı") : L("Falha no download", "Download failed", "İndirme başarısız");
+      title.textContent = d.ok
+        ? L("Download concluído", "Download complete", "İndirme tamamlandı", "Unduhan selesai", "Descarga completa", "اكتمل التنزيل")
+        : L("Falha no download", "Download failed", "İndirme başarısız", "Unduhan gagal", "Error en la descarga", "فشل التنزيل");
       var name = document.createElement("div");
       name.className = "name";
-      name.textContent = d.ok ? String(d.name || "") : L("Não foi possível baixar o arquivo.", "The file could not be downloaded.", "Dosya indirilemedi.");
+      name.textContent = d.ok
+        ? String(d.name || "")
+        : L("Não foi possível baixar o arquivo.", "The file could not be downloaded.", "Dosya indirilemedi.", "Berkas tidak dapat diunduh.", "No se pudo descargar el archivo.", "تعذّر تنزيل الملف.");
       if (d.ok) name.title = String(d.name || "");
       text.appendChild(title);
       text.appendChild(name);
@@ -855,19 +865,25 @@
         timer = setTimeout(close, dl.TTL);
       };
       if (d.ok && typeof d.id === "number") {
+        if (d.canPreview) {
+          toast.appendChild(dl.button(L("Pré-visualizar", "Preview", "Önizle", "Pratinjau", "Vista previa", "معاينة"), "", function () {
+            invoke("preview_download", { id: d.id });
+            close();
+          }));
+        }
         if (d.canOpen) {
-          toast.appendChild(dl.button(L("Abrir", "Open", "Aç"), "", function () {
+          toast.appendChild(dl.button(L("Abrir", "Open", "Aç", "Buka", "Abrir", "فتح"), "", function () {
             invoke("open_download", { id: d.id });
             close();
           }));
         }
-        toast.appendChild(dl.button(L("Mostrar na pasta", "Show in folder", "Klasörde göster"), "", function () {
+        toast.appendChild(dl.button(L("Mostrar na pasta", "Show in folder", "Klasörde göster", "Tampilkan di folder", "Mostrar en la carpeta", "إظهار في المجلد"), "", function () {
           invoke("reveal_download", { id: d.id });
           close();
         }));
       }
       var x = dl.button("\u00d7", "close", close);
-      x.setAttribute("aria-label", L("Fechar aviso", "Dismiss notice", "Bildirimi kapat"));
+      x.setAttribute("aria-label", L("Fechar aviso", "Dismiss notice", "Bildirimi kapat", "Tutup pemberitahuan", "Cerrar aviso", "إغلاق الإشعار"));
       toast.appendChild(x);
       // Hovering keeps it up; leaving restarts the countdown.
       toast.addEventListener("mouseenter", function () { if (timer) clearTimeout(timer); });

@@ -2916,6 +2916,7 @@ mod tests {
         for (file, source) in [
             ("window.rs", include_str!("window.rs")),
             ("sessions.rs", include_str!("sessions.rs")),
+            ("preview.rs", include_str!("preview.rs")),
         ] {
             let production = source.split("mod tests {").next().unwrap();
             let built = production.matches("WindowBuilder::new(").count();
