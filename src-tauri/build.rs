@@ -33,6 +33,7 @@ fn main() {
             "paste_clipboard",
             "palette_state",
             "set_mode",
+            "add_reminder",
             // settings window
             "get_settings",
             "set_settings",
@@ -53,6 +54,10 @@ fn main() {
             "rename_account",
             "set_account_notifications",
             "set_account_color",
+            "pick_account_download_dir",
+            "clear_account_download_dir",
+            "list_reminders",
+            "delete_reminder",
             "active_mode",
             "open_account",
             "set_default_account",

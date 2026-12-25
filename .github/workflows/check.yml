@@ -105,3 +105,6 @@ jobs:
 
       - name: quick palette, in-page controls and scenes editor tests
         run: node --test src-tauri/resources/palette.test.mjs src-tauri/resources/integration.test.mjs settings-ui/scenes.test.mjs
+
+      - name: sensitive data warning and account menu tests
+        run: node --test src-tauri/resources/sensitive.test.mjs settings-ui/main.test.mjs

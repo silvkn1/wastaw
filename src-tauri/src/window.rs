@@ -66,6 +66,9 @@ const UPSELL_JS: &str = include_str!("../resources/upsell.js");
 const SIDEBAR_RESIZE_JS: &str = include_str!("../resources/sidebar-resize.js");
 /// iOS-style animation for messages the user sends.
 const SEND_ANIMATION_JS: &str = include_str!("../resources/send-animation.js");
+/// Holds a send once when the text looks like sensitive data. Loaded before the
+/// send animation, so a held send does not animate.
+const SENSITIVE_JS: &str = include_str!("../resources/sensitive.js");
 /// Opens (or closes) the privacy blur panel in an account page (privacy.js).
 #[cfg(windows)]
 pub(crate) const PRIVACY_PANEL_JS: &str =
@@ -76,6 +79,38 @@ const MEDIA_JS: &str = if cfg!(target_os = "linux") {
 } else {
     ""
 };
+
+/// Whether a window stays out of screen captures: the lock screen always does.
+/// Linux cannot do this, and newer macOS capture tools may ignore it.
+pub(crate) fn capture_protected(label: &str, on: bool) -> bool {
+    on || label == "lock"
+}
+
+/// Apply the capture setting to every open window; their webviews follow.
+pub fn apply_capture_block(app: &AppHandle, on: bool) {
+    for (label, window) in app.windows() {
+        let _ = window.set_content_protected(capture_protected(&label, on));
+    }
+}
+
+/// The flag and the script as one, so the flag is always set first.
+fn sensitive_init_script(on: bool) -> String {
+    format!("window.__wastawWarnSensitive={on};\n{SENSITIVE_JS}")
+}
+
+fn sensitive_script(on: bool) -> String {
+    format!("window.__wastawSensitive&&window.__wastawSensitive.set({on});")
+}
+
+/// Switch the sensitive-data warning in the pages already open.
+pub fn apply_sensitive_warning(app: &AppHandle, on: bool) {
+    let script = sensitive_script(on);
+    for (label, view) in app.webviews() {
+        if label.starts_with("wa-") || label.starts_with("callpopup-") {
+            let _ = view.eval(script.as_str());
+        }
+    }
+}
 
 /// Platform routing keeps the existing non-Windows account-window flow.
 pub fn open_account_window(app: &AppHandle, account: &Account, hidden: bool) -> tauri::Result<()> {
@@ -187,6 +222,10 @@ macro_rules! account_webview {
             // Quick palette. Not tied to `page_overlays`: it leaves WhatsApp's
             // DOM alone until opened.
             .initialization_script(include_str!("../resources/palette.js"))
+            // Always loaded: the setting applies without a reload.
+            .initialization_script(sensitive_init_script(
+                crate::settings::load($app).warn_sensitive
+            ))
             .initialization_script(if crate::settings::load($app).sidebar_resize {
                 SIDEBAR_RESIZE_JS
             } else {
@@ -271,9 +310,7 @@ macro_rules! account_webview {
                         {
                             // A custom folder (issue #40), if it is still usable; otherwise
                             // the OS Downloads folder, as before.
-                            let custom_dir = crate::downloads::configured_dir(
-                                crate::settings::load(app).download_dir.as_deref(),
-                            );
+                            let custom_dir = custom_download_dir(app, webview.label());
                             let base = app.path().download_dir().ok();
                             ensure_download_destination(destination, base.clone());
                             // Issue #92: WebKitGTK gives blob: downloads no name.
@@ -327,7 +364,8 @@ macro_rules! account_webview {
                                     std::thread::spawn(move || {
                                         let app = webview.app_handle().clone();
                                         let staged = crate::downloads::add_sniffed_extension(staged);
-                                        let chosen = save_staged_download(&app, &staged, owner);
+                                        let chosen =
+                                            save_staged_download(&app, webview.label(), &staged, owner);
                                         if chosen.is_none() {
                                             crate::dlog::log("download: save dialog cancelled");
                                             crate::downloads::discard_staged(&staged);
@@ -468,6 +506,15 @@ fn record_download(
     }
 }
 
+/// The account's download folder, else the general one (issue #40), whichever
+/// is still usable.
+fn custom_download_dir(app: &AppHandle, label: &str) -> Option<std::path::PathBuf> {
+    crate::downloads::first_usable(
+        accounts::download_dir_of(&accounts::load(app), label),
+        crate::settings::load(app).download_dir.as_deref(),
+    )
+}
+
 /// Windows (issue #122): Save As for a download that finished in the staging
 /// folder, then move it there. `None` when the user cancelled (the staged file
 /// is the caller's to delete). If the move fails the file stays staged and is
@@ -475,6 +522,7 @@ fn record_download(
 #[cfg(windows)]
 fn save_staged_download(
     app: &AppHandle,
+    label: &str,
     staged: &std::path::Path,
     owner: Option<isize>,
 ) -> Option<std::path::PathBuf> {
@@ -482,11 +530,9 @@ fn save_staged_download(
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("download");
-    let custom_dir =
-        crate::downloads::configured_dir(crate::settings::load(app).download_dir.as_deref());
     let chosen = choose_download_destination(
         suggested,
-        custom_dir
+        custom_download_dir(app, label)
             .or_else(|| app.path().download_dir().ok())
             .as_deref(),
         owner.map(|h| windows::Win32::Foundation::HWND(h as *mut core::ffi::c_void)),
@@ -526,6 +572,10 @@ pub(crate) fn build_account_window(
         .inner_size(1100.0, 800.0)
         .min_inner_size(560.0, 480.0)
         .decorations(crate::decorations::show(app))
+        .content_protected(capture_protected(
+            &label,
+            crate::settings::load(app).block_capture,
+        ))
         .icon(icon.clone())?;
     let builder = account_webview!(builder, app, label).visible(!start_hidden);
 
@@ -662,6 +712,53 @@ fn apply_view_isolation(
 
 /// Native Windows Save As dialog. Returning `None` means the user cancelled,
 /// which the WebView download callback treats as a cancellation.
+/// The Save As dialog, not shown yet. `SetFolder` always wins, while the older
+/// `GetSaveFileName` reopens the last folder used, which may be another
+/// account's.
+#[cfg(windows)]
+fn save_dialog(
+    suggested_name: &str,
+    initial_dir: Option<&std::path::Path>,
+) -> windows::core::Result<windows::Win32::UI::Shell::IFileSaveDialog> {
+    use windows::core::{w, HSTRING, PCWSTR};
+    use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
+    use windows::Win32::UI::Shell::{
+        Common::COMDLG_FILTERSPEC, FileSaveDialog, IFileSaveDialog, IShellItem,
+        SHCreateItemFromParsingName, FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR, FOS_OVERWRITEPROMPT,
+        FOS_PATHMUSTEXIST,
+    };
+    // Issue #90: our own strings follow the app language (the dialog's buttons
+    // follow Windows').
+    let filter = HSTRING::from(crate::i18n::tr("Todos os arquivos").as_ref());
+    let title = HSTRING::from(crate::i18n::tr("Salvar arquivo").as_ref());
+    unsafe {
+        let dialog: IFileSaveDialog =
+            CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)?;
+        dialog.SetOptions(
+            dialog.GetOptions()?
+                | FOS_OVERWRITEPROMPT
+                | FOS_PATHMUSTEXIST
+                | FOS_NOCHANGEDIR
+                | FOS_FORCEFILESYSTEM,
+        )?;
+        dialog.SetFileTypes(&[COMDLG_FILTERSPEC {
+            pszName: PCWSTR(filter.as_ptr()),
+            pszSpec: w!("*.*"),
+        }])?;
+        dialog.SetTitle(&title)?;
+        dialog.SetFileName(&HSTRING::from(suggested_name))?;
+        // The account's folder, the configured one (issue #40) or Downloads.
+        if let Some(dir) = initial_dir {
+            let folder: windows::core::Result<IShellItem> =
+                SHCreateItemFromParsingName(&HSTRING::from(dir), None);
+            if folder.and_then(|f| dialog.SetFolder(&f)).is_err() {
+                crate::dlog::log("download: could not open the dialog in the chosen folder");
+            }
+        }
+        Ok(dialog)
+    }
+}
+
 #[cfg(windows)]
 fn choose_download_destination(
     suggested_name: &str,
@@ -669,14 +766,12 @@ fn choose_download_destination(
     owner: Option<windows::Win32::Foundation::HWND>,
 ) -> Option<std::path::PathBuf> {
     use std::os::windows::ffi::OsStringExt;
-    use windows::core::{PCWSTR, PWSTR};
+    use windows::Win32::Foundation::ERROR_CANCELLED;
     use windows::Win32::System::Com::{
-        CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
+        CoInitializeEx, CoTaskMemFree, CoUninitialize, COINIT_APARTMENTTHREADED,
+        COINIT_DISABLE_OLE1DDE,
     };
-    use windows::Win32::UI::Controls::Dialogs::{
-        CommDlgExtendedError, GetSaveFileNameW, OFN_EXPLORER, OFN_NOCHANGEDIR, OFN_OVERWRITEPROMPT,
-        OFN_PATHMUSTEXIST, OPENFILENAMEW,
-    };
+    use windows::Win32::UI::Shell::SIGDN_FILESYSPATH;
 
     struct ComGuard(bool);
     impl Drop for ComGuard {
@@ -691,55 +786,22 @@ fn choose_download_destination(
         unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) }.is_ok(),
     );
 
-    let mut buffer = vec![0u16; 32_768];
-    let max_units = buffer.len() - 1;
-    for (slot, unit) in buffer[..max_units]
-        .iter_mut()
-        .zip(suggested_name.encode_utf16())
-    {
-        *slot = unit;
-    }
-    // Issue #90: our own strings follow the app language (the dialog's buttons
-    // follow Windows'). Filter is "<label>\0*.*\0\0"; title is NUL-terminated.
-    let filter: Vec<u16> = format!("{}\0*.*\0\0", crate::i18n::tr("Todos os arquivos"))
-        .encode_utf16()
-        .collect();
-    let title: Vec<u16> = format!("{}\0", crate::i18n::tr("Salvar arquivo"))
-        .encode_utf16()
-        .collect();
-    // The dialog opens in the configured download folder (issue #40) or else
-    // the user's Downloads folder; without an initial dir Windows falls back to
-    // the process folder (System32 when launched from autostart, issue #90).
-    let initial: Vec<u16> = {
-        use std::os::windows::ffi::OsStrExt;
-        initial_dir
-            .map(|d| d.as_os_str().encode_wide().chain(Some(0)).collect())
-            .unwrap_or_default()
-    };
-    let mut dialog = OPENFILENAMEW {
-        lStructSize: std::mem::size_of::<OPENFILENAMEW>() as u32,
-        hwndOwner: owner.unwrap_or_default(),
-        lpstrFilter: PCWSTR(filter.as_ptr()),
-        lpstrFile: PWSTR(buffer.as_mut_ptr()),
-        nMaxFile: buffer.len() as u32,
-        lpstrTitle: PCWSTR(title.as_ptr()),
-        lpstrInitialDir: if initial.is_empty() {
-            PCWSTR::null()
-        } else {
-            PCWSTR(initial.as_ptr())
-        },
-        Flags: OFN_EXPLORER | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR,
-        ..Default::default()
-    };
-    if !unsafe { GetSaveFileNameW(&mut dialog) }.as_bool() {
-        let err = unsafe { CommDlgExtendedError() };
-        if err.0 != 0 {
-            crate::dlog::log(&format!("download: save dialog error code=0x{:x}", err.0));
+    let chosen = save_dialog(suggested_name, initial_dir).and_then(|dialog| unsafe {
+        dialog.Show(owner)?;
+        let path = dialog.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
+        let chosen = std::ffi::OsString::from_wide(path.as_wide());
+        CoTaskMemFree(Some(path.as_ptr() as *const _));
+        Ok(chosen)
+    });
+    match chosen {
+        Ok(path) => Some(path.into()),
+        Err(e) => {
+            if e.code() != ERROR_CANCELLED.to_hresult() {
+                crate::dlog::log(&format!("download: save dialog error {:#x}", e.code().0));
+            }
+            None
         }
-        return None;
     }
-    let end = buffer.iter().position(|unit| *unit == 0)?;
-    Some(std::ffi::OsString::from_wide(&buffer[..end]).into())
 }
 
 /// Where a new-window request from an account webview goes.
@@ -822,6 +884,10 @@ fn open_call_popup(
     .title("WhatsApp")
     .min_inner_size(320.0, 240.0)
     .inner_size(960.0, 640.0)
+    .content_protected(capture_protected(
+        &label,
+        crate::settings::load(app).block_capture,
+    ))
     .disable_drag_drop_handler();
     let builder = account_webview!(builder, app, popup_label);
     // Replaces the macro's `file:` guard, so the decision keeps denying `file:`.
@@ -1003,7 +1069,9 @@ fn sound_script(on: bool, settings: &crate::settings::Settings) -> String {
 /// run again on every reload: bring a page that just loaded up to date.
 fn page_state_script(app: &AppHandle, label: &str) -> String {
     let settings = crate::settings::load(app);
-    sound_script(sound_on(app, label), &settings) + &crate::modes::blur_script(app)
+    sound_script(sound_on(app, label), &settings)
+        + &crate::modes::blur_script(app)
+        + &sensitive_script(settings.warn_sensitive)
 }
 
 /// Largest single dropped file we will inline-inject into the page. The page must
@@ -2350,6 +2418,10 @@ fn open_settings_legacy(app: &AppHandle) {
         .min_inner_size(440.0, 520.0)
         .decorations(crate::decorations::show(app))
         .resizable(true)
+        .content_protected(capture_protected(
+            "settings",
+            crate::settings::load(app).block_capture,
+        ))
         .visible(false)
         .build()
         .inspect(|w| {
@@ -2799,6 +2871,87 @@ mod tests {
         assert!(!page_sound(true, true, true));
         assert!(!page_sound(false, true, false));
         assert!(!page_sound(true, false, false));
+    }
+
+    /// Account A, then B, then A again: each time the folder asked for.
+    #[cfg(windows)]
+    #[test]
+    fn the_save_dialog_opens_in_the_folder_it_is_given() {
+        use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
+        use windows::Win32::UI::Shell::SIGDN_FILESYSPATH;
+        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        let base = std::env::temp_dir().join(format!("wastaw-dialog-{}", std::process::id()));
+        for name in ["a", "b", "a"] {
+            let dir = base.join(name);
+            std::fs::create_dir_all(&dir).unwrap();
+            let dialog = super::save_dialog("contoh.pdf", Some(&dir)).unwrap();
+            let shown = unsafe {
+                let folder = dialog.GetFolder().unwrap();
+                folder.GetDisplayName(SIGDN_FILESYSPATH).unwrap()
+            };
+            let shown = unsafe { shown.to_string() }.unwrap();
+            assert_eq!(
+                std::fs::canonicalize(shown).unwrap(),
+                std::fs::canonicalize(&dir).unwrap()
+            );
+        }
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn only_the_lock_screen_is_protected_while_capture_blocking_is_off() {
+        use super::capture_protected;
+        for label in ["main", "detached-acct-2", "wa-default", "settings"] {
+            assert!(!capture_protected(label, false), "{label}");
+            assert!(capture_protected(label, true), "{label}");
+        }
+        assert!(capture_protected("callpopup-wa-default", true));
+        assert!(capture_protected("lock", false));
+        assert!(capture_protected("lock", true));
+    }
+
+    /// A window opened after the switch was turned on must be covered too.
+    #[test]
+    fn every_window_is_built_with_capture_protection() {
+        for (file, source) in [
+            ("window.rs", include_str!("window.rs")),
+            ("sessions.rs", include_str!("sessions.rs")),
+        ] {
+            let production = source.split("mod tests {").next().unwrap();
+            let built = production.matches("WindowBuilder::new(").count();
+            assert!(built > 0, "{file}");
+            assert_eq!(
+                production.matches(".content_protected(").count(),
+                built,
+                "{file}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_sensitive_warning_is_injected_before_the_send_animation() {
+        let source = include_str!("window.rs");
+        let start = source.find("macro_rules! account_webview").unwrap();
+        let end = source.find("fn finish_download").unwrap();
+        let init = &source[start..end];
+        let warning = init
+            .find("sensitive_init_script(")
+            .expect("sensitive.js is not injected");
+        assert!(warning < init.find("SEND_ANIMATION_JS").unwrap());
+    }
+
+    #[test]
+    fn the_page_is_told_the_sensitive_setting() {
+        use super::{sensitive_init_script, sensitive_script};
+        let init = sensitive_init_script(true);
+        assert!(init.starts_with("window.__wastawWarnSensitive=true;\n"));
+        assert!(init.ends_with(include_str!("../resources/sensitive.js")));
+        assert!(sensitive_init_script(false).starts_with("window.__wastawWarnSensitive=false;"));
+        assert_eq!(
+            sensitive_script(true),
+            "window.__wastawSensitive&&window.__wastawSensitive.set(true);"
+        );
+        assert!(sensitive_script(false).ends_with(".set(false);"));
     }
 
     #[test]

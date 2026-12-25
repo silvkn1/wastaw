@@ -31,6 +31,7 @@ mod notif_icon;
 mod notify;
 mod opener;
 mod proxy;
+mod reminders;
 mod scrollbars;
 mod sessions;
 mod settings;
@@ -258,6 +259,11 @@ pub fn run() {
             commands::rename_account,
             commands::set_account_notifications,
             commands::set_account_color,
+            commands::pick_account_download_dir,
+            commands::clear_account_download_dir,
+            commands::add_reminder,
+            commands::list_reminders,
+            commands::delete_reminder,
             commands::palette_state,
             commands::set_mode,
             commands::active_mode,
@@ -420,12 +426,15 @@ pub fn run() {
                 let ui = deferred.clone();
                 let _ = deferred.run_on_main_thread(move || window::open_deferred_accounts(&ui));
             });
-            // Scene schedules.
+            // Scene schedules and reply reminders.
             let scenes = handle.clone();
             std::thread::spawn(move || loop {
                 std::thread::sleep(std::time::Duration::from_secs(15));
                 let ui = scenes.clone();
-                let _ = scenes.run_on_main_thread(move || modes::tick(&ui));
+                let _ = scenes.run_on_main_thread(move || {
+                    modes::tick(&ui);
+                    reminders::tick(&ui);
+                });
             });
             // tao's content view must not re-interpret keys the webview left
             // unhandled (issue #73); needs a tao window to exist.

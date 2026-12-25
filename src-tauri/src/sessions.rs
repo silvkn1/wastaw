@@ -166,6 +166,10 @@ pub fn initialize(app: &AppHandle, hidden: bool) -> tauri::Result<Window> {
         .inner_size(1100., 800.)
         .min_inner_size(560., 480.)
         .decorations(crate::decorations::show(app))
+        .content_protected(crate::window::capture_protected(
+            "main",
+            crate::settings::load(app).block_capture,
+        ))
         .icon(icon.clone())?
         .visible(!hidden)
         .build()?;
@@ -749,6 +753,10 @@ pub fn detach(app: &AppHandle, id: &str) -> Result<(), String> {
         .inner_size(1000., 760.)
         .min_inner_size(560., 480.)
         .decorations(crate::decorations::show(app))
+        .content_protected(crate::window::capture_protected(
+            &parent_label,
+            crate::settings::load(app).block_capture,
+        ))
         .icon(icon.clone())
         .map_err(|e| e.to_string())?
         .visible(false)

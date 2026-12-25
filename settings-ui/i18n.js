@@ -415,6 +415,18 @@
     "Mostra só “Há uma nova mensagem”, sem conta, remetente, texto ou foto, no máximo uma vez a cada 30 segundos.": "Shows only “There is a new message”, with no account, sender, text or photo, at most once every 30 seconds.",
     "Silenciada pelo ambiente": "Muted by the scene",
     "Conteúdo oculto (app bloqueado)": "Content hidden (app locked)",
+    // privacy switches, reminders, account download folder
+    "Bloquear capturas de tela": "Block screen capture",
+    "As janelas do Wastaw ficam fora de capturas, gravações e compartilhamento de tela, ou aparecem em branco. As notificações continuam visíveis. Não funciona no Linux, e versões recentes do macOS podem não respeitar.": "Wastaw windows are left out of screenshots, recordings and screen sharing, or appear blank. Notifications stay visible. It does not work on Linux, and recent versions of macOS may not honor it.",
+    "Avisar antes de enviar dados sensíveis": "Warn before sending sensitive data",
+    "Segura o primeiro envio quando o texto parece um NIK, NPWP, número de cartão ou de conta bancária. É só um aviso, não uma proteção: o segundo envio passa.": "Holds the first send when the text looks like a NIK, NPWP, card number or bank account number. It is only a warning, not a protection: the second send goes through.",
+    "Lembretes": "Reminders",
+    "Crie um lembrete pela paleta rápida. O texto da busca vira a anotação, guardada sem criptografia neste computador até um dia depois do aviso.": "Set a reminder from the quick palette. The search text becomes the note, kept unencrypted on this computer until a day after the reminder appears.",
+    "já exibido": "already shown",
+    "Responder à conversa": "Reply to the chat",
+    "Excluir o lembrete?": "Delete the reminder?",
+    "Pasta de downloads…": "Downloads folder…",
+    "Usar a pasta padrão": "Use the default folder",
   };
 
 
@@ -809,6 +821,18 @@
     "Mostra só “Há uma nova mensagem”, sem conta, remetente, texto ou foto, no máximo uma vez a cada 30 segundos.": "Muestra solo “Hay un mensaje nuevo”, sin cuenta, remitente, texto ni foto, como máximo una vez cada 30 segundos.",
     "Silenciada pelo ambiente": "Silenciada por el ambiente",
     "Conteúdo oculto (app bloqueado)": "Contenido oculto (app bloqueada)",
+    // privacy switches, reminders, account download folder
+    "Bloquear capturas de tela": "Bloquear capturas de pantalla",
+    "As janelas do Wastaw ficam fora de capturas, gravações e compartilhamento de tela, ou aparecem em branco. As notificações continuam visíveis. Não funciona no Linux, e versões recentes do macOS podem não respeitar.": "Las ventanas de Wastaw quedan fuera de capturas, grabaciones y pantallas compartidas, o aparecen en blanco. Las notificaciones siguen visibles. No funciona en Linux, y las versiones recientes de macOS pueden ignorarlo.",
+    "Avisar antes de enviar dados sensíveis": "Avisar antes de enviar datos sensibles",
+    "Segura o primeiro envio quando o texto parece um NIK, NPWP, número de cartão ou de conta bancária. É só um aviso, não uma proteção: o segundo envio passa.": "Retiene el primer envío cuando el texto parece un NIK, NPWP, número de tarjeta o de cuenta bancaria. Es solo un aviso, no una protección: el segundo envío pasa.",
+    "Lembretes": "Recordatorios",
+    "Crie um lembrete pela paleta rápida. O texto da busca vira a anotação, guardada sem criptografia neste computador até um dia depois do aviso.": "Crea un recordatorio desde la paleta rápida. El texto de la búsqueda se convierte en la nota, guardada sin cifrar en este equipo hasta un día después del aviso.",
+    "já exibido": "ya mostrado",
+    "Responder à conversa": "Responder al chat",
+    "Excluir o lembrete?": "¿Eliminar el recordatorio?",
+    "Pasta de downloads…": "Carpeta de descargas…",
+    "Usar a pasta padrão": "Usar la carpeta predeterminada",
   };
 
   // Arabic and Indonesian; a key missing here falls back to English.
@@ -1201,6 +1225,18 @@
     "Mostra só “Há uma nova mensagem”, sem conta, remetente, texto ou foto, no máximo uma vez a cada 30 segundos.": "يعرض فقط «توجد رسالة جديدة»، دون حساب أو مرسل أو نص أو صورة، مرة كل 30 ثانية على الأكثر.",
     "Silenciada pelo ambiente": "مكتوم بسبب الوضع",
     "Conteúdo oculto (app bloqueado)": "المحتوى مخفي (التطبيق مقفل)",
+    // privacy switches, reminders, account download folder
+    "Bloquear capturas de tela": "منع لقطات الشاشة",
+    "As janelas do Wastaw ficam fora de capturas, gravações e compartilhamento de tela, ou aparecem em branco. As notificações continuam visíveis. Não funciona no Linux, e versões recentes do macOS podem não respeitar.": "تُستبعد نوافذ Wastaw من لقطات الشاشة والتسجيلات ومشاركة الشاشة، أو تظهر فارغة. تبقى الإشعارات مرئية. لا يعمل ذلك على Linux، وقد تتجاهله إصدارات macOS الحديثة.",
+    "Avisar antes de enviar dados sensíveis": "التنبيه قبل إرسال بيانات حساسة",
+    "Segura o primeiro envio quando o texto parece um NIK, NPWP, número de cartão ou de conta bancária. É só um aviso, não uma proteção: o segundo envio passa.": "يوقف الإرسال الأول عندما يبدو النص رقم NIK أو NPWP أو رقم بطاقة أو حساب مصرفي. إنه مجرد تنبيه وليس حماية: الإرسال الثاني يمر.",
+    "Lembretes": "التذكيرات",
+    "Crie um lembrete pela paleta rápida. O texto da busca vira a anotação, guardada sem criptografia neste computador até um dia depois do aviso.": "أنشئ تذكيرًا من اللوحة السريعة. يصبح نص البحث ملاحظة تُحفظ دون تشفير على هذا الحاسوب حتى يوم واحد بعد ظهور التذكير.",
+    "já exibido": "ظهر بالفعل",
+    "Responder à conversa": "الرد على المحادثة",
+    "Excluir o lembrete?": "حذف التذكير؟",
+    "Pasta de downloads…": "مجلد التنزيلات…",
+    "Usar a pasta padrão": "استخدام المجلد الافتراضي",
   };
 
   var ID = {
@@ -1592,6 +1628,18 @@
     "Mostra só “Há uma nova mensagem”, sem conta, remetente, texto ou foto, no máximo uma vez a cada 30 segundos.": "Hanya menampilkan “Ada pesan baru”, tanpa akun, pengirim, isi, atau foto, paling sering sekali per 30 detik.",
     "Silenciada pelo ambiente": "Dibisukan oleh suasana",
     "Conteúdo oculto (app bloqueado)": "Isi disembunyikan (aplikasi terkunci)",
+    // privacy switches, reminders, account download folder
+    "Bloquear capturas de tela": "Cegah tangkapan layar",
+    "As janelas do Wastaw ficam fora de capturas, gravações e compartilhamento de tela, ou aparecem em branco. As notificações continuam visíveis. Não funciona no Linux, e versões recentes do macOS podem não respeitar.": "Jendela Wastaw tidak ikut terlihat, atau tampil kosong, di tangkapan layar, rekaman, dan berbagi layar. Notifikasi tetap terlihat. Tidak didukung di Linux, dan macOS versi baru mungkin tidak mematuhinya.",
+    "Avisar antes de enviar dados sensíveis": "Peringatkan sebelum mengirim data sensitif",
+    "Segura o primeiro envio quando o texto parece um NIK, NPWP, número de cartão ou de conta bancária. É só um aviso, não uma proteção: o segundo envio passa.": "Menahan pengiriman pertama bila teks mirip NIK, NPWP, nomor kartu, atau nomor rekening. Ini hanya peringatan, bukan pencegahan: pengiriman kedua diteruskan.",
+    "Lembretes": "Pengingat",
+    "Crie um lembrete pela paleta rápida. O texto da busca vira a anotação, guardada sem criptografia neste computador até um dia depois do aviso.": "Buat pengingat dari palet cepat. Teks pencarian menjadi catatan, disimpan tanpa enkripsi di komputer ini sampai sehari setelah pengingatnya muncul.",
+    "já exibido": "sudah muncul",
+    "Responder à conversa": "Balas obrolan",
+    "Excluir o lembrete?": "Hapus pengingat ini?",
+    "Pasta de downloads…": "Folder unduhan…",
+    "Usar a pasta padrão": "Pakai folder bawaan",
   };
 
   var TR = {
@@ -1996,6 +2044,18 @@
     "Mostra só “Há uma nova mensagem”, sem conta, remetente, texto ou foto, no máximo uma vez a cada 30 segundos.": "Yalnızca “Yeni bir mesaj var” gösterir; hesap, gönderen, metin veya fotoğraf olmadan, en fazla 30 saniyede bir.",
     "Silenciada pelo ambiente": "Ortam tarafından sessize alındı",
     "Conteúdo oculto (app bloqueado)": "İçerik gizlendi (uygulama kilitli)",
+    // privacy switches, reminders, account download folder
+    "Bloquear capturas de tela": "Ekran görüntüsünü engelle",
+    "As janelas do Wastaw ficam fora de capturas, gravações e compartilhamento de tela, ou aparecem em branco. As notificações continuam visíveis. Não funciona no Linux, e versões recentes do macOS podem não respeitar.": "Wastaw pencereleri ekran görüntülerinde, kayıtlarda ve ekran paylaşımında yer almaz ya da boş görünür. Bildirimler görünmeye devam eder. Linux'ta çalışmaz ve yeni macOS sürümleri buna uymayabilir.",
+    "Avisar antes de enviar dados sensíveis": "Hassas veri göndermeden önce uyar",
+    "Segura o primeiro envio quando o texto parece um NIK, NPWP, número de cartão ou de conta bancária. É só um aviso, não uma proteção: o segundo envio passa.": "Metin bir NIK, NPWP, kart numarası veya banka hesap numarasına benziyorsa ilk gönderimi bekletir. Bu yalnızca bir uyarıdır, koruma değildir: ikinci gönderim geçer.",
+    "Lembretes": "Hatırlatıcılar",
+    "Crie um lembrete pela paleta rápida. O texto da busca vira a anotação, guardada sem criptografia neste computador até um dia depois do aviso.": "Hızlı paletten bir hatırlatıcı kurun. Arama metni not olur ve hatırlatıcı göründükten bir gün sonrasına kadar bu bilgisayarda şifrelenmeden saklanır.",
+    "já exibido": "gösterildi",
+    "Responder à conversa": "Sohbeti yanıtla",
+    "Excluir o lembrete?": "Hatırlatıcı silinsin mi?",
+    "Pasta de downloads…": "İndirme klasörü…",
+    "Usar a pasta padrão": "Varsayılan klasörü kullan",
   };
 
   var TABLES = { en: EN, es: ES, ar: AR, id: ID, tr: TR };

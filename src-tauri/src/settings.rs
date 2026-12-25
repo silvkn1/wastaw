@@ -127,6 +127,13 @@ pub struct Settings {
     /// While locked, say that a message arrived without saying anything about
     /// it. Off by default.
     pub notify_when_locked: bool,
+    /// Keep Wastaw's windows blank in screenshots, recordings and screen
+    /// sharing. Off by default; the lock screen is always protected. Linux
+    /// does not support it.
+    pub block_capture: bool,
+    /// Hold a send once when the text looks like an ID, tax, card or account
+    /// number (sensitive.js, checked in the page only). Off by default.
+    pub warn_sensitive: bool,
     /// Scenes (see `modes`).
     #[serde(deserialize_with = "crate::modes::lenient_list")]
     pub modes: Vec<crate::modes::Mode>,
@@ -182,6 +189,8 @@ impl Default for Settings {
             quiet_start: "22:00".to_string(),
             quiet_end: "08:00".to_string(),
             notify_when_locked: false,
+            block_capture: false,
+            warn_sensitive: false,
             modes: Vec::new(),
             replies: Vec::new(),
         }
@@ -479,6 +488,8 @@ pub fn apply(app: &AppHandle, s: &Settings) -> Option<String> {
         refresh_unread_display(app);
     }
     crate::window::apply_notification_sound(app, s);
+    crate::window::apply_capture_block(app, s.block_capture);
+    crate::window::apply_sensitive_warning(app, s.warn_sensitive);
     // A saved scene can start, end or change what it blurs and locks.
     crate::modes::tick(app);
     crate::appicon::apply(app, s.custom_icon, false);
@@ -647,6 +658,16 @@ mod tests {
         let off = off.sanitized();
         assert!(!off.show_unread_counts);
         assert!(!off.show_profile_picker);
+    }
+
+    #[test]
+    fn privacy_switches_are_off_in_older_settings_and_round_trip() {
+        let s: Settings = serde_json::from_str(r#"{"notifications":false}"#).unwrap();
+        assert!(!s.block_capture && !s.warn_sensitive);
+        let on: Settings =
+            serde_json::from_str(r#"{"block_capture":true,"warn_sensitive":true}"#).unwrap();
+        let on = on.sanitized();
+        assert!(on.block_capture && on.warn_sensitive);
     }
 
     #[test]

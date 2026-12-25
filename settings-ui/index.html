@@ -144,6 +144,10 @@
             <button type="button" id="reply_cancel" class="secondary">Cancelar</button>
           </div>
         </form>
+        <h3>Lembretes</h3>
+        <p class="hotkey-hint">Crie um lembrete pela paleta rápida. O texto da busca vira a anotação, guardada sem criptografia neste computador até um dia depois do aviso.</p>
+        <div id="reminders-list" class="boxed-list"></div>
+        <p id="reminders-note" class="group-note" role="status" aria-live="polite"></p>
       </section>
 
       <section class="group" id="sec-sistema">
@@ -411,6 +415,19 @@
 
         <p class="group-note">O bloqueio protege o acesso às janelas do Wastaw. Ele
           <strong>não</strong> criptografa os dados no disco.</p>
+
+        <div class="boxed-list">
+          <label class="row">
+            <span class="row-text"><span class="row-title">Bloquear capturas de tela</span>
+              <span class="row-subtitle">As janelas do Wastaw ficam fora de capturas, gravações e compartilhamento de tela, ou aparecem em branco. As notificações continuam visíveis. Não funciona no Linux, e versões recentes do macOS podem não respeitar.</span></span>
+            <input type="checkbox" class="switch" id="block_capture" />
+          </label>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Avisar antes de enviar dados sensíveis</span>
+              <span class="row-subtitle">Segura o primeiro envio quando o texto parece um NIK, NPWP, número de cartão ou de conta bancária. É só um aviso, não uma proteção: o segundo envio passa.</span></span>
+            <input type="checkbox" class="switch" id="warn_sensitive" />
+          </label>
+        </div>
       </section>
       <section class="group" id="sec-diagnostico"><h2 class="group-title">Diagnóstico de notificações</h2>
       <div class="boxed-list"><div class="row"><span class="row-text"><span class="row-title">Verificar avisos do Windows</span><span class="row-subtitle">O teste confirma o envio; confira se o Windows exibe o banner.</span></span><button id="test-notification" type="button">Testar</button></div><div class="row"><span class="row-text">Permissões e Não perturbe</span><button id="windows-notifications" class="secondary" type="button">Abrir no Windows</button></div></div>

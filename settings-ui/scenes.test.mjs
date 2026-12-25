@@ -36,10 +36,11 @@ class El {
 
 const MODE = { id: "s-work", name: "Trabalho", muted: ["b"], blur: true, lock: false, scheduled: true, days: [1, 2, 3, 4, 5], from: "08:00", to: "17:00" };
 
-async function harness({ modes = [MODE], replies = [{ id: "r-1", title: "Oi", text: "Olá" }], active = null, confirm = true, fail, locked = false } = {}) {
+async function harness({ modes = [MODE], replies = [{ id: "r-1", title: "Oi", text: "Olá" }], reminders = [], active = null, confirm = true, fail, locked = false } = {}) {
   let settings = { language: "pt-BR", other: 1, modes: plain(modes), replies: plain(replies) };
   let activeMode = active;
   let failRead = "";
+  let pending = plain(reminders);
   const calls = [], elements = new Map(), winListeners = {};
   const getElementById = (id) => {
     if (!elements.has(id)) elements.set(id, new El("div", id));
@@ -55,12 +56,14 @@ async function harness({ modes = [MODE], replies = [{ id: "r-1", title: "Oi", te
       if (cmd === "set_settings") { if (fail) throw new Error(fail); settings = plain(args.settings); return null; }
       if (cmd === "active_mode") { if (failRead) throw new Error(failRead); return activeMode; }
       if (cmd === "set_mode") { activeMode = args.id; return null; }
+      if (cmd === "list_reminders") return plain(pending);
+      if (cmd === "delete_reminder") { pending = pending.filter((r) => r.id !== args.id); return null; }
       if (cmd === "list_accounts") return [{ id: "a", name: "Pessoal", color: "#1daa61" }, { id: "b", name: "Loja", color: "bad" }];
       return null;
     } } },
   };
   runInNewContext(source, {
-    window, t: I18n.t, setInterval: () => 0,
+    window, I18n, t: I18n.t, setInterval: () => 0,
     Dlg: { confirm: async () => confirm },
     document: { hidden: false, getElementById, createElement: (tag) => new El(tag) },
   });
@@ -78,6 +81,7 @@ async function harness({ modes = [MODE], replies = [{ id: "r-1", title: "Oi", te
     setActive: (id) => { activeMode = id; },
     setLocked: (on) => { locked = on; },
     setFail: (message) => { failRead = message; },
+    setReminders: (list) => { pending = plain(list); },
   };
 }
 
@@ -229,4 +233,33 @@ test("a failed refresh is cleared by the next one that works", async () => {
   h.setFail("");
   await h.emit("focus");
   assert.equal(h.$("modes-note").textContent, "");
+});
+
+const DUE = Date.UTC(2026, 11, 26, 1, 0) / 1000;
+const REMINDERS = [
+  { id: 7, account: "Pessoal", note: "<b>Ligar</b>", due: DUE },
+  { id: 8, account: "Loja", note: "", due: DUE + 3600 },
+];
+
+test("reminders are listed with note, account and local time", async () => {
+  const h = await harness({ reminders: REMINDERS });
+  const when = (due) => new Date(due * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  assert.equal(h.rows("reminders-list").length, 2);
+  assert.ok(h.row("reminders-list", "<b>Ligar</b>").textContent.includes("Pessoal · " + when(DUE)));
+  assert.ok(h.row("reminders-list", "Responder à conversa").textContent.includes("Loja · " + when(DUE + 3600)));
+  h.setReminders([]);
+  await h.emit("focus");
+  assert.equal(h.rows("reminders-list").length, 0);
+});
+
+test("a reminder is deleted by its id, after asking", async () => {
+  const h = await harness({ reminders: REMINDERS });
+  await h.button("reminders-list", "<b>Ligar</b>", "Excluir").fire("click");
+  assert.deepEqual(h.calls.filter((c) => c[0] === "delete_reminder"), [["delete_reminder", { id: 7 }]]);
+  assert.equal(h.rows("reminders-list").length, 1);
+  assert.equal(h.saves(), 0);
+
+  const no = await harness({ reminders: REMINDERS, confirm: false });
+  await no.button("reminders-list", "<b>Ligar</b>", "Excluir").fire("click");
+  assert.equal(no.calls.filter((c) => c[0] === "delete_reminder").length, 0);
 });

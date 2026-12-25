@@ -68,7 +68,7 @@ function harness({ data = DATA, composer = true, handled = true, lang = 'en', or
   const box = new Node('div', doc);
   body.appendChild(box);
   if (handled) box.onDispatch = e => { e.defaultPrevented = true; };
-  const commands = [], calls = [], keyEvents = [], listeners = {};
+  const commands = [], calls = [], keyEvents = [], listeners = {}, timers = [];
   const state = { composer };
   Object.assign(doc, {
     documentElement: html, body,
@@ -108,6 +108,7 @@ function harness({ data = DATA, composer = true, handled = true, lang = 'en', or
   }
   runInNewContext(source, {
     window, document: doc, DataTransfer, ClipboardEvent,
+    setTimeout: (fn, ms) => timers.push({ fn, ms }),
     KeyboardEvent: class { constructor(type, init) { keyEvents.push([type, init]); } },
     getComputedStyle: () => ({ color: 'rgb(0, 0, 0)' }), matchMedia: () => ({ matches: false }),
   });
@@ -134,7 +135,7 @@ function harness({ data = DATA, composer = true, handled = true, lang = 'en', or
   };
   const pasted = () => doc.dispatched.filter(d => d.event.type === 'paste').map(d => d.event.clipboardData.getData('text/plain'));
   return {
-    window, doc, box, selection, state, commands, calls, keyEvents, root, all, find, options, press, chord, type, select, pasted,
+    window, doc, box, selection, state, commands, calls, keyEvents, timers, root, all, find, options, press, chord, type, select, pasted,
     palette: () => window.__wastawPalette,
     async open() { window.__wastawPalette.open(); await flush(); },
   };
@@ -222,7 +223,7 @@ test('Enter fills the composer with the reply, closes, and keeps no reply around
   await h.open();
   const list = h.find('listbox');
   h.type('horario');
-  assert.equal(h.options().length, 1);
+  assert.equal(h.options().length, 1 + 4);
   const enter = h.press('Enter');
   assert.ok(enter.defaultPrevented && enter.stopped);
   assert.deepEqual(h.pasted(), [REPLIES[1].text]);
@@ -250,7 +251,7 @@ test('without an open chat the palette stays and says so', async () => {
   h.press('Enter');
   assert.ok(h.find('combobox'));
   assert.equal(h.find('status').textContent, 'Open a chat first');
-  assert.equal(h.options().length, 6);
+  assert.equal(h.options().length, 6 + 4);
   assert.equal(h.doc.dispatched.length, 0);
   assert.equal(h.commands.length, 0);
 });
@@ -366,4 +367,121 @@ test('with no caret in the composer the text goes at its end', () => {
   const [range] = h.selection.ranges;
   assert.equal(range.startContainer, h.box);
   assert.equal(range.atEnd, true);
+});
+
+const REMINDERS = [['15m', 'In 15 minutes'], ['1h', 'In 1 hour'], ['3h', 'In 3 hours'], ['tomorrow', 'Tomorrow at 08:00']];
+const active = h => h.find('combobox').attrs['aria-activedescendant'];
+const selected = h => h.options().filter(o => o.attrs['aria-selected'] === 'true');
+
+test('the four reminders come last, stay for any search and carry it as the note', async () => {
+  const h = harness();
+  await h.open();
+  const titles = () => h.options().slice(-4).map(o => o.children.find(c => c.className === 'name').textContent);
+  assert.deepEqual(titles(), REMINDERS.map(r => r[1]));
+  assert.ok(h.find('listbox').textContent.includes('Reminders'));
+  h.type('  call back zzz ');
+  assert.equal(h.options().length, 4);
+  assert.deepEqual(titles(), REMINDERS.map(r => r[1]));
+  for (const o of h.options()) assert.equal(o.children.find(c => c.className === 'detail').textContent, 'call back zzz');
+});
+
+test('with nothing else found, Enter makes no reminder until an arrow picks one', async () => {
+  const h = harness();
+  await h.open();
+  h.type('zzz');
+  assert.equal(h.find('status').textContent, 'Nothing found');
+  assert.equal(active(h), undefined);
+  assert.equal(selected(h).length, 0);
+  h.press('Enter');
+  await flush();
+  assert.ok(h.find('combobox'));
+  assert.equal(h.calls.length, 1);
+  h.press('ArrowDown');
+  assert.equal(active(h), h.options()[0].attrs.id);
+  h.type('zzzz');
+  assert.equal(active(h), undefined);
+  h.press('ArrowUp');
+  assert.equal(active(h), h.options()[3].attrs.id);
+  assert.equal(selected(h).length, 1);
+});
+
+test('a search that finds something still highlights its first hit', async () => {
+  const h = harness();
+  await h.open();
+  h.type('horario');
+  assert.equal(active(h), h.options()[0].attrs.id);
+});
+
+test('picking a reminder adds it, closes and confirms for a moment', async () => {
+  for (const [when, label] of REMINDERS) {
+    const h = harness();
+    await h.open();
+    h.type(' call back ');
+    h.press('ArrowDown');
+    for (let i = 0; i < REMINDERS.findIndex(r => r[0] === when); i++) h.press('ArrowDown');
+    assert.ok(selected(h)[0].textContent.includes(label));
+    h.press('Enter');
+    assert.ok(h.press('Enter', { repeat: true }).stopped);
+    await flush();
+    assert.equal(JSON.stringify(h.calls.at(-1)), JSON.stringify(['add_reminder', { note: 'call back', when }]));
+    assert.equal(h.calls.length, 2);
+    assert.equal(h.find('combobox'), undefined);
+    assert.equal(h.find('status').textContent, 'Reminder set');
+    assert.equal(h.doc.dispatched.length, 0);
+    assert.equal(h.commands.length, 0);
+    h.timers.forEach(t => t.fn());
+    assert.equal(h.root(), undefined);
+  }
+});
+
+test('a clicked reminder is added once, however often it is picked while waiting', async () => {
+  let answer;
+  const h = harness({ invoke: cmd => cmd === 'palette_state' ? Promise.resolve(DATA) : new Promise(r => { answer = r; }) });
+  await h.open();
+  h.options().at(-1).fire('click');
+  h.options().at(-1).fire('click');
+  assert.equal(h.calls.filter(c => c[0] === 'add_reminder').length, 1);
+  assert.equal(JSON.stringify(h.calls.at(-1)[1]), JSON.stringify({ note: '', when: 'tomorrow' }));
+  answer(null);
+  await flush();
+  assert.equal(h.find('combobox'), undefined);
+});
+
+test('a full list is said in the palette, which stays open', async () => {
+  for (const [error, message] of [['full', 'You already have 50 reminders. Delete some in Settings.'], ['locked', 'The palette is not available right now']]) {
+    const h = harness({ invoke: cmd => cmd === 'palette_state' ? Promise.resolve(DATA) : Promise.reject(error) });
+    await h.open();
+    h.options().at(-1).fire('click');
+    await flush();
+    assert.ok(h.find('combobox'));
+    assert.equal(h.find('status').textContent, message);
+    h.options().at(-1).fire('click');
+    assert.equal(h.calls.filter(c => c[0] === 'add_reminder').length, 2, 'it can be tried again');
+  }
+});
+
+test('the answer is still shown when the palette was closed meanwhile', async () => {
+  let refuse;
+  const h = harness({ invoke: cmd => cmd === 'palette_state' ? Promise.resolve(DATA) : new Promise((_, r) => { refuse = r; }) });
+  await h.open();
+  h.options().at(-1).fire('click');
+  h.press('Escape');
+  refuse('full');
+  await flush();
+  assert.equal(h.find('status').textContent, 'You already have 50 reminders. Delete some in Settings.');
+});
+
+test('reminders speak every language', async () => {
+  const groups = { 'pt-BR': 'Lembretes', en: 'Reminders', es: 'Recordatorios', ar: 'التذكيرات', id: 'Pengingat', tr: 'Hatırlatıcılar' };
+  const done = new Set();
+  for (const [lang, group] of Object.entries(groups)) {
+    const h = harness({ lang });
+    await h.open();
+    assert.ok(h.find('listbox').textContent.includes(group), lang);
+    assert.ok(!h.find('listbox').textContent.includes('undefined'), lang);
+    h.options().at(-1).fire('click');
+    await flush();
+    done.add(h.find('status').textContent);
+  }
+  assert.equal(done.size, 6);
 });

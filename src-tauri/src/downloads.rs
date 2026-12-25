@@ -200,12 +200,15 @@ pub fn configured_dir(configured: Option<&str>) -> Option<PathBuf> {
     match validate_dir(&dir) {
         Ok(()) => Some(dir),
         Err(_) => {
-            crate::dlog::log(
-                "download: custom folder unusable, using the default Downloads folder",
-            );
+            crate::dlog::log("download: a custom folder is unusable, falling back");
             None
         }
     }
+}
+
+/// The account's own folder, else the general one; `None` keeps Downloads.
+pub fn first_usable(account: Option<&str>, general: Option<&str>) -> Option<PathBuf> {
+    configured_dir(account).or_else(|| configured_dir(general))
 }
 
 /// Move a destination chosen by the engine (which names files against the
@@ -923,6 +926,25 @@ mod tests {
         }
         std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o755)).unwrap();
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn the_account_folder_wins_and_a_missing_one_falls_back() {
+        let (mine, general) = (scratch("mine"), scratch("general"));
+        let gone = mine.join("gone");
+        let s = |p: &Path| p.to_str().map(str::to_string);
+        let (m, g, x) = (s(&mine), s(&general), s(&gone));
+        assert_eq!(first_usable(m.as_deref(), g.as_deref()), Some(mine.clone()));
+        assert_eq!(first_usable(m.as_deref(), None), Some(mine.clone()));
+        assert_eq!(first_usable(None, g.as_deref()), Some(general.clone()));
+        assert_eq!(
+            first_usable(x.as_deref(), g.as_deref()),
+            Some(general.clone())
+        );
+        assert_eq!(first_usable(x.as_deref(), x.as_deref()), None);
+        assert_eq!(first_usable(None, None), None);
+        std::fs::remove_dir_all(&mine).unwrap();
+        std::fs::remove_dir_all(&general).unwrap();
     }
 
     #[test]

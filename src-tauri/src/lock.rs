@@ -198,6 +198,7 @@ fn unlock_on_main(app: &AppHandle) {
     };
     state.prompt_requested.store(false, Ordering::SeqCst);
     crate::notify::on_unlock(app);
+    crate::reminders::on_unlock(app);
     *guard(&state.unlocked) = true;
     if let Some(w) = app.get_webview_window("lock") {
         let _ = w.destroy();

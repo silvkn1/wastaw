@@ -323,9 +323,11 @@ const BACKUP_MAX_BYTES: u64 = 4 << 20;
 const ACCOUNT_NAME_MAX: usize = 64;
 /// Current backup schema. Backups from before the field existed are schema 1;
 /// a backup newer than this could carry keys this build cannot understand.
-const BACKUP_SCHEMA_VERSION: u32 = 3;
+const BACKUP_SCHEMA_VERSION: u32 = 4;
 /// The first schema that carries scenes and saved replies.
 const BACKUP_SCHEMA_SCENES: u32 = 3;
+/// The first schema that carries the capture and sensitive-data switches.
+const BACKUP_SCHEMA_PRIVACY: u32 = 4;
 
 fn legacy_backup_schema_version() -> u32 {
     1
@@ -502,6 +504,11 @@ fn merge_backup(
     if backup.schema_version < BACKUP_SCHEMA_SCENES {
         settings.modes = stored.modes.clone();
         settings.replies = stored.replies.clone();
+    }
+    // Nor may it switch a protection off without saying so.
+    if backup.schema_version < BACKUP_SCHEMA_PRIVACY {
+        settings.block_capture = stored.block_capture;
+        settings.warn_sensitive = stored.warn_sensitive;
     }
     if let Some(id) = backup.startup_account.and_then(|id| ids.remove(&id)) {
         accounts::set_startup_account(f, &id)?;
@@ -699,6 +706,11 @@ pub async fn pick_download_dir(
         return Err("forbidden".into());
     }
     lock::require_unlocked(&app)?;
+    pick_folder(&window, &app)
+}
+
+/// The system's folder picker, opened at Downloads; the choice must be writable.
+fn pick_folder(window: &tauri::Webview, app: &tauri::AppHandle) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
     let mut dialog = app.dialog().file().set_title(tr("Pasta de downloads"));
     if let Some(dir) = app.path().download_dir().ok().filter(|d| d.is_dir()) {
@@ -710,6 +722,120 @@ pub async fn pick_download_dir(
     let path = picked.into_path().map_err(|e| e.to_string())?;
     crate::downloads::validate_dir(&path)?;
     Ok(Some(path.to_string_lossy().into_owned()))
+}
+
+fn save_account_download_dir(
+    app: &tauri::AppHandle,
+    id: &str,
+    dir: Option<String>,
+) -> Result<(), String> {
+    let _guard = accounts::lock_mutations();
+    let mut f = accounts::load(app);
+    accounts::set_download_dir(&mut f, id, dir)?;
+    accounts::save(app, &f).map_err(|e| e.to_string())
+}
+
+/// Ask for one account's own download folder and save it; `None` if cancelled.
+#[tauri::command]
+pub async fn pick_account_download_dir(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<Option<String>, String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    let Some(dir) = pick_folder(&window, &app)? else {
+        return Ok(None);
+    };
+    save_account_download_dir(&app, &id, Some(dir.clone()))?;
+    Ok(Some(dir))
+}
+
+#[tauri::command]
+pub fn clear_account_download_dir(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<(), String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    save_account_download_dir(&app, &id, None)
+}
+
+/// A reply reminder for the calling account. The page can add one but never read
+/// the list.
+#[tauri::command(async)]
+pub fn add_reminder(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+    note: String,
+    when: String,
+) -> Result<(), String> {
+    crate::integration::remote(&window)?;
+    lock::require_unlocked(&app)?;
+    let id = accounts::id_from_label(window.label()).ok_or("forbidden")?;
+    crate::reminders::add(&app, id, &note, &when)
+}
+
+/// A reminder as Settings lists it: the account by name.
+#[derive(Serialize)]
+pub struct ReminderView {
+    id: u64,
+    account: String,
+    note: String,
+    due: i64,
+    shown: bool,
+}
+
+fn reminder_views(
+    list: Vec<crate::reminders::Reminder>,
+    f: &accounts::AccountsFile,
+) -> Vec<ReminderView> {
+    list.into_iter()
+        .map(|r| ReminderView {
+            id: r.id,
+            account: f
+                .accounts
+                .iter()
+                .find(|a| a.id == r.account)
+                .map_or(r.account, |a| a.name.clone()),
+            note: r.note,
+            due: r.due,
+            shown: r.shown_at.is_some(),
+        })
+        .collect()
+}
+
+#[tauri::command(async)]
+pub fn list_reminders(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+) -> Result<Vec<ReminderView>, String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    Ok(reminder_views(
+        crate::reminders::list(&app),
+        &accounts::load(&app),
+    ))
+}
+
+#[tauri::command(async)]
+pub fn delete_reminder(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+    id: u64,
+) -> Result<(), String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    crate::reminders::delete(&app, id)
 }
 
 /// Ask for a notification sound file (Windows). Returns the chosen path, or
@@ -896,6 +1022,8 @@ pub struct AccountView {
     /// Whether this account may raise OS notifications and play alert tones.
     pub notifications: bool,
     pub color: Option<String>,
+    /// The account's own download folder; only the settings window sees it.
+    pub download_dir: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -973,6 +1101,7 @@ fn account_views(app: &tauri::AppHandle) -> Vec<AccountView> {
             photo: crate::accountphoto::data_url(app, &a.id),
             notifications: a.notifications,
             color: a.color.clone(),
+            download_dir: a.download_dir.clone(),
         })
         .collect();
     views.sort_by_key(|v| v.order);
@@ -1208,6 +1337,7 @@ pub async fn add_account(
         photo: None,
         notifications: true,
         color: None,
+        download_dir: None,
     })
 }
 
@@ -1226,6 +1356,10 @@ pub async fn remove_account(
     let mut f = accounts::load(&app);
     let removed = accounts::remove(&mut f, &id)?;
     accounts::save(&app, &f).map_err(|e| e.to_string())?;
+    // First: closing the window below can fail, and the notes must go anyway.
+    if crate::reminders::remove_account(&app, &removed.id).is_err() {
+        crate::dlog::log("reminders: could not remove a deleted account's reminders");
+    }
 
     // Close the window if open.
     if let Some(_w) = app.get_webview(&accounts::window_label(&removed.id)) {
@@ -1836,6 +1970,34 @@ mod tests {
     }
 
     #[test]
+    fn reminders_are_listed_with_the_account_name() {
+        let reminder = crate::reminders::Reminder {
+            id: 4,
+            account: "default".into(),
+            note: "n".into(),
+            due: 9,
+            shown_at: Some(9),
+            repeated: false,
+        };
+        let views = super::reminder_views(vec![reminder], &accounts::AccountsFile::default());
+        assert_eq!(
+            serde_json::to_value(views).unwrap(),
+            serde_json::json!([{"id": 4, "account": "WhatsApp", "note": "n", "due": 9, "shown": true}])
+        );
+    }
+
+    #[test]
+    fn account_download_folders_stay_on_this_computer() {
+        let mut here = accounts::AccountsFile::default();
+        accounts::set_download_dir(&mut here, "default", Some("D:/work".into())).unwrap();
+        let saved = serde_json::to_string(&super::backup_accounts(&here)).unwrap();
+        assert!(!saved.contains("D:/work"), "{saved}");
+        let backup = backup_of(Settings::default(), vec![account("default", 0, None)]);
+        merge_backup(backup, &Settings::default(), &mut here).unwrap();
+        assert_eq!(here.accounts[0].download_dir.as_deref(), Some("D:/work"));
+    }
+
+    #[test]
     fn muted_accounts_follow_their_new_ids() {
         let settings = Settings {
             modes: vec![crate::modes::Mode {
@@ -1897,6 +2059,24 @@ mod tests {
         let new = backup_of(Settings::default(), vec![account("default", 0, None)]);
         let (s, _, _) = merge_backup(new, &here, &mut f).unwrap();
         assert!(s.modes.is_empty() && s.replies.is_empty());
+    }
+
+    #[test]
+    fn a_backup_from_before_the_privacy_switches_leaves_them_alone() {
+        let here = Settings {
+            block_capture: true,
+            warn_sensitive: true,
+            ..Settings::default()
+        };
+        let restore = |schema: u32| {
+            let mut backup = backup_of(Settings::default(), vec![account("default", 0, None)]);
+            backup.schema_version = schema;
+            let mut f = accounts::AccountsFile::default();
+            let (s, _, _) = merge_backup(backup, &here, &mut f).unwrap();
+            (s.block_capture, s.warn_sensitive)
+        };
+        assert_eq!(restore(3), (true, true));
+        assert_eq!(restore(BACKUP_SCHEMA_VERSION), (false, false));
     }
 
     #[test]
@@ -1968,6 +2148,11 @@ mod tests {
             ("set_mode", true, true),
             ("active_mode", false, true),
             ("set_account_color", false, true),
+            ("add_reminder", true, false),
+            ("list_reminders", false, true),
+            ("delete_reminder", false, true),
+            ("pick_account_download_dir", false, true),
+            ("clear_account_download_dir", false, true),
         ] {
             assert_eq!(granted(page, command), from_page, "page {command}");
             assert_eq!(
@@ -1992,6 +2177,7 @@ mod tests {
             photo: Some("data:secret".into()),
             notifications: true,
             color: color.map(str::to_string),
+            download_dir: Some("D:/secret".into()),
         };
         let settings = Settings {
             modes: vec![crate::modes::Mode {

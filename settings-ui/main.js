@@ -1,6 +1,6 @@
 const invoke = window.__TAURI__.core.invoke;
 const LANGS = ["pt-BR", "en", "es", "ar", "id", "tr"];
-const BOOLS = ["close_to_tray", "start_minimized", "autostart", "notifications", "notification_sound", "suppress_web_notification_sounds", "hotkey_enabled", "blur_hotkey_enabled", "menu_bar_icon", "menubar_only", "hide_dock_icon", "notify_when_focused", "notify_active_chat", "respect_muted", "quiet_hours", "single_window", "auto_update_check", "auto_update_install", "hide_app_banner", "page_overlays", "sidebar_resize", "send_animation", "show_unread_counts", "show_profile_picker", "auto_extract_zips", "notify_when_locked"];
+const BOOLS = ["close_to_tray", "start_minimized", "autostart", "notifications", "notification_sound", "suppress_web_notification_sounds", "hotkey_enabled", "blur_hotkey_enabled", "menu_bar_icon", "menubar_only", "hide_dock_icon", "notify_when_focused", "notify_active_chat", "respect_muted", "quiet_hours", "single_window", "auto_update_check", "auto_update_install", "hide_app_banner", "page_overlays", "sidebar_resize", "send_animation", "show_unread_counts", "show_profile_picker", "auto_extract_zips", "notify_when_locked", "block_capture", "warn_sensitive"];
 const ZOOM_DEFAULT = 1;
 const SINGLE_WINDOW_SUBTITLE = "Uma janela com um seletor de contas; as contas ocultas continuam conectadas. Requer reiniciar o Wastaw.";
 
@@ -380,6 +380,8 @@ function accountMenu(a, accounts, anchor) {
     ...(accountColor(a)?[["Remover cor da conta",()=>accountAction(()=>invoke("set_account_color",{id:a.id,color:null}))]]:[]),
     ["Alterar foto",()=>pickAccountPhoto(a.id)],
     ...(a.photo?[["Remover foto",()=>accountAction(()=>invoke("remove_account_photo",{id:a.id}))]]:[]),
+    ["Pasta de downloads…",()=>accountAction(()=>invoke("pick_account_download_dir",{id:a.id}))],
+    ...(a.download_dir?[["Usar a pasta padrão",()=>accountAction(()=>invoke("clear_account_download_dir",{id:a.id}))]]:[]),
     ["Renomear",async()=>{const name=await Dlg.prompt("",{title:"Renomear conta",value:a.name,okLabel:"Renomear",requiredMessage:"Informe um nome."});if(name!==null&&name!==a.name)await accountAction(()=>invoke("rename_account",{id:a.id,name}));}],
   ];
   const index=accounts.findIndex(x=>x.id===a.id);

@@ -126,8 +126,10 @@ fn reset_targets(config_dir: &Path, data_dir: &Path) -> Vec<PathBuf> {
     // that start over. Where both dirs are one these went already.
     let settings = config_dir.join("settings.json");
     let mode = config_dir.join("mode-state.json");
+    // Reminder notes are the user's own words too.
+    let reminders = config_dir.join("reminders.json");
     let mut v = Vec::new();
-    for file in [accounts, lock, settings, mode] {
+    for file in [accounts, lock, settings, mode, reminders] {
         // The backups must go too, or a later read could bring the old lock back.
         v.extend(crate::jsonfile::sidecar_paths(&file));
         v.push(file);
@@ -273,7 +275,14 @@ mod tests {
         assert!(t.contains(&cfg.join("app-lock.json.bak")));
         assert!(t.contains(&cfg.join("accounts.json.bak")));
         // Saved replies and scenes: readable by whoever resets the lock.
-        for name in ["settings.json", "settings.json.bak", "mode-state.json"] {
+        for name in [
+            "settings.json",
+            "settings.json.bak",
+            "mode-state.json",
+            "reminders.json",
+            "reminders.json.bak",
+            "reminders.json.tmp",
+        ] {
             assert!(t.contains(&cfg.join(name)), "{name}");
         }
         // The data root must be a target — this is what logs the DEFAULT account out.

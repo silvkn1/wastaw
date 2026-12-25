@@ -1,13 +1,13 @@
 "use strict";
-// Settings -> Scenes and Quick palette (saved replies). Changes are stored at
-// once: read the settings, change modes or replies, write them back. The Save
-// button and the unsaved-changes prompt are not involved.
+// Settings -> Scenes and Quick palette (saved replies and reminders). Changes
+// are stored at once: read the settings, change modes or replies, write them
+// back. The Save button and the unsaved-changes prompt are not involved.
 (function () {
   const invoke = window.__TAURI__.core.invoke;
   const MAX_MODES = 12, MAX_REPLIES = 100, DAYS = [1, 2, 3, 4, 5, 6, 7];
   const DAY_NAMES = () => [t("Seg"), t("Ter"), t("Qua"), t("Qui"), t("Sex"), t("Sáb"), t("Dom")];
   const $ = (id) => document.getElementById(id);
-  let modes = [], replies = [], active = null, drawn = "";
+  let modes = [], replies = [], reminders = [], active = null, drawn = "";
   let editingMode = null, editingReply = null, accountChecks = [];
   let queue = Promise.resolve(), refreshFailed = false;
 
@@ -48,8 +48,11 @@
     return parts.join(" · ");
   }
 
+  // `due` is in epoch seconds.
+  const localTime = (due) => new Date(due * 1000).toLocaleString(I18n.locale(), { dateStyle: "short", timeStyle: "short" });
+
   function render(force) {
-    const state = JSON.stringify([modes, replies, active]);
+    const state = JSON.stringify([modes, replies, reminders, active]);
     if (!force && state === drawn) return;
     drawn = state;
     const use = (id) => (active === id
@@ -66,13 +69,17 @@
       button(t("Editar"), "secondary", () => openReply(r)),
       button(t("Excluir"), "secondary", () => removeReply(r)),
     ])));
+    $("reminders-list").replaceChildren(...reminders.map((r) => row(r.note || t("Responder à conversa"), r.account + " · " + localTime(r.due) + (r.shown ? " · " + t("já exibido") : ""), [
+      button(t("Excluir"), "secondary", () => removeReminder(r)),
+    ])));
     $("mode_add").disabled = modes.length >= MAX_MODES;
     $("reply_add").disabled = replies.length >= MAX_REPLIES;
   }
 
   async function refresh() {
     try {
-      const [s, current] = await Promise.all([invoke("get_settings"), invoke("active_mode")]);
+      const [s, current, due] = await Promise.all([invoke("get_settings"), invoke("active_mode"), invoke("list_reminders")]);
+      reminders = due || [];
       modes = s.modes || [];
       replies = s.replies || [];
       active = current || null;
@@ -216,6 +223,15 @@
       await update((s) => { s.replies = s.replies.filter((r) => r.id !== reply.id); });
       if (editingReply && editingReply.id === reply.id) closeReply();
     } catch (e) { $("replies-note").textContent = String(e); }
+  }
+
+  async function removeReminder(reminder) {
+    if (!await Dlg.confirm(t("Esta ação não pode ser desfeita."), { title: t("Excluir o lembrete?"), okLabel: t("Excluir"), danger: true })) return;
+    $("reminders-note").textContent = "";
+    try {
+      await invoke("delete_reminder", { id: reminder.id });
+      await refresh();
+    } catch (e) { $("reminders-note").textContent = String(e); }
   }
 
   $("mode_add").addEventListener("click", () => openMode(null));

@@ -141,6 +141,24 @@ check("scenes and quick palette strings exist in every language", () => {
   assert.deepEqual(missing, []);
 });
 
+check("privacy switches, reminders and the account folder exist in every language", () => {
+  const used = new Set(["Responder à conversa", "Excluir o lembrete?", "Pasta de downloads…", "Usar a pasta padrão"]);
+  const html = read("index.html");
+  for (const id of ["sec-paleta", "sec-seguranca"]) {
+    const start = html.indexOf(`id="${id}"`);
+    visibleTexts(html.slice(start, html.indexOf("</section>", start))).forEach((s) => used.add(s));
+  }
+  for (const s of ["Bloquear capturas de tela", "Avisar antes de enviar dados sensíveis", "Lembretes"]) assert.ok(used.has(s), s);
+  const missing = [];
+  for (const [name, table] of [["en", EN], ["es", I18n.ES], ["ar", I18n.AR], ["id", I18n.ID], ["tr", I18n.TR]]) {
+    // Sentences added here; older Security strings are covered where they were added.
+    for (const s of ["Bloquear capturas de tela", "Avisar antes de enviar dados sensíveis", "Lembretes", "Responder à conversa", "Excluir o lembrete?", "Pasta de downloads…", "Usar a pasta padrão", ...[...used].filter((u) => /capturas|primeiro envio|lembrete/i.test(u))]) {
+      if (!(s in table)) missing.push(`${name}: ${s}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
 check("only Arabic is right to left", () => {
   const html = read("i18n.js");
   assert.match(html, /function dir\(c\) \{ return c === "ar" \? "rtl" : "ltr"; \}/);

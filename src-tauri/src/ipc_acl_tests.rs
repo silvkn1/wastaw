@@ -30,6 +30,7 @@ const PAGE_COMMANDS: &[&str] = &[
     "paste_clipboard",
     "palette_state",
     "set_mode",
+    "add_reminder",
 ];
 /// Commands only the local settings window may use.
 const SETTINGS_COMMANDS: &[&str] = &[
@@ -71,6 +72,10 @@ const SETTINGS_COMMANDS: &[&str] = &[
     "clear_activity_log",
     "active_mode",
     "set_account_color",
+    "pick_account_download_dir",
+    "clear_account_download_dir",
+    "list_reminders",
+    "delete_reminder",
 ];
 /// Commands only the lock screen may use.
 const LOCK_COMMANDS: &[&str] = &[
@@ -254,6 +259,7 @@ fn local_windows_keep_exactly_their_own_commands() {
         "reset_app_lock",
         "notify",
         "palette_state",
+        "add_reminder",
     ] {
         assert!(
             !allowed(&app, "settings", local, cmd),

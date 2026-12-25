@@ -37,6 +37,10 @@ pub struct Account {
     /// The colour the user picked for this account, as `#rrggbb`.
     #[serde(default, deserialize_with = "lenient_color")]
     pub color: Option<String>,
+    /// Folder this account's downloads are saved to. Not part of backups: it
+    /// belongs to this computer.
+    #[serde(default)]
+    pub download_dir: Option<String>,
 }
 
 fn default_true() -> bool {
@@ -65,6 +69,7 @@ impl Default for AccountsFile {
                 store_uuid: None,
                 notifications: true,
                 color: None,
+                download_dir: None,
             }],
             next_seq: 1,
             startup_account: None,
@@ -94,6 +99,7 @@ pub fn add(f: &mut AccountsFile, name: &str) -> Account {
         store_uuid: Some(gen_store_uuid()),
         notifications: true,
         color: None,
+        download_dir: None,
     };
     f.accounts.push(acct.clone());
     acct
@@ -183,6 +189,26 @@ pub fn set_color(f: &mut AccountsFile, id: &str, color: Option<&str>) -> Result<
     };
     acct.color = color;
     Ok(())
+}
+
+/// Set or clear one account's download folder. Errors on an unknown id.
+pub fn set_download_dir(f: &mut AccountsFile, id: &str, dir: Option<String>) -> Result<(), String> {
+    let Some(acct) = f.accounts.iter_mut().find(|a| a.id == id) else {
+        return Err(trf("Conta não encontrada: {0}", &[&id]));
+    };
+    acct.download_dir = dir;
+    Ok(())
+}
+
+/// The download folder of the account behind a webview label, call pop-out
+/// included.
+pub fn download_dir_of<'a>(f: &'a AccountsFile, label: &str) -> Option<&'a str> {
+    let id = id_from_label(label.strip_prefix("callpopup-").unwrap_or(label))?;
+    f.accounts
+        .iter()
+        .find(|a| a.id == id)?
+        .download_dir
+        .as_deref()
 }
 
 /// Exact permutation only: no omitted or repeated accounts.
@@ -422,6 +448,35 @@ mod tests {
         set_color(&mut f, "default", None).unwrap();
         assert_eq!(f.accounts[0].color, None);
         assert!(set_color(&mut f, "nope", None).is_err());
+    }
+
+    #[test]
+    fn a_download_folder_is_per_account_and_covers_its_call_popup() {
+        let mut f = AccountsFile::default();
+        let work = add(&mut f, "Work");
+        set_download_dir(&mut f, &work.id, Some("/work".into())).unwrap();
+        let label = window_label(&work.id);
+        assert_eq!(download_dir_of(&f, &label), Some("/work"));
+        assert_eq!(
+            download_dir_of(&f, &format!("callpopup-{label}")),
+            Some("/work")
+        );
+        assert_eq!(download_dir_of(&f, "wa-default"), None);
+        assert_eq!(download_dir_of(&f, "settings"), None);
+        let back: AccountsFile = serde_json::from_str(&serde_json::to_string(&f).unwrap()).unwrap();
+        assert_eq!(back, f);
+        set_download_dir(&mut f, &work.id, None).unwrap();
+        assert_eq!(download_dir_of(&f, &label), None);
+        assert!(set_download_dir(&mut f, "nope", None).is_err());
+    }
+
+    #[test]
+    fn account_files_without_a_download_folder_still_read() {
+        let old: AccountsFile = serde_json::from_str(
+            r#"{"accounts":[{"id":"default","name":"WhatsApp","order":0}],"next_seq":1}"#,
+        )
+        .unwrap();
+        assert_eq!(old.accounts[0].download_dir, None);
     }
 
     #[test]

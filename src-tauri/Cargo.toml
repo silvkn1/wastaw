@@ -58,7 +58,7 @@ windows = { version = "0.62", features = [
   "Win32_Security",           # SECURITY_ATTRIBUTES (referenced by RegCreateKeyExW)
   "Win32_System_Registry",    # RegCreateKeyExW/RegSetValueExW: register the toast AUMID in HKCU
   "Win32_UI_Shell",           # SetCurrentProcessExplicitAppUserModelID, ShellExecuteW (open links/files)
-  "Win32_UI_Controls_Dialogs", # native per-download Save As dialog
+  "Win32_UI_Shell_Common",    # COMDLG_FILTERSPEC: native per-download Save As dialog
   "Win32_UI_WindowsAndMessaging", # SW_SHOWNORMAL for ShellExecuteW
   "Win32_Globalization",      # GetUserDefaultLocaleName: default UI language
   "Win32_UI_Input_KeyboardAndMouse", # GetKeyState: Ctrl+Shift+P privacy panel (issue #80)

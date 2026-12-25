@@ -396,6 +396,9 @@ static EN_TABLE: &[(&str, &str)] = &[
     ("Wastaw — Configurações", "Wastaw — Settings"),
     ("Wastaw — Conta destacada", "Wastaw — Detached account"),
     ("Abrir", "Open"),
+    // reply reminders
+    ("Lembrete", "Reminder"),
+    ("Responder à conversa", "Reply to the chat"),
 ];
 
 /// Spanish text for each Portuguese source string (same keys as `EN_TABLE`).
@@ -553,6 +556,9 @@ static ES_TABLE: &[(&str, &str)] = &[
     ("Wastaw — Configurações", "Wastaw — Configuración"),
     ("Wastaw — Conta destacada", "Wastaw — Cuenta separada"),
     ("Abrir", "Abrir"),
+    // reply reminders
+    ("Lembrete", "Recordatorio"),
+    ("Responder à conversa", "Responder al chat"),
 ];
 
 /// Arabic text for each Portuguese source string. A key missing here falls back to English.
@@ -709,6 +715,9 @@ static AR_TABLE: &[(&str, &str)] = &[
     ("Wastaw — Configurações", "Wastaw — الإعدادات"),
     ("Wastaw — Conta destacada", "Wastaw — حساب منفصل"),
     ("Abrir", "فتح"),
+    // reply reminders
+    ("Lembrete", "تذكير"),
+    ("Responder à conversa", "الرد على المحادثة"),
 ];
 
 /// Indonesian text for each Portuguese source string. A key missing here falls back to English.
@@ -865,6 +874,9 @@ static ID_TABLE: &[(&str, &str)] = &[
     ("Wastaw — Configurações", "Wastaw — Pengaturan"),
     ("Wastaw — Conta destacada", "Wastaw — Akun terpisah"),
     ("Abrir", "Buka"),
+    // reply reminders
+    ("Lembrete", "Pengingat"),
+    ("Responder à conversa", "Balas obrolan"),
 ];
 
 /// Turkish text for each Portuguese source string. A key missing here falls back to English.
@@ -1031,6 +1043,9 @@ static TR_TABLE: &[(&str, &str)] = &[
     ("Contas novas foram ignoradas: várias contas exigem macOS 14 ou superior.", "Yeni hesaplar atlandı: birden çok hesap macOS 14 veya üstünü gerektirir."),
     ("Não foi possível carregar as issues.", "Sorunlar yüklenemedi."),
     ("Abrir", "Aç"),
+    // reply reminders
+    ("Lembrete", "Hatırlatıcı"),
+    ("Responder à conversa", "Sohbeti yanıtla"),
 ];
 
 #[cfg(test)]
@@ -1135,6 +1150,20 @@ mod tests {
     }
 
     #[test]
+    fn the_reminder_notification_is_translated() {
+        for (lang, title, body) in [
+            (Lang::En, "Reminder", "Reply to the chat"),
+            (Lang::Es, "Recordatorio", "Responder al chat"),
+            (Lang::Ar, "تذكير", "الرد على المحادثة"),
+            (Lang::Id, "Pengingat", "Balas obrolan"),
+            (Lang::Tr, "Hatırlatıcı", "Sohbeti yanıtla"),
+        ] {
+            assert_eq!(tr_in(lang, "Lembrete"), title);
+            assert_eq!(tr_in(lang, "Responder à conversa"), body);
+        }
+    }
+
+    #[test]
     fn placeholders_are_filled_after_translation() {
         assert_eq!(
             trf_in(Lang::En, "Conta não encontrada: {0}", &[&"acct-1"]),
@@ -1212,6 +1241,7 @@ mod tests {
             include_str!("lock.rs"),
             include_str!("notify.rs"),
             include_str!("opener.rs"),
+            include_str!("reminders.rs"),
             include_str!("sessions.rs"),
             include_str!("settings.rs"),
             include_str!("tray.rs"),
