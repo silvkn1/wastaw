@@ -115,6 +115,18 @@ test('no stripe when page overlays are off', () => {
   assert.equal(h.stripe(), undefined);
 });
 
+test('the state hands the glass style to glass.js', () => {
+  const h = harness();
+  const calls = [];
+  h.window.__wastawGlass = on => calls.push(on);
+  h.window.__whatrustState(state({ glass: true }));
+  h.window.__whatrustState(state());
+  h.window.__whatrustState(state({ glass: false }));
+  assert.deepEqual(calls, [true, false]);
+  delete h.window.__wastawGlass;
+  assert.doesNotThrow(() => h.window.__whatrustState(state({ glass: true })));
+});
+
 test('the state hands the colour theme to tint.js', () => {
   const h = harness();
   const names = [];

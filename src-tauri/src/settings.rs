@@ -89,6 +89,8 @@ pub struct Settings {
     /// Colour theme: `green` (default), `blue`, `purple`, `pink`, `orange` or
     /// `slate`. Applies immediately. See `tint`.
     pub tint: String,
+    /// Glass style: translucent, blurred panels. Applies immediately. See `tint`.
+    pub glass: bool,
     /// Linux: `auto` uses the GPU, except on GPUs too old for WebKit's GPU
     /// compositor; `software` always renders in software (issue #87). Read at
     /// startup, so a change applies after a restart. See `gpu`.
@@ -181,6 +183,7 @@ impl Default for Settings {
             title_bar: crate::decorations::AUTO.to_string(),
             theme: crate::theme::SYSTEM.to_string(),
             tint: crate::tint::GREEN.to_string(),
+            glass: false,
             rendering: RENDERING_AUTO.to_string(),
             hide_app_banner: true,
             page_overlays: true,
@@ -499,7 +502,7 @@ pub fn apply(app: &AppHandle, s: &Settings) -> Option<String> {
     crate::modes::tick(app);
     crate::appicon::apply(app, s.custom_icon, false);
     crate::decorations::apply_all(app, &s.title_bar);
-    crate::tint::apply(app, &s.tint);
+    crate::tint::apply(app, &s.tint, s.glass);
     crate::theme::apply(app, &s.theme);
 
     // Menu-bar mode is only available where a hidden WKWebView keeps running
@@ -740,6 +743,16 @@ mod tests {
         assert_eq!(bad.sanitized().tint, "green");
         let blue: Settings = serde_json::from_str(r#"{"tint":"blue"}"#).unwrap();
         assert_eq!(blue.sanitized().tint, "blue");
+    }
+
+    #[test]
+    fn glass_is_off_by_default() {
+        assert!(!Settings::default().glass);
+        // A settings file from before the glass style.
+        let old: Settings = serde_json::from_str(r#"{"tint":"blue"}"#).unwrap();
+        assert!(!old.glass);
+        let on: Settings = serde_json::from_str(r#"{"glass":true}"#).unwrap();
+        assert!(on.sanitized().glass);
     }
 
     #[test]

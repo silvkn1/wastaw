@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="tints.css" />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="dialog.css" />
+    <link rel="stylesheet" href="glass.css" />
   </head>
   <body>
     <header class="app-header"><div><strong>Configurações</strong><span>Wastaw</span></div><button id="back-to-chat" type="button" class="secondary back-button" aria-label="Voltar ao WhatsApp" title="Voltar ao WhatsApp" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5 M12 5l-7 7 7 7"/></svg><span>Voltar ao WhatsApp</span></button></header>
@@ -210,6 +211,14 @@
               <input type="radio" name="tint" class="tint-dot" value="slate" aria-label="Cinza" title="Cinza">
             </div>
           </div>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Estilo</span>
+              <span class="row-subtitle">Deixa os painéis translúcidos, com desfoque. Usa mais a placa de vídeo.</span></span>
+            <select id="glass">
+              <option value="off">Normal</option>
+              <option value="on">Vidro</option>
+            </select>
+          </label>
           <label class="row">
             <span class="row-text"><span class="row-title">Tamanho da interface</span>
               <span class="row-subtitle">Ajusta o tamanho do WhatsApp sem alterar as outras contas.</span></span>

@@ -265,7 +265,10 @@ fn show_lock_window_inner(app: &AppHandle) {
     }
     let built = WebviewWindowBuilder::new(app, "lock", WebviewUrl::App("lock.html".into()))
         .initialization_script(crate::i18n::init_script())
-        .initialization_script(crate::tint::init_script(&crate::tint::current()))
+        .initialization_script({
+            let (tint, glass) = crate::tint::current();
+            crate::tint::init_script(&tint, glass)
+        })
         .title(tr("Wastaw — Bloqueado"))
         .inner_size(420.0, 540.0)
         .resizable(false)

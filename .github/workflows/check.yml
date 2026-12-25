@@ -109,5 +109,8 @@ jobs:
       - name: colour theme tests
         run: node --test src-tauri/resources/tint.test.mjs
 
+      - name: glass style tests
+        run: node --test src-tauri/resources/glass.test.mjs
+
       - name: sensitive data warning and account menu tests
         run: node --test src-tauri/resources/sensitive.test.mjs settings-ui/main.test.mjs

@@ -168,6 +168,35 @@ fn preview_is_isolated(app: &AppHandle, page: &str) -> Result<bool, String> {
     ));
     Ok(address.contains("wastaw-preview") && read == "0" && refused && stayed)
 }
+/// The style switch in the panel reaches the page and the page gives it back.
+/// Logged out there is no chat list, so only the switch itself is checked here.
+fn glass_reaches_both(app: &AppHandle, page: &str) -> Result<bool, String> {
+    let pick = |value: &str| {
+        eval(
+            app,
+            "settings",
+            &format!("(()=>{{const s=document.querySelector('#glass');s.value='{value}';s.dispatchEvent(new Event('change',{{bubbles:true}}));return s.value}})()"),
+        )
+    };
+    let state = "String(document.documentElement.dataset.glass)";
+    let before = eval(app, "settings", "document.querySelector('#glass').value")?;
+    pick("on")?;
+    let panel = wait_until(|| eval(app, "settings", state).is_ok_and(|v| v == "\"on\""));
+    let live = wait_until(|| {
+        eval(app, page, "window.__wastawGlass?.on===true").is_ok_and(|v| v == "true")
+    });
+    std::thread::sleep(Duration::from_secs(2));
+    pick("off")?;
+    let gone = wait_until(|| {
+        eval(app, page, "window.__wastawGlass?.on===false&&!document.querySelector('[data-wastaw-glass],[data-wastaw=glass]')").is_ok_and(|v| v == "true")
+    });
+    pick(before.trim_matches('"'))?;
+    crate::dlog::log(&format!(
+        "smoke: glass panel={panel} live={live} gone={gone}"
+    ));
+    Ok(panel && live && gone)
+}
+
 /// Pick a colour theme in the open panel: the panel and WhatsApp's page must
 /// both take it, and a green choice must leave the page as WhatsApp made it.
 fn colour_theme_reaches_both(app: &AppHandle, page: &str) -> Result<bool, String> {
@@ -326,6 +355,8 @@ pub fn start(app: &AppHandle) {
             result.push(json!({"test":"local_panel_loaded","pass":eval(&app,"settings","document.querySelectorAll('.group').length>=7")?=="true"}));
             crate::dlog::log("smoke: colour_theme_reaches_panel_and_page");
             result.push(json!({"test":"colour_theme_reaches_panel_and_page","pass":colour_theme_reaches_both(&app,&label)?}));
+            crate::dlog::log("smoke: glass_reaches_panel_and_page");
+            result.push(json!({"test":"glass_reaches_panel_and_page","pass":glass_reaches_both(&app,&label)?}));
             crate::sessions::close_panel(&app);
             crate::sessions::activate(&app, &label);
             eval(&app,&label,"window.__smokeDenied=null;window.__TAURI__.core.invoke('get_settings').then(()=>window.__smokeDenied=false,()=>window.__smokeDenied=true)")?;

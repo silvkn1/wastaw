@@ -178,7 +178,10 @@ pub fn initialize(app: &AppHandle, hidden: bool) -> tauri::Result<Window> {
     install_menu(app, &w)?;
     let shell = WebviewBuilder::new("shell-main", WebviewUrl::App("shell.html".into()))
         .initialization_script(crate::i18n::init_script())
-        .initialization_script(crate::tint::init_script(&crate::tint::current()))
+        .initialization_script({
+            let (tint, glass) = crate::tint::current();
+            crate::tint::init_script(&tint, glass)
+        })
         .data_directory(app.path().app_data_dir()?.join("management"))
         .on_navigation(crate::integration::local_url);
     let shell_view = w.add_child(
@@ -387,16 +390,17 @@ fn page_theme(app: &AppHandle, account: Option<&str>) -> String {
     crate::theme::resolve(&crate::theme::current(), detected)
 }
 
-/// Re-apply `data-theme` and `data-tint` to the open panel and shells after the
-/// Theme or colour setting changed.
+/// Re-apply `data-theme`, `data-tint` and `data-glass` to the open panel and
+/// shells after the Theme, colour or style setting changed.
 pub fn refresh_theme(app: &AppHandle) {
     if let Some(panel) = app.get_webview("settings") {
         let window = panel.window();
         let theme = page_theme(app, selected(app, window.label()).as_deref());
         if let Ok(json) = serde_json::to_string(&theme) {
-            let tint = crate::tint::dataset_script(&crate::tint::current());
+            let (tint, glass) = crate::tint::current();
+            let look = crate::tint::dataset_script(&tint, glass);
             let _ = panel.eval(format!(
-                "document.documentElement.dataset.theme={json};{tint}"
+                "document.documentElement.dataset.theme={json};{look}"
             ));
         }
     }
@@ -653,11 +657,11 @@ fn layout_on_main(app: &AppHandle, parent: &str) {
         }
         if shell {
             let theme = page_theme(app, active.as_deref());
-            let tint = crate::tint::current();
+            let (tint, glass) = crate::tint::current();
             if let (Ok(theme), Ok(tint)) =
                 (serde_json::to_string(&theme), serde_json::to_string(&tint))
             {
-                let _=v.eval(format!("(function(e){{if(!e)return;if(e.dataset.theme!=={theme})e.dataset.theme={theme};if(e.dataset.tint!=={tint})e.dataset.tint={tint}}})(document.documentElement)"));
+                let _=v.eval(format!("(function(e){{if(!e)return;if(e.dataset.theme!=={theme})e.dataset.theme={theme};if(e.dataset.tint!=={tint})e.dataset.tint={tint};if({glass}){{if(e.dataset.glass!==\"on\")e.dataset.glass=\"on\"}}else if(e.dataset.glass)delete e.dataset.glass}})(document.documentElement)"));
             }
             if visible && !panel_open && (active.is_none() || offset > 0) {
                 set_view_visible(app, &v, true);
@@ -995,10 +999,10 @@ pub fn open_panel(app: &AppHandle, parent: Option<&str>) -> tauri::Result<()> {
         .unwrap_or_else(|| initialize(app, false))?;
     let theme = page_theme(app, selected(app, owner.label()).as_deref());
     let encoded_theme = serde_json::to_string(&theme).expect("theme string");
-    let tint = crate::tint::current();
+    let (tint, glass) = crate::tint::current();
     let theme_script = format!(
         "document.documentElement.dataset.theme={encoded_theme};{}",
-        crate::tint::dataset_script(&tint)
+        crate::tint::dataset_script(&tint, glass)
     );
     let panel = if let Some(v) = app.get_webview("settings") {
         if v.window().label() != owner.label() {
@@ -1009,7 +1013,7 @@ pub fn open_panel(app: &AppHandle, parent: Option<&str>) -> tauri::Result<()> {
         owner.add_child(
             WebviewBuilder::new("settings", WebviewUrl::App("index.html".into()))
                 .initialization_script(crate::i18n::init_script())
-                .initialization_script(crate::tint::init_script(&tint))
+                .initialization_script(crate::tint::init_script(&tint, glass))
                 .initialization_script(if cfg!(windows) {
                     ""
                 } else {

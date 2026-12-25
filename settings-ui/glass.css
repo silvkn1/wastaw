@@ -1,0 +1,53 @@
+/* Glass style (Settings -> Appearance, data-glass=on): the panels of Settings and
+   of the account picker over a soft gradient. lock.html does not load this.
+   Everything visible goes through variables, so it can be switched off below. */
+:root[data-glass=on] {
+  --glass-rgb: 255, 255, 255; --glass-alpha: .62; --glass-base: #eef1f4;
+  --glass-fill: rgba(var(--glass-rgb), var(--glass-alpha));
+  --glass-back:
+    radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--accent-light, #5f8f76) 45%, transparent), transparent 45%),
+    radial-gradient(circle at 85% 12%, color-mix(in srgb, var(--accent-dark, #5f8f76) 45%, transparent), transparent 42%),
+    radial-gradient(circle at 60% 95%, color-mix(in srgb, var(--accent-light, #5f8f76) 45%, transparent), transparent 55%),
+    var(--glass-base);
+  --glass-bar: var(--glass-fill); --glass-panel: var(--glass-fill); --glass-card: var(--glass-fill);
+  --glass-shine: inset 1.5px 1.5px 1px -.5px rgba(255, 255, 255, .75), inset -1.5px -1.5px 1px -.5px rgba(255, 255, 255, .45), 0 6px 22px rgba(0, 0, 0, .12);
+  --glass-line: transparent; --glass-gap: 8px; --glass-radius: 18px;
+  --glass-menu: rgba(255, 255, 255, .84); --glass-blur: blur(10px);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-glass=on]:not([data-theme=light]) {
+    --glass-rgb: 28, 30, 32; --glass-alpha: .66; --glass-base: #101418;
+    --glass-shine: inset 1.5px 1.5px 1px -.5px rgba(255, 255, 255, .3), inset -1.5px -1.5px 1px -.5px rgba(255, 255, 255, .18), 0 6px 22px rgba(0, 0, 0, .22);
+    --glass-menu: rgba(35, 38, 38, .84);
+  }
+}
+:root[data-glass=on][data-theme=dark] {
+  --glass-rgb: 28, 30, 32; --glass-alpha: .66; --glass-base: #101418;
+  --glass-shine: inset 1.5px 1.5px 1px -.5px rgba(255, 255, 255, .3), inset -1.5px -1.5px 1px -.5px rgba(255, 255, 255, .18), 0 6px 22px rgba(0, 0, 0, .22);
+  --glass-menu: rgba(35, 38, 38, .84);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root[data-glass=on] { --glass-alpha: .94 !important; }
+}
+
+:root[data-glass=on] body { background: var(--glass-back); }
+:root[data-glass=on] body > header { background: var(--glass-bar); box-shadow: var(--glass-shine); border-color: var(--glass-line); }
+/* Only Settings floats its bars: the picker's header is the strip above a chat. */
+:root[data-glass=on] .app-header { margin: var(--glass-gap) var(--glass-gap) 0; border-radius: var(--glass-radius); }
+:root[data-glass=on] .settings-nav { margin: var(--glass-gap) 0 var(--glass-gap) var(--glass-gap); background: var(--glass-bar); box-shadow: var(--glass-shine); border-color: var(--glass-line); border-radius: var(--glass-radius); }
+/* The account picker; its dim text needs a panel behind it too. */
+:root[data-glass=on] body > main { margin: var(--glass-gap); background: var(--glass-panel); box-shadow: var(--glass-shine); border-radius: var(--glass-radius); }
+:root[data-glass=on] .prefs { margin: var(--glass-gap); background: var(--glass-panel); box-shadow: var(--glass-shine); border-radius: var(--glass-radius); }
+:root[data-glass=on] .footer { margin: 0 var(--glass-gap) var(--glass-gap); background: var(--glass-panel); box-shadow: var(--glass-shine); border-color: var(--glass-line); border-radius: var(--glass-radius); }
+:root[data-glass=on] :is(.upd-panel, .issues-form, .issue, .card:not(:hover)) { background: var(--glass-card); box-shadow: var(--glass-shine); }
+:root[data-glass=on] .account-actions { background: var(--glass-menu); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+
+/* The normal look. */
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  :root[data-glass=on] {
+    --glass-fill: var(--bg) !important; --glass-back: var(--bg) !important;
+    --glass-bar: transparent !important; --glass-panel: var(--panel, var(--bg)) !important; --glass-card: var(--card, var(--bg)) !important;
+    --glass-shine: none !important; --glass-line: var(--border, var(--line)) !important; --glass-gap: 0px !important; --glass-radius: 0px !important;
+    --glass-menu: var(--card, var(--bg)) !important; --glass-blur: none !important;
+  }
+}

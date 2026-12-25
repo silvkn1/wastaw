@@ -340,7 +340,7 @@ pub fn run() {
             sessions::init_mode(&s);
             unread::set_show(s.show_unread_counts);
             // Before any window, so first paint already has the chosen colour.
-            tint::seed(&s.tint);
+            tint::seed(&s.tint, s.glass);
             let args: Vec<String> = std::env::args().collect();
             let start_hidden = settings::start_hidden(s.start_minimized, &args);
 

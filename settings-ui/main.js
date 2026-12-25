@@ -5,6 +5,12 @@ const BOOLS = ["close_to_tray", "start_minimized", "autostart", "notifications",
 const ZOOM_DEFAULT = 1;
 const SINGLE_WINDOW_SUBTITLE = "Uma janela com um seletor de contas; as contas ocultas continuam conectadas. Requer reiniciar o Wastaw.";
 
+// The glass style of the local pages (glass.css).
+function showGlass(on) {
+  if (on) document.documentElement.dataset.glass = "on";
+  else delete document.documentElement.dataset.glass;
+}
+
 // The menu-bar rows are macOS-only. get_settings reports the OS this build targets
 // in `platform`; the rows start hidden and appear here once it is known.
 function setMacRows(visible) {
@@ -191,6 +197,8 @@ async function load() {
   const swatch = document.querySelector(`input[name="tint"][value="${tint}"]`);
   if (swatch) swatch.checked = true;
   document.documentElement.dataset.tint = tint;
+  document.getElementById("glass").value = s.glass ? "on" : "off";
+  showGlass(!!s.glass);
   document.getElementById("title_bar_row").hidden = s.platform !== "linux";
   document.getElementById("title_bar").value = ["show", "hide"].includes(s.title_bar) ? s.title_bar : "auto";
   document.getElementById("title_bar_subtitle").textContent = s.tiling_wm
@@ -309,6 +317,8 @@ async function save() {
   s.zoom = parseFloat(document.getElementById("zoom").value) || ZOOM_DEFAULT;
   s.theme = document.getElementById("theme").value || "system";
   s.tint = document.querySelector('input[name="tint"]:checked')?.value || s.tint;
+  const glass = document.getElementById("glass").value;
+  if (glass) s.glass = glass === "on";
   s.title_bar = document.getElementById("title_bar").value || "auto";
   s.rendering = document.getElementById("rendering").value || "auto";
   s.language = document.getElementById("language").value;
@@ -747,6 +757,15 @@ window.addEventListener("DOMContentLoaded", () => {
       document.documentElement.dataset.tint = back.value;
     });
   }
+  // The same for the glass style.
+  const glass = document.getElementById("glass");
+  glass.addEventListener("change", async () => {
+    showGlass(glass.value === "on");
+    if (await save()) return;
+    const saved = !!(await invoke("get_settings")).glass;
+    glass.value = saved ? "on" : "off";
+    showGlass(saved);
+  });
   document.getElementById("title_bar").addEventListener("change", save);
   document.getElementById("rendering").addEventListener("change", save);
   document.getElementById("quiet_hours").addEventListener("change", syncQuietRow);

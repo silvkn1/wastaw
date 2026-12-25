@@ -92,8 +92,11 @@ pub struct BridgeState {
     pub blur: crate::modes::Blur,
     /// The colour theme (see `tint`).
     pub tint: String,
+    /// The glass style (see `tint`).
+    pub glass: bool,
 }
 fn bridge_state(app: &AppHandle, label: &str) -> BridgeState {
+    let (tint, glass) = crate::tint::current();
     BridgeState {
         accounts: if crate::lock::is_unlocked(app) {
             display_accounts(app)
@@ -107,7 +110,8 @@ fn bridge_state(app: &AppHandle, label: &str) -> BridgeState {
         windows: cfg!(windows),
         locked_notice: crate::settings::load(app).notify_when_locked,
         blur: crate::modes::blur_state(app),
-        tint: crate::tint::current(),
+        tint,
+        glass,
     }
 }
 #[tauri::command]

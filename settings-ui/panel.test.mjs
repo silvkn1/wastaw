@@ -158,7 +158,7 @@ function createHarness(opts = {}) {
   const getEl = (id) => {
     if (!elements.has(id)) {
       const el = new FakeEl(id);
-      if (["close_to_tray", "language", "zoom", "theme", "title_bar", "rendering", "sleep_idle_hours", "quiet_hours", "quiet_start", "quiet_end", "proxy_mode", "proxy_host", "proxy_port", "hotkey", "blur_hotkey", "notification_sound", "notification_volume", "call_volume", "auto_update_check", "auto_update_install", "accounts-list"].includes(id)) {
+      if (["close_to_tray", "language", "zoom", "theme", "glass", "title_bar", "rendering", "sleep_idle_hours", "quiet_hours", "quiet_start", "quiet_end", "proxy_mode", "proxy_host", "proxy_port", "hotkey", "blur_hotkey", "notification_sound", "notification_volume", "call_volume", "auto_update_check", "auto_update_install", "accounts-list"].includes(id)) {
         el.parent = prefsEl;
       }
       if (id === "zoom") {
@@ -412,6 +412,49 @@ await check("the colour theme loads, shows at once and is saved", async () => {
     assert.equal(saved.payload.settings.tint, "purple");
     await h.clickBack();
     assert.equal(h.confirmCalls.length, 0, "saved on change, so Back does not prompt");
+  } finally {
+    h.cleanup();
+  }
+});
+
+await check("the glass style loads, shows at once and is saved", async () => {
+  const h = createHarness({ initialLang: "en" });
+  const page = h.ctx.document.documentElement;
+  const select = h.ctx.document.getElementById("glass");
+  try {
+    await flush();
+    // A backend without the field reads as the default.
+    assert.equal(select.value, "off");
+    assert.equal(page.dataset.glass, undefined);
+    for (const [value, saved] of [["on", true], ["off", false]]) {
+      select.value = value;
+      select.dispatchEvent(new h.ctx.Event("change", { bubbles: true }));
+      assert.equal(page.dataset.glass, saved ? "on" : undefined, "before the save answers");
+      await flush();
+      const call = h.invokeCalls.filter((c) => c.cmd === "set_settings").pop();
+      assert.equal(call.payload.settings.glass, saved);
+    }
+    await h.clickBack();
+    assert.equal(h.confirmCalls.length, 0, "saved on change, so Back does not prompt");
+  } finally {
+    h.cleanup();
+  }
+});
+
+await check("a glass style that cannot be saved goes back to the saved one", async () => {
+  const h = createHarness({
+    initialLang: "en",
+    onSetSettings: async () => { throw new Error("invalid proxy"); },
+  });
+  const page = h.ctx.document.documentElement;
+  const select = h.ctx.document.getElementById("glass");
+  try {
+    await flush();
+    select.value = "on";
+    select.dispatchEvent(new h.ctx.Event("change", { bubbles: true }));
+    await flush();
+    assert.equal(select.value, "off");
+    assert.equal(page.dataset.glass, undefined);
   } finally {
     h.cleanup();
   }
