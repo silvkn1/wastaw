@@ -54,8 +54,12 @@ struct Inner {
     seen: HashMap<(String, String), Instant>,
     native: HashSet<String>,
     records: VecDeque<Notice>,
+    /// When the last locked notice was raised.
+    locked_notice: Option<Instant>,
     #[cfg(windows)]
     toasts: HashMap<String, windows::UI::Notifications::ToastNotification>,
+    #[cfg(windows)]
+    locked_toast: Option<windows::UI::Notifications::ToastNotification>,
     #[cfg(target_os = "linux")]
     linux_actions: VecDeque<(u32, LinuxAction)>,
 }
@@ -67,12 +71,19 @@ struct LinuxAction {
     account: Option<String>,
     page_id: Option<String>,
     open_updates: bool,
+    /// The content-free notice raised while locked, closed again on unlock.
+    locked_notice: bool,
 }
 static NEXT: AtomicU64 = AtomicU64::new(1);
 pub fn event_id() -> String {
     format!("event-{}", NEXT.fetch_add(1, Ordering::Relaxed))
 }
 const DEDUP: Duration = Duration::from_secs(60);
+/// At most one locked notice in this long.
+const LOCKED_GAP: Duration = Duration::from_secs(30);
+/// Toast tag of the locked notice, so each replaces the last.
+#[cfg(windows)]
+const LOCKED_TAG: &str = "locked";
 pub const FALLBACK_WAIT: Duration = Duration::from_secs(3);
 impl Recent {
     pub fn epoch(&self) -> u64 {
@@ -127,6 +138,15 @@ impl Recent {
         } else {
             i.native.remove(label);
         }
+    }
+    /// Test and set under one lock, so a burst raises one notice.
+    fn claim_locked_notice(&self, now: Instant) -> bool {
+        let mut inner = crate::lock::guard(&self.inner);
+        let due = locked_gate(inner.locked_notice, now);
+        if due {
+            inner.locked_notice = Some(now);
+        }
+        due
     }
     pub fn recording(&self) -> bool {
         !self.paused.load(Ordering::Relaxed)
@@ -227,6 +247,19 @@ impl Recent {
         }
     }
     #[cfg(target_os = "linux")]
+    fn take_linux_locked(&self) -> Vec<u32> {
+        let mut ids = Vec::new();
+        crate::lock::guard(&self.inner)
+            .linux_actions
+            .retain(|(id, action)| {
+                if action.locked_notice {
+                    ids.push(*id);
+                }
+                !action.locked_notice
+            });
+        ids
+    }
+    #[cfg(target_os = "linux")]
     fn take_linux(&self, notif_id: u32) -> Option<LinuxAction> {
         let mut inner = crate::lock::guard(&self.inner);
         let pos = inner
@@ -284,6 +317,52 @@ pub fn suppression(
     None
 }
 
+/// The two per-account holds: the account's own switch and the active scene.
+/// The test from Settings ignores both.
+fn account_reason(source: Source, account_on: bool, mode_muted: bool) -> Option<&'static str> {
+    if source == Source::Test {
+        None
+    } else if !account_on {
+        Some("account_notifications_disabled")
+    } else if mode_muted {
+        Some("mode_muted")
+    } else {
+        None
+    }
+}
+
+/// Whether a message that arrives while locked may be announced. `account_on`
+/// covers the account's switch and the active scene; the rest is what an
+/// unlocked notification obeys, minus the lock itself.
+fn locked_notice_allowed(
+    s: &crate::settings::Settings,
+    account_on: bool,
+    source: Source,
+    muted: Option<bool>,
+) -> bool {
+    s.notify_when_locked
+        && account_on
+        && source != Source::Test
+        && suppression(s, true, false, false, source, muted).is_none()
+}
+
+fn locked_gate(last: Option<Instant>, now: Instant) -> bool {
+    last.is_none_or(|t| now.duration_since(t) >= LOCKED_GAP)
+}
+
+/// Takes no argument, so nothing from the message or the account can reach it.
+fn locked_notice_text() -> (String, String) {
+    ("Wastaw".into(), tr("Há uma nova mensagem.").into_owned())
+}
+
+/// Whether a queued toast must be dropped. A lock or unlock since it was decided
+/// drops any; an ordinary one is also refused while locked, and the locked
+/// notice once unlocked.
+#[cfg(any(windows, test))]
+fn delivery_cancelled(locked_notice: bool, unlocked: bool, epoch_changed: bool) -> bool {
+    epoch_changed || unlocked == locked_notice
+}
+
 pub fn from_page(
     app: &AppHandle,
     label: &str,
@@ -294,7 +373,11 @@ pub fn from_page(
     page_id: Option<&str>,
 ) {
     let recent = app.state::<Recent>();
-    if epoch.is_some_and(|e| e != recent.epoch()) {
+    // An empty title and body is the page's "something arrived" while locked;
+    // once unlocked there is nothing to show for it.
+    if epoch.is_some_and(|e| e != recent.epoch())
+        || (title.is_empty() && body.is_empty() && crate::lock::is_unlocked(app))
+    {
         recent.record(
             label,
             &event_id(),
@@ -324,6 +407,113 @@ pub fn on_unlock(app: &AppHandle) {
     app.state::<Recent>()
         .generation
         .fetch_add(1, Ordering::SeqCst);
+    remove_locked_notice(app);
+}
+
+/// The "new message" notice is only true while locked.
+#[cfg(windows)]
+fn remove_locked_notice(app: &AppHandle) {
+    let toast = crate::lock::guard(&app.state::<Recent>().inner)
+        .locked_toast
+        .take();
+    let handle = app.clone();
+    // Shell calls can block: keep them off the UI thread.
+    tauri::async_runtime::spawn_blocking(move || {
+        use windows::{core::HSTRING, UI::Notifications::ToastNotificationManager};
+        let recent = handle.state::<Recent>();
+        // Waits for a delivery in flight, which sees the new epoch.
+        let _gate = crate::lock::guard(&recent.delivery_gate);
+        let aumid = HSTRING::from(&handle.config().identifier);
+        if let Some(toast) = toast {
+            if let Ok(notifier) = ToastNotificationManager::CreateToastNotifierWithId(&aumid) {
+                let _ = notifier.Hide(&toast);
+            }
+        }
+        // Also one left in the notification centre by an earlier run.
+        if let Ok(history) = ToastNotificationManager::History() {
+            let _ = history.RemoveGroupedTagWithId(
+                &HSTRING::from(LOCKED_TAG),
+                &HSTRING::from("messages"),
+                &aumid,
+            );
+        }
+    });
+}
+
+#[cfg(target_os = "linux")]
+fn remove_locked_notice(app: &AppHandle) {
+    let ids = app.state::<Recent>().take_linux_locked();
+    if ids.is_empty() {
+        return;
+    }
+    let Some(conn) = crate::lock::guard(&LINUX_CONN).clone() else {
+        return;
+    };
+    std::thread::spawn(move || {
+        for id in ids {
+            let _ = conn.call_method(
+                Some("org.freedesktop.Notifications"),
+                "/org/freedesktop/Notifications",
+                Some("org.freedesktop.Notifications"),
+                "CloseNotification",
+                &(id,),
+            );
+        }
+    });
+}
+
+/// The notification plugin cannot take a notification back.
+#[cfg(target_os = "macos")]
+fn remove_locked_notice(_app: &AppHandle) {}
+
+/// Announce a message without saying anything about it. `label` is only where a
+/// click goes; `epoch` is the lock generation it was decided in.
+fn show_locked_notice(app: &AppHandle, label: &str, epoch: u64) {
+    let (title, body) = locked_notice_text();
+    #[cfg(windows)]
+    windows_toast(
+        app,
+        &title,
+        &body,
+        None,
+        Some(label.into()),
+        None,
+        false,
+        Some(epoch),
+    );
+    #[cfg(not(windows))]
+    {
+        let current = || app.state::<Recent>().epoch() == epoch && !crate::lock::is_unlocked(app);
+        if !current() {
+            return;
+        }
+        #[cfg(target_os = "linux")]
+        {
+            remove_locked_notice(app);
+            let _ = os_notify(
+                app,
+                &title,
+                &body,
+                None,
+                LinuxAction {
+                    notice_id: None,
+                    account: Some(label.into()),
+                    page_id: None,
+                    open_updates: false,
+                    locked_notice: true,
+                },
+            );
+            // Unlocked while it was being sent: take it straight back.
+            if !current() {
+                remove_locked_notice(app);
+            }
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let _ = label;
+            let _ = os_notify(app, &title, &body, None);
+        }
+    }
 }
 
 pub fn from_account(
@@ -377,25 +567,33 @@ pub fn from_event(
     let s = crate::settings::load(app);
     let id = event_id();
     let r = app.state::<Recent>();
-    // Per-account switch (issues #118, #103). Tests from Settings still show.
-    let account_off = (source != Source::Test
-        && !crate::accounts::notifications_on(&crate::accounts::load(app), label))
-    .then_some("account_notifications_disabled");
-    if let Some(reason) = account_off.or_else(|| {
-        suppression(
-            &s,
-            crate::lock::is_unlocked(app),
-            focused,
-            active,
-            source,
-            muted,
-        )
-    }) {
+    // Read before the lock state: an unlock in between then cancels a locked
+    // notice instead of leaving it on screen.
+    let epoch = r.epoch();
+    let unlocked = crate::lock::is_unlocked(app);
+    // Per-account switch (issues #118, #103) and the active scene.
+    let held = account_reason(
+        source,
+        crate::accounts::notifications_on(&crate::accounts::load(app), label),
+        crate::modes::muted(app, label),
+    );
+    if let Some(mut reason) =
+        held.or_else(|| suppression(&s, unlocked, focused, active, source, muted))
+    {
+        let notice = !unlocked
+            && locked_notice_allowed(&s, held.is_none(), source, muted)
+            && r.claim_locked_notice(Instant::now());
+        if notice {
+            reason = "locked_notice";
+        }
         r.record(label, &id, source, "suppressed", Some(reason));
         crate::dlog::log(&format!("notification: {source:?} suppressed ({reason})"));
         #[cfg(windows)]
         if source == Source::WebView2 {
             crate::window::native_report(app, identity, "discard");
+        }
+        if notice {
+            show_locked_notice(app, label, epoch);
         }
         return;
     }
@@ -421,6 +619,7 @@ pub fn from_event(
             native: source == Source::WebView2,
         }),
         false,
+        None,
     );
     #[cfg(target_os = "linux")]
     {
@@ -438,6 +637,7 @@ pub fn from_event(
                     account: Some(label.into()),
                     page_id: page_id.map(str::to_string),
                     open_updates: false,
+                    locked_notice: false,
                 },
             ),
         );
@@ -548,7 +748,7 @@ pub fn show_update(app: &AppHandle, title: &str, body: &str) {
         return;
     }
     #[cfg(windows)]
-    windows_toast(app, title, body, None, None, None, true);
+    windows_toast(app, title, body, None, None, None, true, None);
     #[cfg(target_os = "linux")]
     {
         let _ = os_notify(
@@ -561,6 +761,7 @@ pub fn show_update(app: &AppHandle, title: &str, body: &str) {
                 account: None,
                 page_id: None,
                 open_updates: true,
+                locked_notice: false,
             },
         );
     }
@@ -572,7 +773,16 @@ pub fn show_for_account(app: &AppHandle, label: &str, title: &str, body: &str) {
         return;
     }
     #[cfg(windows)]
-    windows_toast(app, title, body, None, Some(label.into()), None, false);
+    windows_toast(
+        app,
+        title,
+        body,
+        None,
+        Some(label.into()),
+        None,
+        false,
+        None,
+    );
     #[cfg(target_os = "linux")]
     {
         let _ = os_notify(
@@ -585,6 +795,7 @@ pub fn show_for_account(app: &AppHandle, label: &str, title: &str, body: &str) {
                 account: Some(label.into()),
                 page_id: None,
                 open_updates: false,
+                locked_notice: false,
             },
         );
     }
@@ -607,6 +818,7 @@ pub fn show_with_icon(app: &AppHandle, title: &str, body: &str, icon: Option<&Pa
         None,
         None,
         false,
+        None,
     );
     #[cfg(target_os = "linux")]
     {
@@ -620,6 +832,7 @@ pub fn show_with_icon(app: &AppHandle, title: &str, body: &str, icon: Option<&Pa
                 account: None,
                 page_id: None,
                 open_updates: false,
+                locked_notice: false,
             },
         );
     }
@@ -789,7 +1002,13 @@ fn linux_notification_connection(app: &AppHandle) -> zbus::Result<zbus::blocking
                     let handle = listener_app.clone();
                     let _ = listener_app.run_on_main_thread(move || {
                         if !crate::lock::is_unlocked(&handle) {
-                            crate::lock::show_lock_window(&handle);
+                            // show_account brings up the lock screen first.
+                            match target.account {
+                                Some(label) if target.locked_notice => {
+                                    crate::window::show_account(&handle, &label)
+                                }
+                                _ => crate::lock::show_lock_window(&handle),
+                            }
                         } else if target.open_updates {
                             crate::update_service::open_updates(&handle);
                         } else if let Some(label) = target.account {
@@ -993,7 +1212,10 @@ fn native_report_if_needed(app: &AppHandle, id: &str, status: &str) {
     crate::window::native_report(app, id, status);
 }
 
+/// `locked` is `Some(epoch)` for the locked notice, the one toast that may be
+/// shown while locked.
 #[cfg(windows)]
+#[allow(clippy::too_many_arguments)]
 fn windows_toast(
     app: &AppHandle,
     title: &str,
@@ -1002,6 +1224,7 @@ fn windows_toast(
     account: Option<String>,
     delivery: Option<Delivery>,
     open_updates: bool,
+    locked: Option<u64>,
 ) {
     use windows::{
         core::{IInspectable, HSTRING},
@@ -1020,7 +1243,15 @@ fn windows_toast(
     let app = app.clone();
     let title = title.to_string();
     let body = body.to_string();
-    let epoch = app.state::<Recent>().epoch();
+    let locked_notice = locked.is_some();
+    let epoch = locked.unwrap_or_else(|| app.state::<Recent>().epoch());
+    let cancelled = move |app: &AppHandle| {
+        delivery_cancelled(
+            locked_notice,
+            crate::lock::is_unlocked(app),
+            app.state::<Recent>().epoch() != epoch,
+        )
+    };
     let toast_key = delivery
         .as_ref()
         .map(|d| d.id.clone())
@@ -1029,7 +1260,7 @@ fn windows_toast(
         let recent = app.state::<Recent>();
         let _gate = crate::lock::guard(&recent.delivery_gate);
         clear_history_before_delivery(&app, epoch);
-        if !crate::lock::is_unlocked(&app) || app.state::<Recent>().epoch() != epoch {
+        if cancelled(&app) {
             if let Some(d) = &delivery {
                 app.state::<Recent>()
                     .cancel_pending(&d.label, &d.id, &d.identity);
@@ -1057,6 +1288,9 @@ fn windows_toast(
                 toast.SetTag(&HSTRING::from(
                     d.identity.chars().take(64).collect::<String>(),
                 ))?;
+                toast.SetGroup(&HSTRING::from("messages"))?;
+            } else if locked_notice {
+                toast.SetTag(&HSTRING::from(LOCKED_TAG))?;
                 toast.SetGroup(&HSTRING::from("messages"))?;
             }
             let click = app.clone();
@@ -1127,7 +1361,7 @@ fn windows_toast(
                     Ok(())
                 }),
             )?;
-            if !crate::lock::is_unlocked(&app) || app.state::<Recent>().epoch() != epoch {
+            if cancelled(&app) {
                 return Err(windows::core::Error::from_hresult(windows::core::HRESULT(
                     0x800704C7u32 as i32,
                 )));
@@ -1136,7 +1370,7 @@ fn windows_toast(
                 &app.config().identifier,
             ))?;
             notifier.Show(&toast)?;
-            if !crate::lock::is_unlocked(&app) || app.state::<Recent>().epoch() != epoch {
+            if cancelled(&app) {
                 let _ = notifier.Hide(&toast);
                 return Err(windows::core::Error::from_hresult(windows::core::HRESULT(
                     0x800704C7u32 as i32,
@@ -1150,20 +1384,24 @@ fn windows_toast(
         if let Ok(toast) = &send {
             let retired = {
                 let mut inner = crate::lock::guard(&recent.inner);
-                let retired = if inner.toasts.len() >= 100 {
-                    inner
-                        .toasts
-                        .keys()
-                        .next()
-                        .cloned()
-                        .and_then(|key| inner.toasts.remove(&key))
-                } else {
+                if cancelled(&app) {
                     None
-                };
-                if crate::lock::is_unlocked(&app) && recent.epoch() == epoch {
+                } else if locked_notice {
+                    inner.locked_toast.replace(toast.clone())
+                } else {
+                    let evicted = if inner.toasts.len() >= 100 {
+                        inner
+                            .toasts
+                            .keys()
+                            .next()
+                            .cloned()
+                            .and_then(|key| inner.toasts.remove(&key))
+                    } else {
+                        None
+                    };
                     inner.toasts.insert(toast_key, toast.clone());
+                    evicted
                 }
-                retired
             };
             drop(retired); // Never release an external COM object while holding our state lock.
         }
@@ -1329,6 +1567,96 @@ mod tests {
         );
     }
     #[test]
+    fn a_scene_mute_holds_everything_but_the_test_notification() {
+        assert_eq!(account_reason(Source::Page, true, true), Some("mode_muted"));
+        assert_eq!(
+            account_reason(Source::WebView2, true, true),
+            Some("mode_muted")
+        );
+        assert_eq!(
+            account_reason(Source::Page, false, true),
+            Some("account_notifications_disabled")
+        );
+        assert_eq!(account_reason(Source::Page, true, false), None);
+        assert_eq!(account_reason(Source::Test, false, true), None);
+    }
+
+    fn samar() -> crate::settings::Settings {
+        crate::settings::Settings {
+            notify_when_locked: true,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn the_locked_notice_is_opt_in_and_obeys_every_mute() {
+        let off = crate::settings::Settings::default();
+        assert!(!locked_notice_allowed(&off, true, Source::Page, None));
+        let on = samar();
+        assert!(locked_notice_allowed(&on, true, Source::Page, None));
+        assert!(locked_notice_allowed(&on, true, Source::WebView2, None));
+        assert!(!locked_notice_allowed(&on, false, Source::Page, None));
+        assert!(!locked_notice_allowed(&on, true, Source::Test, None));
+        let mut silent = samar();
+        silent.notifications = false;
+        assert!(!locked_notice_allowed(&silent, true, Source::Page, None));
+        assert!(locked_notice_allowed(
+            &on,
+            true,
+            Source::Visual,
+            Some(false)
+        ));
+        assert!(!locked_notice_allowed(
+            &on,
+            true,
+            Source::Visual,
+            Some(true)
+        ));
+        assert!(!locked_notice_allowed(&on, true, Source::Visual, None));
+    }
+
+    #[test]
+    fn quiet_hours_hold_the_locked_notice() {
+        use chrono::Timelike;
+        let hour = chrono::Local::now().hour();
+        let mut s = samar();
+        s.quiet_hours = true;
+        s.quiet_start = format!("{:02}:00", (hour + 23) % 24);
+        s.quiet_end = format!("{:02}:00", (hour + 2) % 24);
+        assert!(!locked_notice_allowed(&s, true, Source::Page, None));
+    }
+
+    #[test]
+    fn the_locked_notice_comes_at_most_every_thirty_seconds() {
+        let t = Instant::now();
+        assert!(locked_gate(None, t));
+        assert!(!locked_gate(Some(t), t + Duration::from_secs(29)));
+        assert!(locked_gate(Some(t), t + Duration::from_secs(30)));
+        let r = Recent::default();
+        assert!(r.claim_locked_notice(t));
+        assert!(!r.claim_locked_notice(t + Duration::from_secs(1)));
+        assert!(r.claim_locked_notice(t + Duration::from_secs(31)));
+    }
+
+    #[test]
+    fn the_locked_notice_says_nothing_about_the_message() {
+        let (title, body) = locked_notice_text();
+        assert_eq!(title, "Wastaw");
+        assert_eq!(body, tr("Há uma nova mensagem."));
+    }
+
+    #[test]
+    fn only_the_locked_notice_is_delivered_while_locked() {
+        // (locked notice, unlocked, epoch changed)
+        assert!(delivery_cancelled(false, false, false));
+        assert!(!delivery_cancelled(false, true, false));
+        assert!(delivery_cancelled(false, true, true));
+        assert!(!delivery_cancelled(true, false, false));
+        assert!(delivery_cancelled(true, false, true));
+        assert!(delivery_cancelled(true, true, false), "already unlocked");
+    }
+
+    #[test]
     fn history_is_bounded_and_has_no_content() {
         let r = Recent::default();
         for _ in 0..150 {
@@ -1369,6 +1697,7 @@ mod tests {
                     account: Some("wa-default".into()),
                     page_id: Some(format!("n{id}")),
                     open_updates: false,
+                    locked_notice: false,
                 },
             );
         }
@@ -1387,6 +1716,7 @@ mod tests {
                 account: None,
                 page_id: None,
                 open_updates: true,
+                locked_notice: false,
             },
         );
         let replaced = recent.take_linux(50).expect("replaced action kept");

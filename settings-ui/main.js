@@ -1,6 +1,6 @@
 const invoke = window.__TAURI__.core.invoke;
 const LANGS = ["pt-BR", "en", "es", "ar", "id", "tr"];
-const BOOLS = ["close_to_tray", "start_minimized", "autostart", "notifications", "notification_sound", "suppress_web_notification_sounds", "hotkey_enabled", "blur_hotkey_enabled", "menu_bar_icon", "menubar_only", "hide_dock_icon", "notify_when_focused", "notify_active_chat", "respect_muted", "quiet_hours", "single_window", "auto_update_check", "auto_update_install", "hide_app_banner", "page_overlays", "sidebar_resize", "send_animation", "show_unread_counts", "show_profile_picker", "auto_extract_zips"];
+const BOOLS = ["close_to_tray", "start_minimized", "autostart", "notifications", "notification_sound", "suppress_web_notification_sounds", "hotkey_enabled", "blur_hotkey_enabled", "menu_bar_icon", "menubar_only", "hide_dock_icon", "notify_when_focused", "notify_active_chat", "respect_muted", "quiet_hours", "single_window", "auto_update_check", "auto_update_install", "hide_app_banner", "page_overlays", "sidebar_resize", "send_animation", "show_unread_counts", "show_profile_picker", "auto_extract_zips", "notify_when_locked"];
 const ZOOM_DEFAULT = 1;
 const SINGLE_WINDOW_SUBTITLE = "Uma janela com um seletor de contas; as contas ocultas continuam conectadas. Requer reiniciar o Wastaw.";
 
@@ -161,6 +161,8 @@ async function importBackup() {
     const result = await invoke("import_backup");
     if (result === null || result === undefined) return;
     await load();
+    await loadAccounts();
+    window.dispatchEvent(new Event("whatrust:restored"));
     const added = result.added || 0;
     if (result.warnings && result.warnings.length) {
       await Dlg.alert(result.warnings.join("\n\n"), { title: t("Backup restaurado ✓") });
@@ -375,6 +377,7 @@ function accountMenu(a, accounts, anchor) {
     ...( /Win/.test(navigator.platform || navigator.userAgent) ? [[a.detached ? "Reintegrar à janela" : "Abrir em janela separada", () => accountAction(() => invoke(a.detached?"attach_account":"detach_account",{id:a.id}))]] : []),
     ["Usar ao iniciar",()=>accountAction(()=>invoke("set_default_account",{id:a.id}))],
     [a.notifications===false?"Ativar notificações desta conta":"Desativar notificações desta conta",()=>accountAction(()=>invoke("set_account_notifications",{id:a.id,on:a.notifications===false}))],
+    ...(accountColor(a)?[["Remover cor da conta",()=>accountAction(()=>invoke("set_account_color",{id:a.id,color:null}))]]:[]),
     ["Alterar foto",()=>pickAccountPhoto(a.id)],
     ...(a.photo?[["Remover foto",()=>accountAction(()=>invoke("remove_account_photo",{id:a.id}))]]:[]),
     ["Renomear",async()=>{const name=await Dlg.prompt("",{title:"Renomear conta",value:a.name,okLabel:"Renomear",requiredMessage:"Informe um nome."});if(name!==null&&name!==a.name)await accountAction(()=>invoke("rename_account",{id:a.id,name}));}],
@@ -447,9 +450,31 @@ function pickAccountPhoto(id) {
   input.click();
 }
 
+// An account's colour, or "" unless it is exactly #rrggbb.
+function accountColor(a) {
+  return /^#[0-9a-f]{6}$/.test(a.color) ? a.color : "";
+}
+
+// The colour dot of an account row, which is also its picker. Saved at once.
+function colorPicker(a) {
+  const input = document.createElement("input");
+  input.type = "color";
+  input.className = accountColor(a) ? "account-color" : "account-color unset";
+  input.value = accountColor(a) || "#808080";
+  input.title = t("Cor da conta de {0}", [a.name]);
+  input.setAttribute("aria-label", input.title);
+  input.addEventListener("input", (e) => e.stopPropagation());
+  // Redrawing the list would close the picker and lose the choice.
+  input.addEventListener("click", () => { input.dataset.picking = "true"; });
+  // The window losing focus also blurs the input, but leaves it active.
+  input.addEventListener("blur", () => { if (document.activeElement !== input) delete input.dataset.picking; });
+  input.addEventListener("change", () => { delete input.dataset.picking; return accountAction(() => invoke("set_account_color", { id: a.id, color: input.value })); });
+  return input;
+}
+
 function renderAccounts(accounts) {
   const list=document.getElementById("accounts-list"),startup=document.getElementById("startup_account");
-  if(document.getElementById("account-actions")?.dataset.open==="true")return;
+  if(document.getElementById("account-actions")?.dataset.open==="true"||document.activeElement?.dataset?.picking)return;
   list.replaceChildren();startup.replaceChildren();
   for(const a of accounts){
     const option=document.createElement("option");option.value=a.id;option.textContent=a.name;option.selected=a.is_default;startup.appendChild(option);
@@ -458,7 +483,7 @@ function renderAccounts(accounts) {
     const open=document.createElement("button");open.type="button";open.className="account-open";open.setAttribute("aria-label",t("Abrir {0}",[a.name]));
     const name=document.createElement("span");name.className="acct-name";name.textContent=a.name;
     const info=document.createElement("span");info.className="acct-subtitle";info.textContent=a.detached?"Em janela separada":a.is_default?"Conta ao iniciar":"WhatsApp";open.append(name,info);open.onclick=()=>accountAction(()=>invoke("open_account",{id:a.id}));
-    row.append(avatar,open);
+    row.append(avatar,colorPicker(a),open);
     if(a.unread){const badge=document.createElement("span");badge.className="acct-unread";badge.textContent=a.unread;badge.title=t("{0} conversas não lidas",[a.unread]);row.appendChild(badge);}
     if(a.notifications===false){const off=document.createElement("span");off.className="acct-muted";off.textContent="🔕";off.title=t("Notificações desativadas para esta conta");off.setAttribute("role","img");off.setAttribute("aria-label",off.title);row.appendChild(off);}
     const more=document.createElement("button");more.type="button";more.className="account-more";more.textContent="⋮";more.setAttribute("aria-label",t("Opções de {0}",[a.name]));more.setAttribute("aria-haspopup","menu");more.onclick=()=>accountMenu(a,accounts,more);row.appendChild(more);list.appendChild(row);

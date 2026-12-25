@@ -16,6 +16,7 @@ function drawCards(list,current){
     if(a.photo){const img=el("img");img.src=a.photo;img.alt="";avatar.appendChild(img);}else avatar.textContent=Profiles.initial(a.name);
     b.append(avatar,el("span","card-name",a.name));
     if(a.is_default)b.appendChild(el("span","card-sub","Conta inicial"));
+    if(Profiles.color(a.color)){const dot=el("span","dot");dot.setAttribute("aria-hidden","true");dot.style.background=a.color;b.appendChild(dot);}
     const count=Profiles.badgeText(a.unread);
     if(count){const badge=el("span","count",count);badge.setAttribute("aria-hidden","true");b.appendChild(badge);}
     b.setAttribute("aria-label",a.name+(count?" · "+a.unread+" "+t("conversas não lidas"):""));

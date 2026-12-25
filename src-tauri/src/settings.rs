@@ -124,6 +124,15 @@ pub struct Settings {
     pub quiet_hours: bool,
     pub quiet_start: String,
     pub quiet_end: String,
+    /// While locked, say that a message arrived without saying anything about
+    /// it. Off by default.
+    pub notify_when_locked: bool,
+    /// Scenes (see `modes`).
+    #[serde(deserialize_with = "crate::modes::lenient_list")]
+    pub modes: Vec<crate::modes::Mode>,
+    /// Saved replies for the quick palette.
+    #[serde(deserialize_with = "crate::modes::lenient_list")]
+    pub replies: Vec<crate::modes::Reply>,
 }
 
 impl Default for Settings {
@@ -172,6 +181,9 @@ impl Default for Settings {
             quiet_hours: false,
             quiet_start: "22:00".to_string(),
             quiet_end: "08:00".to_string(),
+            notify_when_locked: false,
+            modes: Vec::new(),
+            replies: Vec::new(),
         }
     }
 }
@@ -341,6 +353,8 @@ impl Settings {
         if parse_hhmm(&self.quiet_end).is_none() {
             self.quiet_end = "08:00".into();
         }
+        self.modes = crate::modes::sanitize_modes(self.modes);
+        self.replies = crate::modes::sanitize_replies(self.replies);
         // Menu-bar-only mode needs WKWebView's inactive-scheduling policy
         // (macOS 14+). Dropping the flag here means a settings file or an
         // older build can never leave the app in a mode it cannot sustain.
@@ -465,6 +479,8 @@ pub fn apply(app: &AppHandle, s: &Settings) -> Option<String> {
         refresh_unread_display(app);
     }
     crate::window::apply_notification_sound(app, s);
+    // A saved scene can start, end or change what it blurs and locks.
+    crate::modes::tick(app);
     crate::appicon::apply(app, s.custom_icon, false);
     crate::decorations::apply_all(app, &s.title_bar);
     crate::theme::apply(app, &s.theme);

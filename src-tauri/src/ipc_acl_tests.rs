@@ -28,6 +28,8 @@ const PAGE_COMMANDS: &[&str] = &[
     "switch_account",
     "zoom_step",
     "paste_clipboard",
+    "palette_state",
+    "set_mode",
 ];
 /// Commands only the local settings window may use.
 const SETTINGS_COMMANDS: &[&str] = &[
@@ -67,6 +69,8 @@ const SETTINGS_COMMANDS: &[&str] = &[
     "open_new_issue",
     "set_activity_recording",
     "clear_activity_log",
+    "active_mode",
+    "set_account_color",
 ];
 /// Commands only the lock screen may use.
 const LOCK_COMMANDS: &[&str] = &[
@@ -243,7 +247,14 @@ fn local_windows_keep_exactly_their_own_commands() {
             "lock must be allowed {cmd}"
         );
     }
-    for cmd in ["unlock_password", "reset_app_lock", "notify"] {
+    // Both the page's palette and Settings switch scenes.
+    assert!(allowed(&app, "settings", local, "set_mode"));
+    for cmd in [
+        "unlock_password",
+        "reset_app_lock",
+        "notify",
+        "palette_state",
+    ] {
         assert!(
             !allowed(&app, "settings", local, cmd),
             "settings must not reach {cmd}"

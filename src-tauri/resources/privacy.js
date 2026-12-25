@@ -32,6 +32,21 @@
     }
   };
   var cfg = load(), idleTimer = 0, styleEl, panel, panelRoot, syncs = [];
+  // A scene (Rust) may force the blur on. `forced` wins over the user's own
+  // setting and is never saved; null means the user's setting applies.
+  var forced = null, forcedKey = null;
+  function isOn() { return forced === null ? cfg.on : forced; }
+  // The switch and the shortcut change whichever of the two is in effect, so
+  // lifting a forced blur does not touch what the user saved.
+  function setOn(v) { if (forced === null) cfg.on = v; else forced = !!v; }
+  function force(key, on) {
+    if (key === forcedKey) return; // the state is re-sent every 10 seconds
+    forcedKey = key;
+    forced = on ? true : null;
+    if (document.documentElement) refresh();
+  }
+  function refresh() { apply(); syncs.forEach(function (f) { f(); }); }
+  if (window.__wastawBlur) force(window.__wastawBlur.key, window.__wastawBlur.on);
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function merge(base, over) {
@@ -66,7 +81,7 @@
     var root = document.documentElement;
     if (!styleEl) { styleEl = document.createElement("style"); styleEl.id = STYLE_ID; (document.head || root).appendChild(styleEl); }
     styleEl.textContent = css();
-    root.setAttribute("data-wr-privacy", cfg.on ? "on" : "off");
+    root.setAttribute("data-wr-privacy", isOn() ? "on" : "off");
     armIdle(); save();
   }
 
@@ -74,15 +89,15 @@
   function armIdle() {
     clearTimeout(idleTimer);
     document.documentElement.removeAttribute("data-wr-idle");
-    if (cfg.on && cfg.idle.on) idleTimer = setTimeout(function () {
+    if (isOn() && cfg.idle.on) idleTimer = setTimeout(function () {
       document.documentElement.setAttribute("data-wr-idle", "on");
     }, num(cfg.idle.secs, 5, 3600) * 1000);
   }
   ["mousemove", "mousedown", "keydown", "wheel", "touchstart"].forEach(function (ev) {
-    window.addEventListener(ev, function () { if (cfg.on && cfg.idle.on) armIdle(); }, true);
+    window.addEventListener(ev, function () { if (isOn() && cfg.idle.on) armIdle(); }, true);
   });
   document.addEventListener("visibilitychange", function () {
-    if (document.hidden && cfg.on && cfg.idle.on) document.documentElement.setAttribute("data-wr-idle", "on");
+    if (document.hidden && isOn() && cfg.idle.on) document.documentElement.setAttribute("data-wr-idle", "on");
   });
 
   // ---- Panel UI (Shadow DOM so WhatsApp's CSS cannot touch it) ----
@@ -129,7 +144,7 @@
     panelRoot = el("div"); var root = panelRoot.attachShadow({ mode: "open" });
     panel = el("div", { "class": "panel", hidden: "", role: "dialog", "aria-label": L("Desfoque de privacidade", "Privacy blur", "Gizlilik bulanıklığı") });
     function add(parts) { parts.forEach(function (p) { panel.appendChild(p); }); }
-    add(row(L("Desfoque de privacidade", "Privacy blur", "Gizlilik bulanıklığı"), sw(function () { return cfg.on; }, function (v) { cfg.on = v; })));
+    add(row(L("Desfoque de privacidade", "Privacy blur", "Gizlilik bulanıklığı"), sw(isOn, setOn)));
     panel.appendChild(el("h2", { text: L("O que desfocar", "What to blur", "Bulanıklaştırılacaklar") }));
     GROUPS.forEach(function (g) {
       var c = cfg.g[g.id];
@@ -149,14 +164,15 @@
   function togglePanel() { if (!panel) build(); panel.hidden = !panel.hidden; }
 
   window.__whatrustPrivacy = {
-    toggle: function () { cfg.on = !cfg.on; apply(); syncs.forEach(function (f) { f(); }); },
+    toggle: function () { setOn(!isOn()); refresh(); },
+    force: force,
     panel: togglePanel,
     // Native notifications (bridge.js) go through here first. While the blur is
     // on they must not leak what the page hides: the sender name, the message
     // and the sender's photo follow the matching groups.
     mask: function (title, options) {
       options = options || {};
-      if (!cfg.on || !cfg.notif) return { title: title, options: options };
+      if (!isOn() || !cfg.notif) return { title: title, options: options };
       var o = {};
       Object.keys(options).forEach(function (k) { o[k] = options[k]; });
       var hideText = cfg.g.chat.on || cfg.g.preview.on;

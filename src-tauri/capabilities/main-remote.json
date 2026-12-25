@@ -18,6 +18,8 @@
     "allow-switch-account",
     "allow-zoom-step",
     "allow-paste-clipboard",
+    "allow-palette-state",
+    "allow-set-mode",
     "notification:allow-is-permission-granted",
     "allow-integration-state",
     "allow-report-integration",

@@ -31,4 +31,8 @@ check("sorted follows order, then name, without mutating the input", () => {
   assert.deepEqual(P.sorted(input).map((a) => a.name), ["a", "z", "b"]);
   assert.equal(input[0].name, "b");
 });
+check("color keeps only #rrggbb", () => {
+  assert.equal(P.color("#1daa61"), "#1daa61");
+  for (const bad of ["1daa61", "#12", "red", "#1daa61;x", "#1DAA61", null, undefined]) assert.equal(P.color(bad), "", String(bad));
+});
 if (failures) process.exit(1);

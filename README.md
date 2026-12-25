@@ -15,7 +15,7 @@ Wastaw adalah fork dari **[whatRust](https://github.com/karem505/whatRust)** kar
 
 ## Status
 
-Wastaw masih tahap awal. Rilis pertamanya adalah **versi 0.8.0**, dan semua rilis ada di halaman [Releases](https://github.com/silvkn1/wastaw/releases). Jika halaman itu masih kosong, gunakan [build dari kode sumber](#build-dari-kode-sumber).
+Wastaw masih tahap awal. Semua rilis ada di halaman [Releases](https://github.com/silvkn1/wastaw/releases).
 
 Wastaw baru dicoba di Windows 11. Versi Linux dan macOS dibuat dan diuji otomatis, tetapi belum dicoba di perangkat sungguhan sejak menjadi Wastaw.
 
@@ -37,6 +37,8 @@ Di Windows, installer mendaftarkan Wastaw sebagai pembuka tautan `whatsapp://`, 
 ## Yang berbeda dari whatRust
 
 - **Animasi kirim ala iOS.** Teks yang dikirim melayang dari kolom ketik, menyusut menjadi balon, lalu mendarat di posisi pesan yang sebenarnya. Efeknya hanya visual: isi pesan tidak disimpan dan tidak dikirim ke mana pun. Saat blur privasi aktif, teks yang melayang ikut buram. Animasi dilewati jika efek animasi dimatikan di sistem operasi. Matikan lewat **Pengaturan → Tampilan → Animasi kirim ala iOS**, lalu mulai ulang Wastaw.
+- **Warna akun dan suasana.** Beri warna bebas pada setiap akun, lalu buat suasana seperti "Kerja" atau "Malam" yang menentukan akun mana yang boleh memberi notifikasi, kapan layar diblur, dan kapan aplikasi dikunci. Suasana bisa berganti sendiri menurut hari dan jam.
+- **Palet cepat.** `Ctrl+Shift+K` membuka satu kotak cari untuk balasan tersimpan, akun, dan suasana. Balasan hanya diisikan ke kolom ketik; Anda sendiri yang mengirimnya.
 - **Nama, ikon, dan identitas sendiri.** Data dan login Wastaw terpisah dari whatRust, jadi keduanya bisa terpasang bersamaan. Pintasan bawaannya sama (`Ctrl+Shift+W`), jadi ganti salah satunya.
 - **Pembaruan dari repo ini.** Wastaw hanya mencari dan mengunduh versi baru dari rilisnya sendiri. Pemasangan otomatis mati sampai Anda menyalakannya.
 
@@ -56,8 +58,10 @@ Di Windows, installer mendaftarkan Wastaw sebagai pembuka tautan `whatsapp://`, 
 **Notifikasi**
 - Notifikasi bawaan sistem, dengan volume pesan dan panggilan yang diatur terpisah.
 - Jam "Jangan ganggu".
+- Pilihan untuk tetap diberi tahu "Ada pesan baru" saat aplikasi terkunci, tanpa nama atau isi pesan.
 
 **Lainnya**
+- Tautan grup, nomor, dan Channel WhatsApp terbuka di dalam Wastaw.
 - Tarik dan lepas berkas ke obrolan, tempel gambar dari clipboard, dan pilih folder unduhan sendiri.
 - Proxy SOCKS5 atau HTTP, tanpa nama pengguna dan kata sandi. Di macOS perlu versi 14 atau lebih baru.
 - Cadangan pengaturan ke berkas JSON, tanpa login, obrolan, atau kata sandi kunci.
@@ -98,6 +102,7 @@ Installer hasil build sendiri juga tidak ditandatangani.
 - **Tidak ada telemetri.** Wastaw tidak mengumpulkan data. Obrolan berjalan antara halaman WhatsApp Web dan server WhatsApp.
 - **Permintaan ke GitHub.** Wastaw menanyakan versi terbaru ke `api.github.com` sekitar satu menit setelah dibuka dan setiap enam jam. Matikan lewat **Pengaturan → Tentang Wastaw → Periksa pembaruan secara otomatis**. Pembaruan diunduh dari `github.com`. Tab **Pengaturan → Masalah** mengambil daftar issue, hanya setelah Anda memuat ulang daftarnya di sana. Selain itu Wastaw tidak menghubungi server lain atas kemauannya sendiri.
 - **Penyimpanan.** Pengaturan, log, dan sesi login disimpan di komputer Anda. Log tidak memuat isi pesan.
+- **Balasan tersimpan** ada di `settings.json` dan berkas cadangan, tanpa enkripsi. Jangan simpan kata sandi atau data pribadi di sana. Halaman WhatsApp Web menerima balasan saat Anda membuka palet cepat.
 - **Batas kunci aplikasi.** Kunci hanya membatasi siapa yang bisa membuka jendela Wastaw, dan **tidak mengenkripsi data di disk**. Untuk itu, gunakan BitLocker, FileVault, atau LUKS.
 - **Risiko klien tidak resmi.** WhatsApp yang menentukan aturan dan peninjauan akun. Wastaw tidak bisa menjamin atau memengaruhi keputusannya.
 

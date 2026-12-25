@@ -34,6 +34,9 @@ pub struct Account {
     /// On by default; files written before it existed read as on.
     #[serde(default = "default_true")]
     pub notifications: bool,
+    /// The colour the user picked for this account, as `#rrggbb`.
+    #[serde(default, deserialize_with = "lenient_color")]
+    pub color: Option<String>,
 }
 
 fn default_true() -> bool {
@@ -61,6 +64,7 @@ impl Default for AccountsFile {
                 order: 0,
                 store_uuid: None,
                 notifications: true,
+                color: None,
             }],
             next_seq: 1,
             startup_account: None,
@@ -89,6 +93,7 @@ pub fn add(f: &mut AccountsFile, name: &str) -> Account {
         order,
         store_uuid: Some(gen_store_uuid()),
         notifications: true,
+        color: None,
     };
     f.accounts.push(acct.clone());
     acct
@@ -150,6 +155,34 @@ pub fn notifications_on(f: &AccountsFile, label: &str) -> bool {
     id_from_label(label)
         .and_then(|id| f.accounts.iter().find(|a| a.id == id))
         .is_none_or(|a| a.notifications)
+}
+
+/// `#rrggbb` in lower case. Anything else is refused: the value ends up in page
+/// CSS.
+pub fn parse_color(value: &str) -> Option<String> {
+    let hex = value.strip_prefix('#')?;
+    (hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
+        .then(|| value.to_ascii_lowercase())
+}
+
+/// A broken colour in a hand-edited file or backup must not lose the accounts.
+pub fn lenient_color<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    Ok(serde_json::Value::deserialize(d)?
+        .as_str()
+        .and_then(parse_color))
+}
+
+/// Set or clear one account's colour. Errors on a bad colour or an unknown id.
+pub fn set_color(f: &mut AccountsFile, id: &str, color: Option<&str>) -> Result<(), String> {
+    let color = match color {
+        Some(c) => Some(parse_color(c).ok_or("invalid color")?),
+        None => None,
+    };
+    let Some(acct) = f.accounts.iter_mut().find(|a| a.id == id) else {
+        return Err(trf("Conta não encontrada: {0}", &[&id]));
+    };
+    acct.color = color;
+    Ok(())
 }
 
 /// Exact permutation only: no omitted or repeated accounts.
@@ -348,6 +381,47 @@ mod tests {
         assert!(set_notifications(&mut f, "nope", false).is_err());
         let back: AccountsFile = serde_json::from_str(&serde_json::to_string(&f).unwrap()).unwrap();
         assert_eq!(back, f);
+    }
+
+    #[test]
+    fn only_six_digit_hex_colours_are_accepted() {
+        assert_eq!(parse_color("#1DAA61").as_deref(), Some("#1daa61"));
+        for bad in [
+            "1daa61", "#12", "#gggggg", "red;}", "#1daa61;", "#+daa61", "",
+        ] {
+            assert_eq!(parse_color(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn old_and_broken_colours_read_as_none() {
+        let read = |extra: &str| -> Option<String> {
+            let json = format!(
+                r#"{{"accounts":[{{"id":"default","name":"W","order":0{extra}}}],"next_seq":1}}"#
+            );
+            serde_json::from_str::<AccountsFile>(&json)
+                .unwrap()
+                .accounts[0]
+                .color
+                .clone()
+        };
+        assert_eq!(read(""), None);
+        assert_eq!(read(r#","color":null"#), None);
+        assert_eq!(read(r#","color":"red;}""#), None);
+        assert_eq!(read(r#","color":5"#), None);
+        assert_eq!(read(r##","color":"#AABBCC""##).as_deref(), Some("#aabbcc"));
+    }
+
+    #[test]
+    fn a_colour_is_set_and_cleared_per_account() {
+        let mut f = AccountsFile::default();
+        set_color(&mut f, "default", Some("#1DAA61")).unwrap();
+        assert_eq!(f.accounts[0].color.as_deref(), Some("#1daa61"));
+        assert!(set_color(&mut f, "default", Some("blue")).is_err());
+        assert_eq!(f.accounts[0].color.as_deref(), Some("#1daa61"));
+        set_color(&mut f, "default", None).unwrap();
+        assert_eq!(f.accounts[0].color, None);
+        assert!(set_color(&mut f, "nope", None).is_err());
     }
 
     #[test]

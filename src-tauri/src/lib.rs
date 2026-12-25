@@ -25,6 +25,7 @@ mod lock;
 mod memory;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod menubar;
+mod modes;
 mod native_icon;
 mod notif_icon;
 mod notify;
@@ -215,6 +216,7 @@ pub fn run() {
         .manage(notify::Recent::default())
         .manage(native_icon::Broker::default())
         .manage(integration::Integration::default())
+        .manage(modes::Modes::default())
         .manage(accounts::ActiveAccount::new("wa-default".into()))
         .invoke_handler(tauri::generate_handler![
             integration::integration_state,
@@ -255,6 +257,10 @@ pub fn run() {
             commands::remove_account,
             commands::rename_account,
             commands::set_account_notifications,
+            commands::set_account_color,
+            commands::palette_state,
+            commands::set_mode,
+            commands::active_mode,
             commands::open_account,
             commands::set_default_account,
             commands::get_lock_status,
@@ -355,6 +361,10 @@ pub fn run() {
             handle.manage(lock::LockState::new(!lock_on_launch));
             let open_hidden = start_hidden || lock_on_launch;
 
+            // The active scene, before any page is built (its blur goes into
+            // the page's first script).
+            modes::restore(handle);
+
             // Several accounts: land on the profile picker instead of one chat
             // (Settings → show_profile_picker). Not in the smoke test, which
             // expects the startup account on screen.
@@ -409,6 +419,13 @@ pub fn run() {
                 std::thread::sleep(window::DEFERRED_ACCOUNTS_TIMEOUT);
                 let ui = deferred.clone();
                 let _ = deferred.run_on_main_thread(move || window::open_deferred_accounts(&ui));
+            });
+            // Scene schedules.
+            let scenes = handle.clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_secs(15));
+                let ui = scenes.clone();
+                let _ = scenes.run_on_main_thread(move || modes::tick(&ui));
             });
             // tao's content view must not re-interpret keys the webview left
             // unhandled (issue #73); needs a tao window to exist.

@@ -31,6 +31,8 @@ fn main() {
             "switch_account",
             "zoom_step",
             "paste_clipboard",
+            "palette_state",
+            "set_mode",
             // settings window
             "get_settings",
             "set_settings",
@@ -50,6 +52,8 @@ fn main() {
             "remove_account",
             "rename_account",
             "set_account_notifications",
+            "set_account_color",
+            "active_mode",
             "open_account",
             "set_default_account",
             "set_app_lock_password",

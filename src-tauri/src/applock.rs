@@ -122,10 +122,17 @@ pub fn verify_password(password: &str, phc: &str) -> bool {
 fn reset_targets(config_dir: &Path, data_dir: &Path) -> Vec<PathBuf> {
     let accounts = config_dir.join("accounts.json");
     let lock = config_dir.join("app-lock.json");
-    // The backups must go too, or a later read could bring the old lock back.
-    let mut v = crate::jsonfile::sidecar_paths(&accounts);
-    v.extend(crate::jsonfile::sidecar_paths(&lock));
-    v.extend([accounts, lock, data_dir.to_path_buf()]);
+    // Saved replies are the user's own words, and scenes name accounts by ids
+    // that start over. Where both dirs are one these went already.
+    let settings = config_dir.join("settings.json");
+    let mode = config_dir.join("mode-state.json");
+    let mut v = Vec::new();
+    for file in [accounts, lock, settings, mode] {
+        // The backups must go too, or a later read could bring the old lock back.
+        v.extend(crate::jsonfile::sidecar_paths(&file));
+        v.push(file);
+    }
+    v.push(data_dir.to_path_buf());
     v
 }
 
@@ -265,6 +272,10 @@ mod tests {
         assert!(t.contains(&cfg.join("app-lock.json")));
         assert!(t.contains(&cfg.join("app-lock.json.bak")));
         assert!(t.contains(&cfg.join("accounts.json.bak")));
+        // Saved replies and scenes: readable by whoever resets the lock.
+        for name in ["settings.json", "settings.json.bak", "mode-state.json"] {
+            assert!(t.contains(&cfg.join(name)), "{name}");
+        }
         // The data root must be a target — this is what logs the DEFAULT account out.
         assert!(t.contains(&data.to_path_buf()));
     }

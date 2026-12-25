@@ -1739,6 +1739,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     fn leftovers(dir: &Path) -> Vec<String> {
         std::fs::read_dir(dir)
             .unwrap()

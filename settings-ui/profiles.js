@@ -13,6 +13,10 @@
       var n = Number(unread) || 0;
       return n <= 0 ? "" : n > 99 ? "99+" : String(n);
     },
+    // An account colour, or "" unless it is exactly #rrggbb.
+    color: function (value) {
+      return /^#[0-9a-f]{6}$/.test(value) ? value : "";
+    },
     // Accounts in display order: the saved order, ties by name.
     sorted: function (list) {
       return (list || []).slice().sort(function (a, b) {

@@ -903,6 +903,35 @@ async function testDelayedIconRetainsDetectionEpoch(){
  assert(h.invocations.filter(c=>c.cmd==="notify").length===before,"locked page bridge does not forward message notifications");
 }
 
+async function testLockedNoticeCarriesNoContent() {
+  console.log("a locked app forwards only an empty notice, and only when the option is on");
+  const h = makeHarness({ windows: true });
+  h.window.__whatrustNotificationEpoch = 5;
+  h.window.__whatrustLocked = true;
+  new h.window.Notification("Alice", { body: "secret", icon: "https://example.com/a.png" });
+  await sleep(0);
+  const sent = () => h.invocations.filter((c) => c.cmd === "notify");
+  assert(sent().length === 0, "option off: nothing is sent while locked");
+  h.window.__whatrustLockedNotice = true;
+  new h.window.Notification("Alice", { body: "secret", icon: "https://example.com/a.png" });
+  await sleep(0);
+  assert(sent().length === 1, "option on: one notice is sent");
+  const args = (sent()[0] || { args: {} }).args;
+  assert(args.title === "" && args.body === "", "title and body are empty");
+  assert(!("icon" in args) && !("id" in args), "no picture and no page notification id");
+  assert(args.epoch === 5, "the Windows epoch is kept");
+
+  const linux = makeHarness({ serviceWorkerRegistration: class { showNotification() {} } });
+  linux.window.__whatrustLocked = true;
+  linux.window.__whatrustLockedNotice = true;
+  await new linux.window.ServiceWorkerRegistration().showNotification("Bob", { body: "secret" });
+  const other = linux.invocations.filter((c) => c.cmd === "notify");
+  assert(
+    other.length === 1 && JSON.stringify(other[0].args) === JSON.stringify({ title: "", body: "" }),
+    "the service-worker path is emptied too"
+  );
+}
+
 function testScrollbarsAreThinAndTranslucent() {
   console.log("scrollbars are restyled thin/translucent instead of the webview's white default");
   const chromeNav = {
@@ -1210,6 +1239,7 @@ const tests = [
   testDecodeFailureBeforeCommitAcksErr,
   testDecodeFailureNotifies,
   testMalformedMessagesAreRejected,
+  testLockedNoticeCarriesNoContent,
 ];
 
 for (const t of tests) {

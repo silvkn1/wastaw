@@ -270,9 +270,12 @@
     } catch (e) {}
   }
   function nativeNotify(title, body, icon, id) {
-    if(window.__whatrustLocked)return false;
+    var locked=window.__whatrustLocked;
+    if(locked&&!window.__whatrustLockedNotice)return false;
     var epoch=window.__whatrustNotificationEpoch||0;
     function deliver(args){if(window.__WHATRUST_WINDOWS__)args.epoch=epoch;if(id)args.id=id;invoke("notify",args);}
+    // Locked with the notice on: tell Rust that something arrived, nothing about it.
+    if(locked){id=null;deliver({title:"",body:""});return true;}
     title = String(title || "WhatsApp");
     body = String(body || "");
     var now = Date.now();

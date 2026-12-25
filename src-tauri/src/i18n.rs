@@ -324,6 +324,7 @@ static EN_TABLE: &[(&str, &str)] = &[
     ("Você tem uma nova mensagem.", "You have a new message."),
     ("Você tem novas mensagens em {0} conversas.", "You have new messages in {0} chats."),
     ("Você recebeu uma mensagem no WhatsApp.", "You received a message on WhatsApp."),
+    ("Há uma nova mensagem.", "There is a new message."),
     ("Teste do Wastaw", "Wastaw test"),
     ("Se você está vendo este aviso, o Windows exibiu o teste.", "If you can see this notice, Windows displayed the test."),
     ("Ative as notificações antes do teste.", "Turn on notifications before the test."),
@@ -346,6 +347,7 @@ static EN_TABLE: &[(&str, &str)] = &[
     ("Configurações do Wastaw", "Wastaw settings"),
     ("Voltar ao WhatsApp", "Back to WhatsApp"),
     ("Desfoque de privacidade…", "Privacy blur…"),
+    ("Paleta rápida…", "Quick palette…"),
     ("Recarregar conta", "Reload account"),
     ("Sair do Wastaw", "Quit Wastaw"),
     // updates
@@ -483,6 +485,7 @@ static ES_TABLE: &[(&str, &str)] = &[
     ("Você tem uma nova mensagem.", "Tienes un mensaje nuevo."),
     ("Você tem novas mensagens em {0} conversas.", "Tienes mensajes nuevos en {0} chats."),
     ("Você recebeu uma mensagem no WhatsApp.", "Recibiste un mensaje en WhatsApp."),
+    ("Há uma nova mensagem.", "Hay un mensaje nuevo."),
     ("Teste do Wastaw", "Prueba de Wastaw"),
     ("Se você está vendo este aviso, o Windows exibiu o teste.", "Si ves este aviso, Windows mostró la prueba."),
     ("Ative as notificações antes do teste.", "Activa las notificaciones antes de la prueba."),
@@ -503,6 +506,7 @@ static ES_TABLE: &[(&str, &str)] = &[
     ("Configurações do Wastaw", "Configuración de Wastaw"),
     ("Voltar ao WhatsApp", "Volver a WhatsApp"),
     ("Desfoque de privacidade…", "Desenfoque de privacidad…"),
+    ("Paleta rápida…", "Paleta rápida…"),
     ("Recarregar conta", "Recargar cuenta"),
     ("Sair do Wastaw", "Salir de Wastaw"),
     ("Instalador do Windows (NSIS)", "Instalador de Windows (NSIS)"),
@@ -637,6 +641,7 @@ static AR_TABLE: &[(&str, &str)] = &[
     ("Você tem uma nova mensagem.", "لديك رسالة جديدة."),
     ("Você tem novas mensagens em {0} conversas.", "لديك رسائل جديدة في {0} محادثات."),
     ("Você recebeu uma mensagem no WhatsApp.", "وصلتك رسالة على WhatsApp."),
+    ("Há uma nova mensagem.", "توجد رسالة جديدة."),
     ("Teste do Wastaw", "اختبار Wastaw"),
     ("Se você está vendo este aviso, o Windows exibiu o teste.", "إذا كنت ترى هذا الإشعار، فقد عرض Windows الاختبار."),
     ("Ative as notificações antes do teste.", "فعّل الإشعارات قبل الاختبار."),
@@ -657,6 +662,7 @@ static AR_TABLE: &[(&str, &str)] = &[
     ("Configurações do Wastaw", "إعدادات Wastaw"),
     ("Voltar ao WhatsApp", "العودة إلى WhatsApp"),
     ("Desfoque de privacidade…", "تمويه الخصوصية…"),
+    ("Paleta rápida…", "اللوحة السريعة…"),
     ("Recarregar conta", "إعادة تحميل الحساب"),
     ("Sair do Wastaw", "إنهاء Wastaw"),
     ("Instalador do Windows (NSIS)", "مثبّت Windows (NSIS)"),
@@ -791,6 +797,7 @@ static ID_TABLE: &[(&str, &str)] = &[
     ("Você tem uma nova mensagem.", "Anda punya pesan baru."),
     ("Você tem novas mensagens em {0} conversas.", "Anda punya pesan baru di {0} obrolan."),
     ("Você recebeu uma mensagem no WhatsApp.", "Anda menerima pesan di WhatsApp."),
+    ("Há uma nova mensagem.", "Ada pesan baru."),
     ("Teste do Wastaw", "Tes Wastaw"),
     ("Se você está vendo este aviso, o Windows exibiu o teste.", "Jika Anda melihat pemberitahuan ini, Windows menampilkan tes tersebut."),
     ("Ative as notificações antes do teste.", "Aktifkan notifikasi sebelum tes."),
@@ -811,6 +818,7 @@ static ID_TABLE: &[(&str, &str)] = &[
     ("Configurações do Wastaw", "Pengaturan Wastaw"),
     ("Voltar ao WhatsApp", "Kembali ke WhatsApp"),
     ("Desfoque de privacidade…", "Buram privasi…"),
+    ("Paleta rápida…", "Palet cepat…"),
     ("Recarregar conta", "Muat ulang akun"),
     ("Sair do Wastaw", "Keluar dari Wastaw"),
     ("Instalador do Windows (NSIS)", "Installer Windows (NSIS)"),
@@ -944,6 +952,7 @@ static TR_TABLE: &[(&str, &str)] = &[
     ("Você tem uma nova mensagem.", "Yeni bir mesajınız var."),
     ("Você tem novas mensagens em {0} conversas.", "{0} sohbette yeni mesajlarınız var."),
     ("Você recebeu uma mensagem no WhatsApp.", "WhatsApp'ta bir mesaj aldınız."),
+    ("Há uma nova mensagem.", "Yeni bir mesaj var."),
     ("Teste do Wastaw", "Wastaw testi"),
     ("Se você está vendo este aviso, o Windows exibiu o teste.", "Bu bildirimi görüyorsanız Windows testi görüntülemiştir."),
     ("Ative as notificações antes do teste.", "Testten önce bildirimleri açın."),
@@ -966,6 +975,7 @@ static TR_TABLE: &[(&str, &str)] = &[
     ("Configurações do Wastaw", "Wastaw ayarları"),
     ("Voltar ao WhatsApp", "WhatsApp'a dön"),
     ("Desfoque de privacidade…", "Gizlilik bulanıklığı…"),
+    ("Paleta rápida…", "Hızlı palet…"),
     ("Recarregar conta", "Hesabı yenile"),
     ("Sair do Wastaw", "Wastaw'dan çık"),
     // updates
@@ -1108,6 +1118,20 @@ mod tests {
         assert_eq!(Lang::from_code("tr_TR.UTF-8"), Lang::Tr);
         assert_eq!(Lang::from_code("tr"), Lang::Tr);
         assert_eq!(Lang::from_code("tru"), Lang::En);
+    }
+
+    #[test]
+    fn the_locked_notice_and_palette_strings_are_translated() {
+        for (lang, notice, palette) in [
+            (Lang::En, "There is a new message.", "Quick palette…"),
+            (Lang::Es, "Hay un mensaje nuevo.", "Paleta rápida…"),
+            (Lang::Ar, "توجد رسالة جديدة.", "اللوحة السريعة…"),
+            (Lang::Id, "Ada pesan baru.", "Palet cepat…"),
+            (Lang::Tr, "Yeni bir mesaj var.", "Hızlı palet…"),
+        ] {
+            assert_eq!(tr_in(lang, "Há uma nova mensagem."), notice);
+            assert_eq!(tr_in(lang, "Paleta rápida…"), palette);
+        }
     }
 
     #[test]

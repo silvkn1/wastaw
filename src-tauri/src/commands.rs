@@ -6,6 +6,7 @@ use crate::i18n::{tr, trf};
 use crate::lock;
 use crate::settings::Settings;
 use serde::Serialize;
+use std::collections::{HashMap, HashSet};
 use tauri::Manager;
 
 /// Account-management commands must NOT be reachable from a remote WhatsApp page.
@@ -280,8 +281,9 @@ pub fn set_settings(
     Ok(crate::settings::apply(&app, &settings))
 }
 
-/// A whatRust settings backup: preferences and the account list (names and
-/// order). Never logins, chats or the app-lock password.
+/// A whatRust settings backup: preferences (with scenes and saved replies) and
+/// the account list (names, order and colours). Never logins, chats or the
+/// app-lock password.
 #[derive(Serialize, serde::Deserialize)]
 struct Backup {
     app: String,
@@ -300,13 +302,30 @@ struct BackupAccount {
     id: String,
     name: String,
     order: u32,
+    #[serde(default, deserialize_with = "accounts::lenient_color")]
+    color: Option<String>,
 }
+fn backup_accounts(f: &accounts::AccountsFile) -> Vec<BackupAccount> {
+    f.accounts
+        .iter()
+        .map(|a| BackupAccount {
+            id: a.id.clone(),
+            name: a.name.clone(),
+            order: a.order,
+            color: a.color.clone(),
+        })
+        .collect()
+}
+
 const BACKUP_APP: &str = "Wastaw";
-const BACKUP_MAX_BYTES: u64 = 1 << 20;
+/// Room for every saved reply at full length, even in characters JSON escapes.
+const BACKUP_MAX_BYTES: u64 = 4 << 20;
 const ACCOUNT_NAME_MAX: usize = 64;
 /// Current backup schema. Backups from before the field existed are schema 1;
 /// a backup newer than this could carry keys this build cannot understand.
-const BACKUP_SCHEMA_VERSION: u32 = 2;
+const BACKUP_SCHEMA_VERSION: u32 = 3;
+/// The first schema that carries scenes and saved replies.
+const BACKUP_SCHEMA_SCENES: u32 = 3;
 
 fn legacy_backup_schema_version() -> u32 {
     1
@@ -370,15 +389,7 @@ pub async fn export_backup(window: tauri::Webview, app: tauri::AppHandle) -> Res
         schema_version: BACKUP_SCHEMA_VERSION,
         app_version: env!("CARGO_PKG_VERSION").into(),
         settings: crate::settings::load(&app),
-        accounts: f
-            .accounts
-            .iter()
-            .map(|a| BackupAccount {
-                id: a.id.clone(),
-                name: a.name.clone(),
-                order: a.order,
-            })
-            .collect(),
+        accounts: backup_accounts(&f),
         startup_account: f.startup_account.clone(),
     };
     use tauri_plugin_dialog::DialogExt;
@@ -437,14 +448,19 @@ fn merge_backup(
     let mut skipped_accounts = false;
     let mut order: Vec<String> = Vec::new();
     let mut added = 0;
+    // Only accounts that were here before count as "the same account": an id
+    // just handed to an added one must not be matched again.
+    let existing: HashSet<String> = f.accounts.iter().map(|a| a.id.clone()).collect();
+    // Id in the backup to id on this computer.
+    let mut ids: HashMap<String, String> = HashMap::new();
     for a in list {
         let name: String = a.name.trim().chars().take(ACCOUNT_NAME_MAX).collect();
         if name.is_empty() {
             continue;
         }
-        let id = if f.accounts.iter().any(|x| x.id == a.id) {
+        let id = if existing.contains(&a.id) {
             accounts::rename(f, &a.id, &name)?;
-            a.id
+            a.id.clone()
         } else if can_add_accounts {
             added += 1;
             accounts::add(f, &name).id
@@ -458,6 +474,10 @@ fn merge_backup(
             }
             continue;
         };
+        if let Some(color) = a.color.as_deref().and_then(accounts::parse_color) {
+            accounts::set_color(f, &id, Some(&color))?;
+        }
+        ids.insert(a.id, id.clone());
         if !order.contains(&id) {
             order.push(id);
         }
@@ -469,10 +489,21 @@ fn merge_backup(
         }
     }
     accounts::reorder(f, &order)?;
-    if let Some(id) = backup
-        .startup_account
-        .filter(|id| f.accounts.iter().any(|a| &a.id == id))
-    {
+    // Scenes name accounts by id: follow them to the ids they have here.
+    for mode in &mut settings.modes {
+        mode.muted = mode
+            .muted
+            .iter()
+            .filter_map(|id| ids.get(id).cloned())
+            .collect();
+    }
+    // An older backup says nothing about scenes and replies: keep the ones here
+    // instead of reading "absent" as "none".
+    if backup.schema_version < BACKUP_SCHEMA_SCENES {
+        settings.modes = stored.modes.clone();
+        settings.replies = stored.replies.clone();
+    }
+    if let Some(id) = backup.startup_account.and_then(|id| ids.remove(&id)) {
         accounts::set_startup_account(f, &id)?;
     }
     Ok((settings, added, warnings))
@@ -864,6 +895,61 @@ pub struct AccountView {
     pub photo: Option<String>,
     /// Whether this account may raise OS notifications and play alert tones.
     pub notifications: bool,
+    pub color: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct PaletteAccount {
+    id: String,
+    name: String,
+    unread: u32,
+    color: Option<String>,
+    current: bool,
+}
+
+#[derive(Serialize)]
+pub struct PaletteMode {
+    id: String,
+    name: String,
+}
+
+/// Everything the quick palette lists.
+#[derive(Serialize)]
+pub struct PaletteState {
+    accounts: Vec<PaletteAccount>,
+    modes: Vec<PaletteMode>,
+    active_mode: Option<String>,
+    replies: Vec<crate::modes::Reply>,
+}
+
+fn palette(
+    accounts: Vec<AccountView>,
+    current: Option<&str>,
+    settings: Settings,
+    active_mode: Option<String>,
+) -> PaletteState {
+    PaletteState {
+        accounts: accounts
+            .into_iter()
+            .map(|a| PaletteAccount {
+                current: current == Some(a.id.as_str()),
+                id: a.id,
+                name: a.name,
+                unread: a.unread,
+                color: a.color,
+            })
+            .collect(),
+        modes: settings
+            .modes
+            .into_iter()
+            .map(|m| PaletteMode {
+                id: m.id,
+                name: m.name,
+            })
+            .collect(),
+        active_mode,
+        replies: settings.replies,
+    }
 }
 
 fn account_views(app: &tauri::AppHandle) -> Vec<AccountView> {
@@ -886,6 +972,7 @@ fn account_views(app: &tauri::AppHandle) -> Vec<AccountView> {
             is_default: accounts::startup_account(&f).is_some_and(|startup| startup.id == a.id),
             photo: crate::accountphoto::data_url(app, &a.id),
             notifications: a.notifications,
+            color: a.color.clone(),
         })
         .collect();
     views.sort_by_key(|v| v.order);
@@ -916,6 +1003,74 @@ pub fn switcher_accounts(
             unread: account.unread,
         })
         .collect())
+}
+
+/// The quick palette's lists. Saved replies reach the WhatsApp page only here,
+/// when the palette is opened, and never while locked.
+#[tauri::command(async)]
+pub fn palette_state(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+) -> Result<PaletteState, String> {
+    crate::integration::remote(&window)?;
+    lock::require_unlocked(&app)?;
+    Ok(palette(
+        account_views(&app),
+        accounts::id_from_label(window.label()),
+        crate::settings::load(&app),
+        crate::modes::active(&app).map(|m| m.id),
+    ))
+}
+
+/// Switch scenes from the quick palette or Settings; `None` turns them off.
+/// Async: a locking scene builds the lock window.
+#[tauri::command]
+pub async fn set_mode(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+    id: Option<String>,
+) -> Result<(), String> {
+    if is_remote_label(window.label()) {
+        crate::integration::remote(&window)?;
+    } else if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    crate::modes::set(&app, id.as_deref())
+}
+
+#[tauri::command]
+pub fn active_mode(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+) -> Result<Option<String>, String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    Ok(crate::modes::active(&app).map(|m| m.id))
+}
+
+/// The account's own colour; `None` goes back to the automatic one.
+#[tauri::command]
+pub async fn set_account_color(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+    id: String,
+    color: Option<String>,
+) -> Result<(), String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    let _guard = accounts::lock_mutations();
+    let mut f = accounts::load(&app);
+    accounts::set_color(&mut f, &id, color.as_deref())?;
+    accounts::save(&app, &f).map_err(|e| e.to_string())?;
+    let ui = app.clone();
+    let _ = app.run_on_main_thread(move || crate::sessions::refresh_titles(&ui));
+    crate::integration::broadcast(&app);
+    Ok(())
 }
 
 /// Zoom shortcuts from the WhatsApp page (Ctrl/Cmd +/-/0, Ctrl+wheel): step the
@@ -1052,6 +1207,7 @@ pub async fn add_account(
         detached: false,
         photo: None,
         notifications: true,
+        color: None,
     })
 }
 
@@ -1527,16 +1683,19 @@ mod tests {
                     id: "acct-9".into(),
                     name: "Work".into(),
                     order: 0,
+                    color: None,
                 },
                 BackupAccount {
                     id: "default".into(),
                     name: "  Home  ".into(),
                     order: 1,
+                    color: None,
                 },
                 BackupAccount {
                     id: "x".into(),
                     name: "   ".into(),
                     order: 2,
+                    color: None,
                 },
             ],
             startup_account: Some("default".into()),
@@ -1623,6 +1782,249 @@ mod tests {
         assert!(!s.hide_dock_icon);
         assert!(s.menu_bar_icon);
         assert_eq!(warnings.len(), 1);
+    }
+
+    fn account(id: &str, order: u32, color: Option<&str>) -> BackupAccount {
+        BackupAccount {
+            id: id.into(),
+            name: format!("name {id}"),
+            order,
+            color: color.map(str::to_string),
+        }
+    }
+
+    fn backup_of(settings: Settings, accounts: Vec<BackupAccount>) -> Backup {
+        Backup {
+            app: BACKUP_APP.into(),
+            format: 1,
+            schema_version: BACKUP_SCHEMA_VERSION,
+            app_version: env!("CARGO_PKG_VERSION").into(),
+            settings,
+            accounts,
+            startup_account: None,
+        }
+    }
+
+    #[test]
+    fn account_colours_are_backed_up_and_restored() {
+        let mut here = accounts::AccountsFile::default();
+        accounts::set_color(&mut here, "default", Some("#123456")).unwrap();
+        let saved = super::backup_accounts(&here);
+        assert_eq!(saved[0].color.as_deref(), Some("#123456"));
+
+        let mut f = accounts::AccountsFile::default();
+        let backup = backup_of(
+            Settings::default(),
+            vec![
+                account("default", 0, Some("#FF0000")),
+                account("acct-5", 1, Some("#00ff00")),
+            ],
+        );
+        merge_backup(backup, &Settings::default(), &mut f).unwrap();
+        let colors: Vec<_> = f.accounts.iter().map(|a| a.color.as_deref()).collect();
+        assert_eq!(colors, [Some("#ff0000"), Some("#00ff00")]);
+        // A backup without colours keeps the ones chosen here.
+        let old: BackupAccount =
+            serde_json::from_str(r#"{"id":"default","name":"W","order":0}"#).unwrap();
+        merge_backup(
+            backup_of(Settings::default(), vec![old]),
+            &Settings::default(),
+            &mut f,
+        )
+        .unwrap();
+        assert_eq!(f.accounts[0].color.as_deref(), Some("#ff0000"));
+    }
+
+    #[test]
+    fn muted_accounts_follow_their_new_ids() {
+        let settings = Settings {
+            modes: vec![crate::modes::Mode {
+                id: "m".into(),
+                name: "M".into(),
+                muted: vec!["acct-2".into(), "acct-99".into()],
+                ..Default::default()
+            }],
+            ..Settings::default()
+        };
+        // Reordered on the other computer: acct-2 is listed before acct-1.
+        let backup = backup_of(
+            settings,
+            vec![
+                account("default", 0, None),
+                account("acct-2", 1, None),
+                account("acct-1", 2, None),
+            ],
+        );
+        let mut f = accounts::AccountsFile::default();
+        let (s, added, _) = merge_backup(backup, &Settings::default(), &mut f).unwrap();
+        assert_eq!(added, 2);
+        assert_eq!(f.accounts.len(), 3);
+        let id_of = |name: &str| {
+            f.accounts
+                .iter()
+                .find(|a| a.name == name)
+                .unwrap()
+                .id
+                .clone()
+        };
+        assert_ne!(id_of("name acct-2"), id_of("name acct-1"));
+        assert_eq!(s.modes[0].muted, [id_of("name acct-2")]);
+    }
+
+    #[test]
+    fn a_backup_from_before_scenes_keeps_the_ones_here() {
+        let here = Settings {
+            modes: vec![crate::modes::Mode {
+                id: "m".into(),
+                name: "M".into(),
+                muted: vec!["default".into()],
+                ..Default::default()
+            }],
+            replies: vec![crate::modes::Reply {
+                id: "r".into(),
+                title: "R".into(),
+                text: "text".into(),
+            }],
+            ..Settings::default()
+        };
+        let mut f = accounts::AccountsFile::default();
+        let mut old = backup_of(Settings::default(), vec![account("acct-7", 0, None)]);
+        old.schema_version = 2;
+        let (s, _, warnings) = merge_backup(old, &here, &mut f).unwrap();
+        assert_eq!((&s.modes, &s.replies), (&here.modes, &here.replies));
+        assert_eq!(warnings.len(), 1);
+        // One made with scenes decides, even when it has none.
+        let new = backup_of(Settings::default(), vec![account("default", 0, None)]);
+        let (s, _, _) = merge_backup(new, &here, &mut f).unwrap();
+        assert!(s.modes.is_empty() && s.replies.is_empty());
+    }
+
+    #[test]
+    fn the_startup_account_follows_its_new_id() {
+        let mut backup = backup_of(
+            Settings::default(),
+            vec![
+                account("default", 0, None),
+                account("acct-2", 1, None),
+                account("acct-1", 2, None),
+            ],
+        );
+        backup.startup_account = Some("acct-1".into());
+        let mut f = accounts::AccountsFile::default();
+        merge_backup(backup, &Settings::default(), &mut f).unwrap();
+        assert_eq!(accounts::startup_account(&f).unwrap().name, "name acct-1");
+    }
+
+    #[test]
+    fn the_largest_scenes_and_replies_fit_in_a_backup() {
+        // Control characters take six bytes each in JSON.
+        let settings = Settings {
+            modes: (0..12)
+                .map(|i| crate::modes::Mode {
+                    id: format!("m{i}"),
+                    name: "\u{1}".repeat(40),
+                    ..Default::default()
+                })
+                .collect(),
+            replies: (0..100)
+                .map(|i| crate::modes::Reply {
+                    id: format!("r{i}"),
+                    title: "\u{1}".repeat(60),
+                    text: "\u{1}".repeat(2000),
+                })
+                .collect(),
+            ..Settings::default()
+        }
+        .sanitized();
+        let backup = backup_of(settings, vec![account("default", 0, None)]);
+        let json = serde_json::to_vec_pretty(&backup).unwrap();
+        assert!(
+            json.len() as u64 <= super::BACKUP_MAX_BYTES,
+            "{} bytes",
+            json.len()
+        );
+        let back: Backup = serde_json::from_slice(&json).unwrap();
+        let mut f = accounts::AccountsFile::default();
+        let (s, _, _) = merge_backup(back, &Settings::default(), &mut f).unwrap();
+        assert_eq!((s.modes.len(), s.replies.len()), (12, 100));
+    }
+
+    #[test]
+    fn scene_and_palette_commands_are_granted_to_the_right_windows() {
+        // ipc_acl_tests.rs proves this through Tauri's ACL, but only runs on Linux.
+        let granted = |capability: &str, command: &str| {
+            let value: serde_json::Value = serde_json::from_str(capability).unwrap();
+            let permission = format!("allow-{}", command.replace('_', "-"));
+            value["permissions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|p| p.as_str() == Some(permission.as_str()))
+        };
+        let page = include_str!("../capabilities/main-remote.json");
+        let settings = include_str!("../capabilities/settings.json");
+        for (command, from_page, from_settings) in [
+            ("palette_state", true, false),
+            ("set_mode", true, true),
+            ("active_mode", false, true),
+            ("set_account_color", false, true),
+        ] {
+            assert_eq!(granted(page, command), from_page, "page {command}");
+            assert_eq!(
+                granted(settings, command),
+                from_settings,
+                "settings {command}"
+            );
+            assert!(include_str!("../build.rs").contains(&format!("\"{command}\"")));
+        }
+    }
+
+    #[test]
+    fn the_palette_gets_what_the_contract_promises() {
+        let view = |id: &str, color: Option<&str>| super::AccountView {
+            id: id.into(),
+            name: id.to_uppercase(),
+            order: 0,
+            unread: 2,
+            open: true,
+            is_default: false,
+            detached: false,
+            photo: Some("data:secret".into()),
+            notifications: true,
+            color: color.map(str::to_string),
+        };
+        let settings = Settings {
+            modes: vec![crate::modes::Mode {
+                id: "m".into(),
+                name: "Kerja".into(),
+                muted: vec!["b".into()],
+                ..Default::default()
+            }],
+            replies: vec![crate::modes::Reply {
+                id: "r".into(),
+                title: "Halo".into(),
+                text: "Selamat pagi".into(),
+            }],
+            ..Settings::default()
+        };
+        let state = super::palette(
+            vec![view("a", Some("#ffffff")), view("b", None)],
+            Some("b"),
+            settings,
+            Some("m".into()),
+        );
+        assert_eq!(
+            serde_json::to_value(state).unwrap(),
+            serde_json::json!({
+                "accounts": [
+                    {"id": "a", "name": "A", "unread": 2, "color": "#ffffff", "current": false},
+                    {"id": "b", "name": "B", "unread": 2, "color": null, "current": true},
+                ],
+                "modes": [{"id": "m", "name": "Kerja"}],
+                "active_mode": "m",
+                "replies": [{"id": "r", "title": "Halo", "text": "Selamat pagi"}],
+            })
+        );
     }
 
     #[test]

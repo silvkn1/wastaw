@@ -56,6 +56,7 @@ pub struct DisplayAccount {
     pub unread: u32,
     pub detached: bool,
     pub is_default: bool,
+    pub color: Option<String>,
 }
 pub fn display_accounts(app: &AppHandle) -> Vec<DisplayAccount> {
     let f = accounts::load(app);
@@ -73,6 +74,7 @@ pub fn display_accounts(app: &AppHandle) -> Vec<DisplayAccount> {
                     .get_webview(&accounts::window_label(&a.id))
                     .is_some_and(|v| v.window().label().starts_with("detached-")),
             is_default: startup.as_deref() == Some(&a.id),
+            color: a.color,
         })
         .collect()
 }
@@ -84,6 +86,10 @@ pub struct BridgeState {
     pub notification_epoch: u64,
     pub notifications_locked: bool,
     pub windows: bool,
+    /// Whether the page should report messages that arrive while locked.
+    pub locked_notice: bool,
+    /// The active scene's blur (see `modes`).
+    pub blur: crate::modes::Blur,
 }
 fn bridge_state(app: &AppHandle, label: &str) -> BridgeState {
     BridgeState {
@@ -97,6 +103,8 @@ fn bridge_state(app: &AppHandle, label: &str) -> BridgeState {
         notification_epoch: app.state::<notify::Recent>().epoch(),
         notifications_locked: !crate::lock::is_unlocked(app),
         windows: cfg!(windows),
+        locked_notice: crate::settings::load(app).notify_when_locked,
+        blur: crate::modes::blur_state(app),
     }
 }
 #[tauri::command]

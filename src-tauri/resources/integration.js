@@ -3,11 +3,25 @@
   function L(pt, en, tr) { return window.__WR_LANG === "tr" && tr !== undefined ? tr : window.__WR_LANG === "en" ? en : pt; }
   if (!(window.__WHATRUST_WINDOWS__ || window.__WHATRUST_SINGLE__) || location.origin !== "https://web.whatsapp.com") return;
   var state = { accounts: [], current_id: "", native_notifications: false };
-  var misses = 0, host, root, menu, gear, accountButton, accountName, accountBadge, status, lastReport = "", observer, scheduled, resizeObserver, resizeTarget, themeObserver;
+  var misses = 0, stripe, host, root, menu, gear, accountButton, accountDot, accountName, accountBadge, status, lastReport = "", observer, scheduled, resizeObserver, resizeTarget, themeObserver;
   function call(cmd, args) { var t=window.__TAURI__;if(!t||!t.core)return Promise.resolve(null);return t.core.invoke(cmd, args).catch(function () { return null; }); }
   function button(text, fn) { var b=document.createElement("button");b.type="button";b.textContent=text;b.addEventListener("click",function(e){e.stopPropagation();fn();});return b; }
   function openPanel() { if(menu.open)menu.close();call("open_app_panel"); }
   function positionMenu(){var r=accountButton.getBoundingClientRect(),below=Math.max(0,innerHeight-12-r.bottom-8),above=Math.max(0,r.top-20),natural=menu.scrollHeight+2,down=below>=natural||below>=above;menu.style.maxHeight=Math.max(40,Math.min(innerHeight-24,down?below:above))+"px";var height=menu.offsetHeight;menu.style.top=Math.max(12,Math.min(down?r.bottom+8:r.top-height-8,innerHeight-height-12))+"px";menu.style.left=Math.max(12,Math.min(r.left,innerWidth-menu.offsetWidth-12))+"px";}
+
+  // Account colours reach a style only after matching #rrggbb.
+  function colorOf(a) { return a && /^#[0-9a-f]{6}$/.test(a.color) ? a.color : ""; }
+  function paintDot(dot, a) { dot.style.background=colorOf(a);dot.hidden=!colorOf(a); }
+  function newDot() { var d=document.createElement("span");d.className="dot";d.setAttribute("aria-hidden","true");return d; }
+  // A 3px line in the account's colour on the window's starting edge. It lives
+  // outside WhatsApp's tree and takes no clicks.
+  function drawStripe() {
+    var color=colorOf(state.accounts.find(function(a){return a.id===state.current_id;}));
+    if(!color||window.__WHATRUST_NO_OVERLAY||!document.documentElement){if(stripe)stripe.remove();stripe=null;return;}
+    if(!stripe){stripe=document.createElement("div");stripe.setAttribute("data-whatrust","accent");stripe.setAttribute("aria-hidden","true");stripe.style.cssText="position:fixed;top:0;bottom:0;inset-inline-start:0;width:3px;z-index:2147483646;pointer-events:none";}
+    stripe.style.background=color;
+    if(!stripe.isConnected)document.documentElement.appendChild(stripe);
+  }
 
   function draw() {
     if(!accountButton)return;
@@ -15,6 +29,7 @@
     var keepFocus=menu.open && !!focusKey;
     var own=state.accounts.find(function(a){return a.id===state.current_id;});
     accountName.textContent=own ? own.name : L("Contas","Accounts","Hesaplar");
+    paintDot(accountDot,own);
     accountBadge.textContent=own && own.unread ? String(own.unread>99?"99+":own.unread) : "";
     accountBadge.hidden=!accountBadge.textContent;
     accountButton.setAttribute("aria-label",L("Trocar conta","Switch account","Hesap değiştir")+(own?": "+own.name:"")+(own&&own.unread?" · "+own.unread+L(" conversas não lidas"," unread chats"," okunmamış sohbet"):""));
@@ -22,7 +37,7 @@
     gear.setAttribute("aria-label",L("Configurações do Wastaw","Wastaw settings","Wastaw ayarları"));gear.title=L("Configurações do Wastaw","Wastaw settings","Wastaw ayarları");menu.setAttribute("aria-label",L("Contas do Wastaw","Wastaw accounts","Wastaw hesapları"));
     menu.replaceChildren();
     var title=document.createElement("h2");title.textContent=L("Suas contas","Your accounts","Hesaplarınız");menu.appendChild(title);
-    state.accounts.forEach(function(a){var b=button(a.name+(a.unread?" · "+a.unread+L(" conversas não lidas"," unread chats"," okunmamış sohbet"):""),function(){menu.close();call("switch_account",{id:a.id});});b.setAttribute("aria-current",String(a.id===state.current_id));b.dataset.item=a.id;menu.appendChild(b);});
+    state.accounts.forEach(function(a){var b=button(a.name+(a.unread?" · "+a.unread+L(" conversas não lidas"," unread chats"," okunmamış sohbet"):""),function(){menu.close();call("switch_account",{id:a.id});});b.setAttribute("aria-current",String(a.id===state.current_id));b.dataset.item=a.id;if(colorOf(a)){var dot=newDot();paintDot(dot,a);b.prepend(dot);}menu.appendChild(b);});
     var manage=button(L("Gerenciar contas e configurações","Manage accounts and settings","Hesapları ve ayarları yönet"),openPanel);manage.dataset.item="manage";menu.appendChild(manage);
     var close=button(L("Fechar","Close","Kapat"),function(){menu.close();});close.dataset.item="close";menu.appendChild(close);
     status=document.createElement("p");status.setAttribute("role","status");status.textContent=own?L("Conta atual: ","Current account: ","Geçerli hesap: ")+own.name:L("Escolha uma conta","Choose an account","Bir hesap seçin");menu.appendChild(status);
@@ -30,7 +45,7 @@
     if(keepFocus){var restore=Array.from(menu.querySelectorAll("button")).find(function(b){return b.dataset.item===focusKey;})||menu.querySelector("button");if(restore)restore.focus();}
   }
   window.__wrRelang=function(){if(accountButton)draw();};
-  window.__whatrustState=function(next){if(!next)return;state=next;window.__whatrustPreferNative=!!next.native_notifications;window.__whatrustNotificationEpoch=next.notification_epoch||0;window.__whatrustLocked=!!next.notifications_locked;draw();};
+  window.__whatrustState=function(next){if(!next)return;state=next;window.__whatrustPreferNative=!!next.native_notifications;window.__whatrustNotificationEpoch=next.notification_epoch||0;window.__whatrustLocked=!!next.notifications_locked;window.__whatrustLockedNotice=!!next.locked_notice;var privacy=window.__whatrustPrivacy;if(next.blur&&privacy&&privacy.force)privacy.force(next.blur.key,!!next.blur.on);drawStripe();draw();};
   function create(){
     host=document.createElement("span");host.id="__whatrust_controls";host.setAttribute("data-whatrust","controls");
     host.style.cssText="display:inline-flex;align-items:center;flex:0 0 auto;min-width:84px;max-width:200px;margin-inline-start:8px;align-self:center";
@@ -46,6 +61,9 @@
       :host([data-compact="true"]) .account-name{display:none}
       .badge{flex:none;min-width:16px;height:16px;padding:0 4px;border-radius:9px;background:#21c063;color:#0a0a0a;font:10px/16px system-ui;text-align:center}
       :host([data-compact="true"]) .badge{position:absolute;inset-inline-end:0;top:0}
+      .dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%}
+      :host([data-compact="true"]) .account>.dot{position:absolute;inset-inline-start:6px;bottom:6px}
+      dialog .dot{margin-inline-end:8px}
       [hidden]{display:none!important}svg{width:24px;height:24px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
       dialog{color-scheme:light dark;color:light-dark(#0a0a0a,#fafafa);background:light-dark(#fff,#232626);border:1px solid #8882;border-radius:8px;box-shadow:0 2px 12px #0005;width:320px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;padding:12px 8px;inset:auto;margin:0;scrollbar-width:thin;scrollbar-color:rgba(134,150,160,.45) transparent}
       dialog::-webkit-scrollbar{width:8px}dialog::-webkit-scrollbar-track{background:transparent}dialog::-webkit-scrollbar-thumb{background-color:rgba(134,150,160,.45);border:2px solid transparent;border-radius:4px;background-clip:padding-box}
@@ -55,9 +73,9 @@
     var bar=document.createElement("span");bar.className="bar";
     accountButton=button("Contas",function(){draw();if(!menu.open)menu.showModal();positionMenu();accountButton.setAttribute("aria-expanded","true");var b=menu.querySelector("button");if(b)b.focus();});accountButton.className="account";accountButton.textContent="";
     var people=document.createElementNS("http://www.w3.org/2000/svg","svg"),peoplePath=document.createElementNS("http://www.w3.org/2000/svg","path");people.setAttribute("viewBox","0 0 24 24");people.setAttribute("aria-hidden","true");peoplePath.setAttribute("d","M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M16 3a4 4 0 0 1 0 8 M22 21v-2a4 4 0 0 0-3-3.87 M13 7a4 4 0 1 1-8 0a4 4 0 0 1 8 0");people.appendChild(peoplePath);
-    accountName=document.createElement("span");accountName.className="account-name";
+    accountDot=newDot();accountName=document.createElement("span");accountName.className="account-name";
     accountBadge=document.createElement("span");accountBadge.className="badge";accountBadge.setAttribute("aria-hidden","true");
-    accountButton.append(people,accountName,accountBadge);accountButton.setAttribute("aria-haspopup","dialog");accountButton.setAttribute("aria-expanded","false");
+    accountButton.append(people,accountDot,accountName,accountBadge);accountButton.setAttribute("aria-haspopup","dialog");accountButton.setAttribute("aria-expanded","false");
     gear=button("⚙",openPanel);gear.setAttribute("aria-label","Configurações do Wastaw");gear.title="Configurações do Wastaw";
     gear.textContent="";
     // Gear path: Lucide "settings" icon (ISC licence, https://lucide.dev).

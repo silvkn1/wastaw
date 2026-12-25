@@ -56,7 +56,7 @@ check("every static string in the HTML pages has an English entry", () => {
 
 check("every t(\"…\") literal in the scripts has an English entry", () => {
   const missing = [];
-  for (const f of ["main.js", "panel.js", "lock.js", "shell.js", "dialog.js", "hotkey.js", "updates.js"]) {
+  for (const f of ["main.js", "panel.js", "scenes.js", "lock.js", "shell.js", "dialog.js", "hotkey.js", "updates.js"]) {
     for (const m of read(f).matchAll(/\bt\(\s*(["'])((?:\\.|(?!\1).)*)\1/g)) {
       const s = norm(m[2].replace(/\\(.)/g, "$1"));
       if (!(s in EN)) missing.push(`${f}: ${s}`);
@@ -69,7 +69,7 @@ check("strings assigned to the page by the scripts have an English entry", () =>
   // textContent = "…" / Dlg.*("…", {title: "…", okLabel: "…"}) literals.
   const missing = [];
   const re = /(?:textContent\s*=\s*|title\s*:\s*|okLabel\s*:\s*|requiredMessage\s*:\s*|Dlg\.(?:alert|confirm|prompt)\(\s*)(["'])((?:\\.|(?!\1).)*[A-Za-zÀ-ú](?:\\.|(?!\1).)*)\1/g;
-  for (const f of ["main.js", "lock.js", "panel.js", "updates.js"]) {
+  for (const f of ["main.js", "lock.js", "panel.js", "scenes.js", "updates.js"]) {
     for (const m of read(f).matchAll(re)) {
       const s = norm(m[2].replace(/\\(.)/g, "$1"));
       if (!/[À-ú]|\s/.test(s) && !(s in EN)) {
@@ -115,6 +115,30 @@ check("Arabic, Indonesian and Turkish are present, translate and fall back to En
   assert.equal(TR["Cancelar"], "İptal");
   assert.equal(AR["Configurações"], "الإعدادات");
   assert.equal(TR["Configurações"], "Ayarlar");
+});
+
+check("scenes and quick palette strings exist in every language", () => {
+  const names = { "Ambientes": ["Scenes", "Ambientes", "الأوضاع", "Suasana", "Ortamlar"], "Paleta rápida": ["Quick palette", "Paleta rápida", "اللوحة السريعة", "Palet cepat", "Hızlı palet"] };
+  for (const [pt, expected] of Object.entries(names)) {
+    assert.deepEqual([I18n.EN, I18n.ES, I18n.AR, I18n.ID, I18n.TR].map((table) => table[pt]), expected);
+  }
+  const used = new Set();
+  const html = read("index.html");
+  for (const id of ["sec-notificacoes", "sec-ambientes", "sec-paleta"]) {
+    const start = html.indexOf(`id="${id}"`);
+    assert.ok(start > 0, id);
+    visibleTexts(html.slice(start, html.indexOf("</section>", start))).forEach((s) => used.add(s));
+  }
+  for (const m of read("scenes.js").matchAll(/\bt\(\s*"((?:\\.|[^"\\])*)"/g)) used.add(norm(m[1].replace(/\\(.)/g, "$1")));
+  for (const s of ["Cor da conta de {0}", "Remover cor da conta", "Silenciada pelo ambiente", "Conteúdo oculto (app bloqueado)"]) {
+    assert.ok(s in EN, s);
+    used.add(s);
+  }
+  const missing = [];
+  for (const [name, table] of [["es", I18n.ES], ["ar", I18n.AR], ["id", I18n.ID], ["tr", I18n.TR]]) {
+    for (const s of used) if (s in EN && !SAME.has(s) && !(s in table)) missing.push(`${name}: ${s}`);
+  }
+  assert.deepEqual(missing, []);
 });
 
 check("only Arabic is right to left", () => {

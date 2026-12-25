@@ -164,6 +164,16 @@ macro_rules! account_webview {
                 media_volume(crate::settings::load($app).notification_volume),
                 media_volume(crate::settings::load($app).call_volume)
             ))
+            // The active scene's blur, read by privacy.js as it starts.
+            .initialization_script(format!(
+                "window.__wastawBlur={};",
+                serde_json::json!(crate::modes::blur_state($app))
+            ))
+            .on_page_load(|view, payload| {
+                if payload.event() == tauri::webview::PageLoadEvent::Finished {
+                    let _ = view.eval(page_state_script(view.app_handle(), view.label()));
+                }
+            })
             .initialization_script(include_str!("../resources/integration.js"))
             .initialization_script(BRIDGE_JS)
             // Opt-in: block only automatic page chimes, not native OS notifications.
@@ -174,6 +184,9 @@ macro_rules! account_webview {
             })
             .initialization_script(MEDIA_JS)
             .initialization_script(include_str!("../resources/privacy.js"))
+            // Quick palette. Not tied to `page_overlays`: it leaves WhatsApp's
+            // DOM alone until opened.
+            .initialization_script(include_str!("../resources/palette.js"))
             .initialization_script(if crate::settings::load($app).sidebar_resize {
                 SIDEBAR_RESIZE_JS
             } else {
@@ -939,10 +952,18 @@ pub fn apply_zoom_all(app: &AppHandle, zoom: f64) {
 }
 
 /// Whether WhatsApp's alert tones may play in this account's page: the global
-/// Notification sound setting and the account's own Notifications switch.
+/// Notification sound setting, the account's own Notifications switch and the
+/// active scene.
 fn sound_on(app: &AppHandle, label: &str) -> bool {
-    crate::settings::load(app).notification_sound
-        && accounts::notifications_on(&accounts::load(app), label)
+    page_sound(
+        crate::settings::load(app).notification_sound,
+        accounts::notifications_on(&accounts::load(app), label),
+        crate::modes::muted(app, label),
+    )
+}
+
+fn page_sound(setting: bool, account_on: bool, mode_muted: bool) -> bool {
+    setting && account_on && !mode_muted
 }
 
 /// A volume in percent as the page's media elements take it: 0 to 1.
@@ -953,18 +974,36 @@ fn media_volume(percent: u32) -> f64 {
 /// Apply the notification sound and both volumes to every open account page, so a
 /// change in Settings takes effect without reloading WhatsApp. Pages that are
 /// not open read the same value from their initialization script. An account
-/// with notifications off stays silent whatever the global value is.
+/// with notifications off, or muted by the active scene, stays silent whatever
+/// the global value is.
 pub fn apply_notification_sound(app: &AppHandle, settings: &crate::settings::Settings) {
-    let level = media_volume(settings.notification_volume);
-    let calls = media_volume(settings.call_volume);
+    let mode = crate::modes::active(app);
     for a in accounts::load(app).accounts {
-        let on = settings.notification_sound && a.notifications;
-        if let Some(v) = app.get_webview(&accounts::window_label(&a.id)) {
-            let _ = v.eval(format!(
-                "window.__whatrustSetNotificationSound&&window.__whatrustSetNotificationSound({on},{level},{calls});"
-            ));
+        let label = accounts::window_label(&a.id);
+        let on = page_sound(
+            settings.notification_sound,
+            a.notifications,
+            mode.as_ref().is_some_and(|m| m.mutes(&label)),
+        );
+        if let Some(v) = app.get_webview(&label) {
+            let _ = v.eval(sound_script(on, settings));
         }
     }
+}
+
+fn sound_script(on: bool, settings: &crate::settings::Settings) -> String {
+    format!(
+        "window.__whatrustSetNotificationSound&&window.__whatrustSetNotificationSound({on},{},{});",
+        media_volume(settings.notification_volume),
+        media_volume(settings.call_volume)
+    )
+}
+
+/// The initialization scripts carry the state from when the view was built, and
+/// run again on every reload: bring a page that just loaded up to date.
+fn page_state_script(app: &AppHandle, label: &str) -> String {
+    let settings = crate::settings::load(app);
+    sound_script(sound_on(app, label), &settings) + &crate::modes::blur_script(app)
 }
 
 /// Largest single dropped file we will inline-inject into the page. The page must
@@ -2751,6 +2790,26 @@ mod tests {
     #[test]
     fn no_active_window_is_shown() {
         assert_eq!(toggle_decision(None), ToggleAct::Show);
+    }
+
+    #[test]
+    fn a_scene_mute_also_silences_the_page_tones() {
+        use super::page_sound;
+        assert!(page_sound(true, true, false));
+        assert!(!page_sound(true, true, true));
+        assert!(!page_sound(false, true, false));
+        assert!(!page_sound(true, false, false));
+    }
+
+    #[test]
+    fn the_palette_script_is_injected_after_privacy() {
+        let source = include_str!("window.rs");
+        let production = source.split("mod tests {").next().unwrap();
+        let privacy = production.find("../resources/privacy.js").unwrap();
+        let palette = production
+            .find("../resources/palette.js")
+            .expect("palette.js");
+        assert!(privacy < palette);
     }
 
     #[test]

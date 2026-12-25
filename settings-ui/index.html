@@ -10,7 +10,7 @@
   </head>
   <body>
     <header class="app-header"><div><strong>Configurações</strong><span>Wastaw</span></div><button id="back-to-chat" type="button" class="secondary back-button" aria-label="Voltar ao WhatsApp" title="Voltar ao WhatsApp" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5 M12 5l-7 7 7 7"/></svg><span>Voltar ao WhatsApp</span></button></header>
-    <div class="settings-layout"><nav class="settings-nav" aria-label="Configurações"><a href="#sec-contas">Contas</a><a href="#sec-notificacoes">Notificações</a><a href="#sec-aparencia">Aparência</a><a href="#sec-seguranca">Segurança</a><a href="#sec-sistema">Inicialização</a><a href="#sec-rede">Rede</a><a href="#sec-atalhos">Atalhos</a><a href="#sec-diagnostico">Diagnóstico</a><a href="#sec-problemas">Problemas</a><a class="nav-about" href="#sec-atualizacoes"><span class="nav-about-text"><span>Sobre o Wastaw</span><span class="nav-version" id="nav_version"></span></span></a></nav>
+    <div class="settings-layout"><nav class="settings-nav" aria-label="Configurações"><a href="#sec-contas">Contas</a><a href="#sec-notificacoes">Notificações</a><a href="#sec-ambientes">Ambientes</a><a href="#sec-paleta">Paleta rápida</a><a href="#sec-aparencia">Aparência</a><a href="#sec-seguranca">Segurança</a><a href="#sec-sistema">Inicialização</a><a href="#sec-rede">Rede</a><a href="#sec-atalhos">Atalhos</a><a href="#sec-diagnostico">Diagnóstico</a><a href="#sec-problemas">Problemas</a><a class="nav-about" href="#sec-atualizacoes"><span class="nav-about-text"><span>Sobre o Wastaw</span><span class="nav-version" id="nav_version"></span></span></a></nav>
     <!-- Local preferences use familiar WhatsApp rows: titled
          groups of boxed-list rows, a title + subtitle on the left and the control
          on the right. Element ids are what main.js uses; keep them stable. -->
@@ -62,7 +62,89 @@
     <span class="row-subtitle">Silencia o som interno das notificações do WhatsApp Web sem alterar os sons nativos de notificação do sistema. Requer reiniciar o Wastaw.</span>
   </span>
   <input type="checkbox" class="switch" id="suppress_web_notification_sounds">
-</label><label class="row"><span class="row-text"><span class="row-title">Avisar com o aplicativo aberto</span><span class="row-subtitle">Receber avisos mesmo com a janela em primeiro plano.</span></span><input type="checkbox" class="switch" id="notify_when_focused"></label><label class="row"><span class="row-text"><span class="row-title">Avisar na conversa que estou lendo</span><span class="row-subtitle">Também avisar mensagens novas na conversa aberta.</span></span><input type="checkbox" class="switch" id="notify_active_chat"></label><label class="row"><span class="row-text"><span class="row-title">Respeitar conversas silenciadas</span><span class="row-subtitle">Quando o silenciamento não puder ser confirmado, o detector adicional permanece silencioso.</span></span><input type="checkbox" class="switch" id="respect_muted"></label><label class="row"><span class="row-text"><span class="row-title">Não perturbe</span><span class="row-subtitle">Sem avisos do Wastaw neste horário. As mensagens continuam chegando.</span></span><input type="checkbox" class="switch" id="quiet_hours"></label><div class="row" id="quiet_times_row"><span class="row-text"><span class="row-title">Horário do não perturbe</span><span class="row-subtitle">Pode passar da meia-noite, por exemplo 22:00 até 08:00.</span></span><div class="hotkey-row"><input type="time" id="quiet_start" aria-label="Início do não perturbe"><input type="time" id="quiet_end" aria-label="Fim do não perturbe"></div></div></div><p class="group-note">O detector adicional só usa mensagens novas identificáveis. Conversas silenciadas, histórico e estados desconhecidos não geram avisos adicionais.</p></section>
+</label><label class="row"><span class="row-text"><span class="row-title">Avisar com o aplicativo aberto</span><span class="row-subtitle">Receber avisos mesmo com a janela em primeiro plano.</span></span><input type="checkbox" class="switch" id="notify_when_focused"></label><label class="row"><span class="row-text"><span class="row-title">Avisar com o app bloqueado</span><span class="row-subtitle">Mostra só “Há uma nova mensagem”, sem conta, remetente, texto ou foto, no máximo uma vez a cada 30 segundos.</span></span><input type="checkbox" class="switch" id="notify_when_locked"></label><label class="row"><span class="row-text"><span class="row-title">Avisar na conversa que estou lendo</span><span class="row-subtitle">Também avisar mensagens novas na conversa aberta.</span></span><input type="checkbox" class="switch" id="notify_active_chat"></label><label class="row"><span class="row-text"><span class="row-title">Respeitar conversas silenciadas</span><span class="row-subtitle">Quando o silenciamento não puder ser confirmado, o detector adicional permanece silencioso.</span></span><input type="checkbox" class="switch" id="respect_muted"></label><label class="row"><span class="row-text"><span class="row-title">Não perturbe</span><span class="row-subtitle">Sem avisos do Wastaw neste horário. As mensagens continuam chegando.</span></span><input type="checkbox" class="switch" id="quiet_hours"></label><div class="row" id="quiet_times_row"><span class="row-text"><span class="row-title">Horário do não perturbe</span><span class="row-subtitle">Pode passar da meia-noite, por exemplo 22:00 até 08:00.</span></span><div class="hotkey-row"><input type="time" id="quiet_start" aria-label="Início do não perturbe"><input type="time" id="quiet_end" aria-label="Fim do não perturbe"></div></div></div><p class="group-note">O detector adicional só usa mensagens novas identificáveis. Conversas silenciadas, histórico e estados desconhecidos não geram avisos adicionais.</p></section>
+
+      <section class="group" id="sec-ambientes">
+        <h2 class="group-title">Ambientes</h2>
+        <p class="group-note">Um ambiente silencia contas, desfoca a tela ou bloqueia o app, agora ou em horários marcados. Só um fica ativo por vez.</p>
+        <div id="modes-list" class="boxed-list"></div>
+        <div class="group-actions"><button type="button" id="mode_add">Novo ambiente</button></div>
+        <p id="modes-note" class="group-note" role="status" aria-live="polite"></p>
+        <form id="mode_editor" class="issues-form" hidden novalidate>
+          <label class="issue-field">
+            <span class="row-title">Nome do ambiente</span>
+            <input type="text" id="mode_name" maxlength="40" autocomplete="off" />
+          </label>
+          <fieldset class="checks">
+            <legend class="row-title">Contas que podem notificar</legend>
+            <div id="mode_accounts" class="checks-list"></div>
+          </fieldset>
+          <div class="boxed-list">
+            <label class="row">
+              <span class="row-text"><span class="row-title">Desfocar a tela</span>
+                <span class="row-subtitle">Usa as opções de desfoque que você já escolheu. O atalho de desfoque ainda pode desligar.</span></span>
+              <input type="checkbox" class="switch" id="mode_blur" />
+            </label>
+            <label class="row">
+              <span class="row-text"><span class="row-title">Bloquear o app ao começar</span>
+                <span class="row-subtitle">Só funciona com o bloqueio do app ativado em Segurança.</span></span>
+              <input type="checkbox" class="switch" id="mode_lock" />
+            </label>
+            <label class="row">
+              <span class="row-text"><span class="row-title">Seguir um horário</span></span>
+              <input type="checkbox" class="switch" id="mode_scheduled" />
+            </label>
+          </div>
+          <div id="mode_schedule" hidden>
+            <fieldset class="checks">
+              <legend class="row-title">Dias da semana</legend>
+              <div class="checks-list">
+              <label class="check"><input type="checkbox" id="mode_day_1" /><span>Seg</span></label>
+              <label class="check"><input type="checkbox" id="mode_day_2" /><span>Ter</span></label>
+              <label class="check"><input type="checkbox" id="mode_day_3" /><span>Qua</span></label>
+              <label class="check"><input type="checkbox" id="mode_day_4" /><span>Qui</span></label>
+              <label class="check"><input type="checkbox" id="mode_day_5" /><span>Sex</span></label>
+              <label class="check"><input type="checkbox" id="mode_day_6" /><span>Sáb</span></label>
+              <label class="check"><input type="checkbox" id="mode_day_7" /><span>Dom</span></label>
+              </div>
+            </fieldset>
+            <div class="hotkey-row">
+              <label class="check"><span>Início</span><input type="time" id="mode_from" /></label>
+              <label class="check"><span>Fim</span><input type="time" id="mode_to" /></label>
+            </div>
+            <p class="group-note">Pode passar da meia-noite, por exemplo 22:00 até 06:00.</p>
+          </div>
+          <p id="mode_error" class="hotkey-hint" role="alert"></p>
+          <div class="group-actions">
+            <button type="submit">Salvar ambiente</button>
+            <button type="button" id="mode_cancel" class="secondary">Cancelar</button>
+          </div>
+        </form>
+      </section>
+      <section class="group" id="sec-paleta">
+        <h2 class="group-title">Paleta rápida</h2>
+        <p class="group-note">Pressione Ctrl+Shift+K (⌘+Shift+K no Mac) numa janela do WhatsApp para buscar respostas salvas, contas e ambientes. Escolher uma resposta só preenche o campo de texto; o Wastaw nunca envia a mensagem.</p>
+        <h3>Respostas salvas</h3>
+        <p class="hotkey-hint">Não guarde senhas nem dados pessoais nas respostas: elas ficam neste computador sem criptografia e entram no backup.</p>
+        <div id="replies-list" class="boxed-list"></div>
+        <div class="group-actions"><button type="button" id="reply_add">Nova resposta</button></div>
+        <p id="replies-note" class="group-note" role="status" aria-live="polite"></p>
+        <form id="reply_editor" class="issues-form" hidden novalidate>
+          <label class="issue-field">
+            <span class="row-title">Título</span>
+            <input type="text" id="reply_title" maxlength="60" autocomplete="off" />
+          </label>
+          <label class="issue-field">
+            <span class="row-title">Texto da resposta</span>
+            <textarea id="reply_text" rows="6" maxlength="2000"></textarea>
+          </label>
+          <p id="reply_error" class="hotkey-hint" role="alert"></p>
+          <div class="group-actions">
+            <button type="submit">Salvar resposta</button>
+            <button type="button" id="reply_cancel" class="secondary">Cancelar</button>
+          </div>
+        </form>
+      </section>
 
       <section class="group" id="sec-sistema">
         <h2 class="group-title">Comportamento</h2>
@@ -435,6 +517,7 @@
     <script src="dialog.js"></script>
     <script src="hotkey.js"></script>
     <script src="main.js"></script>
+    <script src="scenes.js"></script>
     <script src="panel.js"></script>
     <script src="notes.js"></script>
     <script src="updates.js"></script>

@@ -20,9 +20,9 @@ function node(tag) {
   };
 }
 
-function harness({ stored = null, documentElement = true } = {}) {
+function harness({ stored = null, documentElement = true, blur } = {}) {
   const listeners = {}, docListeners = {};
-  const store = new Map(stored ? [['whatrust.privacy', JSON.stringify(stored)]] : []);
+  const store = new Map(stored ? [['whatrust.privacy.v2', JSON.stringify(stored)]] : []);
   const html = node('html');
   const document = {
     documentElement: documentElement ? html : null,
@@ -30,7 +30,7 @@ function harness({ stored = null, documentElement = true } = {}) {
     createElement: node,
     addEventListener(ev, fn) { docListeners[ev] = fn; },
   };
-  const window = { addEventListener(ev, fn) { listeners[ev] = fn; }, __WR_LANG: 'en', location: { origin: 'https://web.whatsapp.com' } };
+  const window = { addEventListener(ev, fn) { listeners[ev] = fn; }, __WR_LANG: 'en', location: { origin: 'https://web.whatsapp.com' }, __wastawBlur: blur };
   runInNewContext(source, {
     window, document,
     localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, v) },
@@ -60,4 +60,64 @@ test('init still runs when the script starts before <html> exists (WebView2)', (
   assert.equal(typeof docListeners.DOMContentLoaded, 'function');
   document.documentElement = html; document.body = node('body');
   assert.doesNotThrow(() => docListeners.DOMContentLoaded());
+});
+
+const shown = h => h.html.attrs['data-wr-privacy'];
+const savedOn = h => JSON.parse(h.store.get('whatrust.privacy.v2')).on;
+
+test('force() blurs without saving it into the user setting', () => {
+  const h = harness();
+  h.window.__whatrustPrivacy.force('a', true);
+  assert.equal(shown(h), 'on');
+  assert.equal(savedOn(h), false);
+});
+
+test('toggle() lifts a forced blur, and the same state sent again does not restore it', () => {
+  const h = harness();
+  const p = h.window.__whatrustPrivacy;
+  p.force('a', true);
+  p.toggle();
+  assert.equal(shown(h), 'off');
+  p.force('a', true);
+  assert.equal(shown(h), 'off');
+  assert.equal(savedOn(h), false);
+});
+
+test('a new state without blur returns the user setting', () => {
+  const h = harness({ stored: { on: true } });
+  const p = h.window.__whatrustPrivacy;
+  p.force('a', true);
+  p.toggle();
+  assert.equal(shown(h), 'off');
+  assert.equal(savedOn(h), true);
+  p.force('b', false);
+  assert.equal(shown(h), 'on');
+});
+
+test('mask follows the forced blur', () => {
+  const h = harness();
+  const p = h.window.__whatrustPrivacy;
+  p.force('a', true);
+  assert.equal(p.mask('Alice', { body: 'hi' }).title, 'WhatsApp');
+  p.toggle();
+  assert.equal(p.mask('Alice', { body: 'hi' }).title, 'Alice');
+});
+
+test('the start-up value applies at init and counts as the last key', () => {
+  const h = harness({ blur: { key: 'a', on: true } });
+  h.document.body = node('body');
+  h.docListeners.DOMContentLoaded();
+  assert.equal(shown(h), 'on');
+  h.window.__whatrustPrivacy.toggle();
+  h.window.__whatrustPrivacy.force('a', true);
+  assert.equal(shown(h), 'off');
+  assert.equal(savedOn(h), false);
+});
+
+test('force() before <html> exists does not throw and applies at init', () => {
+  const h = harness({ documentElement: false });
+  assert.doesNotThrow(() => h.window.__whatrustPrivacy.force('a', true));
+  h.document.documentElement = h.html; h.document.body = node('body');
+  h.docListeners.DOMContentLoaded();
+  assert.equal(shown(h), 'on');
 });

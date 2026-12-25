@@ -121,7 +121,7 @@ function createHarness(opts = {}) {
     dispatchEvent(event) {
       if (!event.target) event.target = this;
       dispatchMap(this.listeners, event);
-      if (this.parent) this.parent.dispatchEvent(event);
+      if (this.parent && !event.stopped) this.parent.dispatchEvent(event);
     }
     appendChild(c) { c.parent = this; this.children.push(c); return c; }
     append(...nodes) { for (const n of nodes) this.appendChild(n); }
@@ -147,7 +147,7 @@ function createHarness(opts = {}) {
   const getEl = (id) => {
     if (!elements.has(id)) {
       const el = new FakeEl(id);
-      if (["close_to_tray", "language", "zoom", "theme", "title_bar", "rendering", "sleep_idle_hours", "quiet_hours", "quiet_start", "quiet_end", "proxy_mode", "proxy_host", "proxy_port", "hotkey", "blur_hotkey", "notification_sound", "notification_volume", "call_volume", "auto_update_check", "auto_update_install"].includes(id)) {
+      if (["close_to_tray", "language", "zoom", "theme", "title_bar", "rendering", "sleep_idle_hours", "quiet_hours", "quiet_start", "quiet_end", "proxy_mode", "proxy_host", "proxy_port", "hotkey", "blur_hotkey", "notification_sound", "notification_volume", "call_volume", "auto_update_check", "auto_update_install", "accounts-list"].includes(id)) {
         el.parent = prefsEl;
       }
       if (id === "zoom") {
@@ -215,7 +215,7 @@ function createHarness(opts = {}) {
             storedSettings = { ...payload.settings };
             return opts.saveWarning ?? null;
           }
-          if (cmd === "list_accounts") return [];
+          if (cmd === "list_accounts") return opts.accounts || [];
           if (cmd === "get_lock_status") return { enabled: false };
           if (cmd === "notification_diagnostics") return { accounts: [], adapters: {}, recent: [], native: {}, recording: true, version: "0.7.1" };
           return null;
@@ -376,6 +376,33 @@ await check("failed save keeps dirty true and prompts before leaving", async () 
     await h.clickBack();
     assert.equal(h.confirmCalls.length, 1, "expected confirm prompt when save failed");
     assert.ok(!h.invokeCalls.some((c) => c.cmd === "close_app_panel"));
+  } finally {
+    h.cleanup();
+  }
+});
+
+await check("an account colour saves at once and does not mark the page dirty", async () => {
+  const h = createHarness({
+    initialLang: "en",
+    accounts: [{ id: "a", name: "Work", color: "#1daa61" }, { id: "b", name: "Home", color: "red" }],
+  });
+  try {
+    await flush();
+    const pickers = h.getEl("accounts-list").children.map((row) => row.children.find((c) => c.type === "color"));
+    assert.equal(pickers[0].value, "#1daa61");
+    assert.equal(pickers[1].value, "#808080", "an invalid colour is not used");
+    assert.match(pickers[1].className, /unset/);
+    pickers[0].value = "#ff0000";
+    const typed = new h.ctx.Event("input");
+    typed.stopPropagation = () => { typed.stopped = true; };
+    pickers[0].dispatchEvent(typed);
+    pickers[0].dispatchEvent(new h.ctx.Event("change"));
+    await flush();
+    const call = h.invokeCalls.find((c) => c.cmd === "set_account_color");
+    assert.equal(call.payload.id, "a");
+    assert.equal(call.payload.color, "#ff0000");
+    await h.clickBack();
+    assert.equal(h.confirmCalls.length, 0);
   } finally {
     h.cleanup();
   }

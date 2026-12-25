@@ -5,10 +5,11 @@
 //!   handler (issue #23); the OS then starts us (or, through single-instance,
 //!   the running copy) with the link as an argument, or on macOS sends an
 //!   open-URL event.
-//! - `https://wa.me/<number>`, `https://api.whatsapp.com/send?phone=…` and
-//!   `https://chat.whatsapp.com/<invite>` — click-to-chat and group-invite links,
-//!   which a browser would redirect to WhatsApp Web anyway. Clicked inside a chat
-//!   they stay in the app instead of opening a browser tab.
+//! - `https://wa.me/<number>`, `https://api.whatsapp.com/send?phone=…`,
+//!   `https://chat.whatsapp.com/<invite>` and `https://whatsapp.com/channel/<code>`
+//!   (also `whatsapp://channel/<code>`) — click-to-chat, group-invite and channel
+//!   links, which a browser would redirect to WhatsApp Web anyway. Clicked inside
+//!   a chat they stay in the app instead of opening a browser tab.
 //!
 //! Each maps to the WhatsApp Web URL a browser lands on for the same link, which
 //! WhatsApp Web itself turns into "open this chat" / "join this group".
@@ -27,6 +28,23 @@ pub fn whatsapp_web_url(raw: &str) -> Option<Url> {
         // whatsapp://send?phone=… — the host is the action.
         ("whatsapp", Some("send")) => send_url(&url, None),
         ("whatsapp", Some("chat")) => invite_url(query(&url, "code")?),
+        ("whatsapp", Some("channel")) => {
+            let mut segments = url.path_segments()?.filter(|s| !s.is_empty());
+            match (segments.next(), segments.next()) {
+                (Some(code), None) => channel_url(code),
+                _ => None,
+            }
+        }
+        ("http" | "https", Some("whatsapp.com" | "www.whatsapp.com"))
+            if url.path().starts_with("/channel/") =>
+        {
+            // The first segment is "channel".
+            let mut segments = url.path_segments()?.filter(|s| !s.is_empty()).skip(1);
+            match (segments.next(), segments.next()) {
+                (Some(code), None) => channel_url(code),
+                _ => None,
+            }
+        }
         ("http" | "https", Some("wa.me" | "www.wa.me")) => {
             let mut segments = url.path_segments()?.filter(|s| !s.is_empty());
             let first = segments.next();
@@ -135,13 +153,26 @@ fn send_url(url: &Url, path_phone: Option<&str>) -> Option<Url> {
     Some(out)
 }
 
-/// `…/accept?code=<invite>` — WhatsApp Web's group-invite page. Invite codes are
-/// alphanumeric; anything else is rejected rather than passed through.
+/// Invite and channel codes are alphanumeric; anything else is rejected rather
+/// than passed through.
+fn is_code(code: &str) -> bool {
+    !code.is_empty() && code.len() <= 64 && code.chars().all(|c| c.is_ascii_alphanumeric())
+}
+
+/// `…/accept?code=<invite>` — WhatsApp Web's group-invite page.
 fn invite_url(code: String) -> Option<Url> {
-    if code.is_empty() || code.len() > 64 || !code.chars().all(|c| c.is_ascii_alphanumeric()) {
+    if !is_code(&code) {
         return None;
     }
     Url::parse(&format!("{WEB}/accept?code={code}")).ok()
+}
+
+/// The address WhatsApp's own channel page sends a browser to.
+fn channel_url(code: &str) -> Option<Url> {
+    if !is_code(code) {
+        return None;
+    }
+    Url::parse(&format!("{WEB}/accept?channel_invite_code={code}")).ok()
 }
 
 #[cfg(test)]
@@ -204,6 +235,29 @@ mod tests {
         // An invite code that isn't one can't smuggle a path or query in.
         assert_eq!(map("whatsapp://chat?code=../../logout"), None);
         assert_eq!(map("https://chat.whatsapp.com/abc/def"), None);
+    }
+
+    #[test]
+    fn channel_links_open_the_channel() {
+        let want = Some("https://web.whatsapp.com/accept?channel_invite_code=0029VaAbCd".into());
+        for raw in [
+            "https://whatsapp.com/channel/0029VaAbCd",
+            "https://www.whatsapp.com/channel/0029VaAbCd?x=1",
+            "whatsapp://channel/0029VaAbCd",
+        ] {
+            assert_eq!(map(raw), want, "{raw}");
+        }
+        let long = format!("https://whatsapp.com/channel/{}", "a".repeat(65));
+        for raw in [
+            "https://whatsapp.com/channel",
+            "https://whatsapp.com/channel/a/b",
+            "https://whatsapp.com/channel/..%2Flogout",
+            "whatsapp://channel",
+            "whatsapp://channel/a/b",
+            long.as_str(),
+        ] {
+            assert_eq!(map(raw), None, "{raw}");
+        }
     }
 
     #[test]
