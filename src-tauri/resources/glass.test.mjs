@@ -17,7 +17,7 @@ const DARK_TEXT = 'rgb(250, 250, 250)', LIGHT_TEXT = 'rgb(10, 10, 10)';
 // between them. Our style sheet is read back to move things, and `faults`
 // break one measurement at a time once the area has been widened.
 function world({ origin = 'https://web.whatsapp.com', frame = false, initial, windows = true, blur = true, side = true, main = true, rows = 6, content = 2000, footWrapped = false, text = LIGHT_TEXT, wall = '#f5f1eb', body = true, faults = {} } = {}) {
-  const observers = [], resizers = [], timers = [], warned = [], listeners = {};
+  const observers = [], resizers = [], timers = [], warned = [], listeners = {}, maps = [];
   let measures = 0;
   const size = { head: 64, foot: 62, main: 800 };
 
@@ -103,7 +103,17 @@ function world({ origin = 'https://web.whatsapp.com', frame = false, initial, wi
   const document = {
     documentElement: html, head,
     body: null,
-    createElement: tag => new Node(tag),
+    createElement: tag => {
+      const el = new Node(tag);
+      if (tag === 'canvas') {
+        el.getContext = () => ({
+          createImageData: (width, height) => ({ width, height, data: new Uint8ClampedArray(4 * width * height) }),
+          putImageData: image => { el.image = image; },
+        });
+        el.toDataURL = () => { maps.push(el.image); return `data:image/png,${maps.length - 1}`; };
+      }
+      return el;
+    },
     createElementNS: (_, tag) => new Node(tag),
     getElementById: id => html.all().find(n => n.id === id) || null,
     addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
@@ -274,7 +284,7 @@ function world({ origin = 'https://web.whatsapp.com', frame = false, initial, wi
   const marked = () => html.all().concat(html).filter(n => n.hasAttribute(ATTR));
   const tokens = el => (el.getAttribute(ATTR) || '').split(' ').filter(Boolean).sort();
   const run = () => { for (const t of timers.splice(0)) t.fn?.(); };
-  return {
+  return { maps,
     window, document, html, parts, size, warned, observers, resizers, timers, media, faults, listeners, make, addRow, addMain, addBody,
     marked, tokens, styles, sheet, computed, run,
     measures: () => measures,
@@ -669,7 +679,7 @@ test('without backdrop-filter the panels are nearly solid and nothing is widened
   assert.ok(!widened(w));
   assert.doesNotMatch(w.sheet(), /backdrop-filter:/);
   assert.equal(w.svg().length, 0);
-  const fills = [...w.sheet().matchAll(/rgba\((?:255,255,255|28,30,32),(\.\d+)\)\) padding-box/g)].map(m => +m[1]);
+  const fills = [...w.sheet().matchAll(/border-image:url\("([^"]+)"\)/g)].map(m => /rgba\([\d,]+,(\.\d+)\)/.exec(decodeURIComponent(m[1]))).map(m => +m[1]);
   assert.ok(fills.length >= 2);
   assert.ok(fills.every(a => a >= 0.92), String(fills));
   assert.equal(w.warned.length, 0);
@@ -680,13 +690,14 @@ test('edge refraction is for Chromium only', () => {
   webkit.start();
   assert.equal(webkit.svg().length, 0);
   assert.doesNotMatch(webkit.sheet(), /url\(#/);
-  assert.match(webkit.sheet(), /-webkit-backdrop-filter:blur/);
+  assert.equal(webkit.maps.length, 0);
+  assert.match(webkit.sheet(), /-webkit-backdrop-filter:blur\(8px\)/);
 
   const chromium = world({ initial: true });
   chromium.start();
-  assert.match(chromium.sheet(), /backdrop-filter:blur\(8px\) url\(#wastaw-glass-head\)/);
-  assert.match(chromium.sheet(), /backdrop-filter:blur\(8px\) url\(#wastaw-glass-foot\)/);
-  assert.match(chromium.sheet(), /-webkit-backdrop-filter:blur\(8px\) url/);
+  assert.match(chromium.sheet(), /;backdrop-filter:url\(#wastaw-glass-head\)/);
+  assert.match(chromium.sheet(), /;backdrop-filter:url\(#wastaw-glass-foot\)/);
+  assert.match(chromium.sheet(), /-webkit-backdrop-filter:url/);
 });
 
 test('the refraction map is neutral inside and pulls only inwards at the rim', () => {
@@ -696,16 +707,56 @@ test('the refraction map is neutral inside and pulls only inwards at the rim', (
   assert.equal(filter.getAttribute('color-interpolation-filters'), 'sRGB');
   assert.equal(filter.getAttribute('width'), '768');
   assert.equal(filter.getAttribute('height'), '54');
-  const [image, displace] = filter.children;
-  assert.equal(displace.getAttribute('in'), 'SourceGraphic');
-  const map = decodeURIComponent(image.getAttribute('href').replace('data:image/svg+xml,', ''));
-  assert.doesNotMatch(map, /filter|feGaussianBlur/, 'a blurred shape inside the map tears its edges');
-  // Red runs from +1/2 at the left edge to -1/2 at the right, 128 across the middle.
-  assert.match(map, /stop-color='#f00'.*stop-color='#800000'.*stop-color='#800000'.*stop-color='#000'/);
-  assert.match(map, /stop-color='#0f0'.*stop-color='#008000'.*stop-color='#008000'.*stop-color='#000'/);
-  // The map never folds over itself: the shift is smaller than the rim.
-  const rim = +/offset='([\d.]+)' stop-color='#800000'/.exec(map)[1] * 768;
-  assert.ok(+displace.getAttribute('scale') / 2 < rim + 0.5);
+  const mapOf = () => w.maps[+filter.children[0].getAttribute('href').split(',')[1]];
+  // One dot for 2 by 2 pixels: a full-size map makes scrolling much heavier.
+  assert.deepEqual([mapOf().width, mapOf().height], [384, 28]);
+  const reach = +filter.children.find(n => n.tagName === 'FEDISPLACEMENTMAP').getAttribute('scale');
+  // From a bar too low to be real to a composer with many lines.
+  for (const height of [16, 24, 40, 56, 136, 200]) {
+    w.size.head = height + 10;
+    w.resize();
+    const image = mapOf();
+    assert.deepEqual([image.width, image.height], [384, height / 2]);
+    const at = (x, y) => [...image.data.slice(4 * (y * image.width + x), 4 * (y * image.width + x) + 4)];
+    assert.deepEqual(at(192, height / 4), [128, 128, 255, 255], 'the middle is blurred, not bent');
+    let outside = 0, outwards = 0, uneven = 0;
+    for (let y = 0; y < image.height; y++) {
+      for (let x = 0; x < image.width; x++) {
+        const [red, green, soft, alpha] = at(x, y), twin = at(image.width - 1 - x, y);
+        const dx = (red - 128) / 255 * reach, dy = (green - 128) / 255 * reach, left = 2 * x + 1, top = 2 * y + 1;
+        if (left + dx < 0 || left + dx > 768 || top + dy < 0 || top + dy > height) outside++;
+        if ((Math.abs(dx) > 0.1 && dx > 0 !== left < 384) || (Math.abs(dy) > 0.1 && dy > 0 !== top < height / 2)) outwards++;
+        // Both halves mirror each other; a dot may differ by one step of rounding.
+        if (alpha !== 255 || Math.abs(red + twin[0] - 256) > 1 || twin[1] !== green || twin[2] !== soft) uneven++;
+      }
+    }
+    assert.deepEqual([outside, outwards, uneven], [0, 0, 0], `height ${height}`);
+    if (height < 56) continue;
+    // The long edge bends straight in, the round end towards its centre.
+    const [sideways, edge, clear] = at(192, 0), corner = at(4, 4);
+    assert.ok(sideways === 128 && edge > 200 && clear < 10);
+    assert.ok(corner[0] > 128 && corner[0] === corner[1]);
+  }
+});
+
+test('the filter bends the edge and blurs the middle, with a small blur', () => {
+  const w = world({ initial: true });
+  w.start();
+  for (const part of ['head', 'foot']) {
+    const steps = w.filter(`wastaw-glass-${part}`).children;
+    const read = (n, ...names) => names.map(name => n.getAttribute(name));
+    assert.deepEqual(steps.map(n => n.tagName), ['FEIMAGE', 'FEGAUSSIANBLUR', 'FEDISPLACEMENTMAP', 'FEGAUSSIANBLUR', 'FECOLORMATRIX', 'FECOMPOSITE', 'FECOMPOSITE']);
+    const [map, thin, bend, soft, middle, cut, join] = steps;
+    assert.deepEqual(read(map, 'result'), ['map']);
+    assert.deepEqual(read(thin, 'in', 'result'), ['SourceGraphic', 'thin']);
+    assert.deepEqual(read(bend, 'in', 'in2', 'xChannelSelector', 'yChannelSelector', 'result'), ['thin', 'map', 'R', 'G', 'edge']);
+    assert.deepEqual(read(soft, 'in', 'result'), ['SourceGraphic', 'soft']);
+    // Blue of the map becomes the opacity of the blurred middle.
+    assert.deepEqual(read(middle, 'in', 'values', 'result'), ['map', '0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0', 'middle']);
+    assert.deepEqual(read(cut, 'in', 'in2', 'operator'), ['soft', 'middle', 'in']);
+    assert.deepEqual(read(join, 'in', 'in2', 'operator'), [null, 'edge', 'over']);
+    assert.ok(+thin.getAttribute('stdDeviation') < 2 && +soft.getAttribute('stdDeviation') >= 4 && +soft.getAttribute('stdDeviation') <= 12);
+  }
 });
 
 test('the map is rebuilt only when the size changes by 8px', () => {
@@ -772,8 +823,13 @@ const contrast = (a, b) => {
 const over = (rgb, alpha, under) => rgb.map((v, i) => v * alpha + under[i] * (1 - alpha));
 const fillOf = (css, pattern) => {
   const rule = css.split('}').find(r => pattern.test(r.slice(0, r.indexOf('{') + 1)));
-  const [, r, g, b, a] = /background:linear-gradient\(rgba\((\d+),(\d+),(\d+),(\.\d+)\)/.exec(rule);
-  return [[+r, +g, +b], +a];
+  const picture = decodeURIComponent(/border-image:url\("([^"]+)"\)/.exec(rule)[1]);
+  const [, r, g, b, a] = /fill='rgba\((\d+),(\d+),(\d+),(\.\d+)\)'/.exec(picture);
+  // As much of it as is there 10px from the edge of the glass, where texts start.
+  const inset = +/<rect x='([\d.]+)'/.exec(picture)[1], spread = +/stdDeviation='([\d.]+)'/.exec(picture)[1];
+  let part = 0;
+  for (let d = -40; d < 10 - inset; d += 0.01) part += 0.01 * Math.exp(-(d * d) / (2 * spread * spread)) / (spread * Math.sqrt(2 * Math.PI));
+  return [[+r, +g, +b], +a * part];
 };
 // Default and tinted bubbles (tint.js), plus white and black photos.
 const BEHIND = {
@@ -783,13 +839,24 @@ const BEHIND = {
 const ACCENTS = ['#5f8f76', '#2f8ae5', '#55a7f7', '#a06be8', '#b993f6', '#e05594', '#f283b5', '#d9731a', '#f29a52', '#768492', '#a3afbc'];
 const TEXT = { light: ['#0a0a0a', '#111b21'], dark: ['#fafafa', '#e9edef'] };
 
+test('the fill is gone at the edge and fits any size', () => {
+  const w = world({ initial: true });
+  w.start();
+  const pictures = [...w.sheet().matchAll(/border-image:url\("([^"]+)"\) 27 fill\/27px stretch/g)].map(m => decodeURIComponent(m[1]));
+  assert.equal(pictures.length, 2, 'the list, and both bars together');
+  for (const picture of pictures) {
+    const inset = +/<rect x='([\d.]+)'/.exec(picture)[1], spread = +/stdDeviation='([\d.]+)'/.exec(picture)[1];
+    assert.ok(inset >= 2 * spread);
+  }
+});
+
 test('text keeps 4.5:1 on the glass, whatever is behind it', () => {
   for (const mode of ['light', 'dark']) {
     const w = world({ initial: true, text: mode === 'dark' ? DARK_TEXT : LIGHT_TEXT });
     w.start();
     for (const part of ['head', 'foot']) {
       const [rgb, a] = fillOf(w.sheet(), new RegExp(`~="${part}"\\]::before`));
-      assert.ok(a >= (mode === 'light' ? 0.62 : 0.6), `${mode} ${part} ${a}`);
+      assert.ok(a >= (mode === 'light' ? 0.61 : 0.6), `${mode} ${part} ${a}`);
       for (const under of BEHIND[mode]) {
         for (const ink of TEXT[mode]) {
           const ratio = contrast(channels(ink), over(rgb, a, channels(under)));
@@ -798,18 +865,16 @@ test('text keeps 4.5:1 on the glass, whatever is behind it', () => {
       }
     }
     // The chat list has only the gradient behind it: at its strongest, one accent on
-    // the base, with the light of the rim on top. Its dim text counts too.
+    // the base. Its dim text counts too.
     const [rgb, a] = fillOf(w.sheet(), /~="side"\]::before/);
     const backdrop = /html\[data-wastaw-glass="on"\]\{[^}]*\}/.exec(w.sheet())[0];
     const share = Math.max(...[...backdrop.matchAll(/\) (\d+)%,transparent\)/g)].map(m => +m[1] / 100));
     const base = channels(/,(#[0-9a-f]{6}) fixed!important/.exec(backdrop)[1]);
     for (const accent of ACCENTS) {
-      const behind = over([255, 255, 255], mode === 'dark' ? 0.06 : 0.2, over(channels(accent), share, base));
-      const corner = over([255, 255, 255], mode === 'dark' ? 0.34 : 0.85, over(channels(accent), share, base));
+      const behind = over(channels(accent), share, base);
       const dim = mode === 'dark' ? '#a5a5a5' : '#636261';
       const dimRatio = contrast(channels(dim), over(rgb, a, behind));
       assert.ok(dimRatio >= 4.5, `${mode} side, dim text, ${accent}: ${dimRatio.toFixed(2)}`);
-      for (const ink of TEXT[mode]) assert.ok(contrast(channels(ink), over(rgb, a, corner)) >= 4.5, `${mode} side corner ${accent}`);
       for (const ink of TEXT[mode]) assert.ok(contrast(channels(ink), over(rgb, a, behind)) >= 4.5, `${mode} side ${accent}`);
     }
     // Menus and the palette can open over anything.

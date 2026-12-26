@@ -10,20 +10,20 @@
     radial-gradient(circle at 60% 95%, color-mix(in srgb, var(--accent-light, #5f8f76) 45%, transparent), transparent 55%),
     var(--glass-base);
   --glass-bar: var(--glass-fill); --glass-panel: var(--glass-fill); --glass-card: var(--glass-fill);
-  --glass-shine: inset 1.5px 1.5px 1px -.5px rgba(255, 255, 255, .75), inset -1.5px -1.5px 1px -.5px rgba(255, 255, 255, .45), 0 6px 22px rgba(0, 0, 0, .12);
+  --glass-shine: inset 0 0 0 .75px rgba(255, 255, 255, .5), inset 1.5px 1.5px 1px -1px rgba(255, 255, 255, .95), inset -1.5px -1.5px 1px -1px rgba(255, 255, 255, .8), 0 0 0 .5px rgba(0, 0, 0, .08), 0 6px 20px rgba(0, 0, 0, .13);
   --glass-line: transparent; --glass-gap: 8px; --glass-radius: 18px;
   --glass-menu: rgba(255, 255, 255, .84); --glass-blur: blur(10px);
 }
 @media (prefers-color-scheme: dark) {
   :root[data-glass=on]:not([data-theme=light]) {
     --glass-rgb: 28, 30, 32; --glass-alpha: .66; --glass-base: #101418;
-    --glass-shine: inset 1.5px 1.5px 1px -.5px rgba(255, 255, 255, .3), inset -1.5px -1.5px 1px -.5px rgba(255, 255, 255, .18), 0 6px 22px rgba(0, 0, 0, .22);
+    --glass-shine: inset 0 0 0 .75px rgba(255, 255, 255, .16), inset 1.5px 1.5px 1px -1px rgba(255, 255, 255, .6), inset -1.5px -1.5px 1px -1px rgba(255, 255, 255, .38), 0 0 0 .5px rgba(0, 0, 0, .3), 0 6px 20px rgba(0, 0, 0, .32);
     --glass-menu: rgba(35, 38, 38, .84);
   }
 }
 :root[data-glass=on][data-theme=dark] {
   --glass-rgb: 28, 30, 32; --glass-alpha: .66; --glass-base: #101418;
-  --glass-shine: inset 1.5px 1.5px 1px -.5px rgba(255, 255, 255, .3), inset -1.5px -1.5px 1px -.5px rgba(255, 255, 255, .18), 0 6px 22px rgba(0, 0, 0, .22);
+  --glass-shine: inset 0 0 0 .75px rgba(255, 255, 255, .16), inset 1.5px 1.5px 1px -1px rgba(255, 255, 255, .6), inset -1.5px -1.5px 1px -1px rgba(255, 255, 255, .38), 0 0 0 .5px rgba(0, 0, 0, .3), 0 6px 20px rgba(0, 0, 0, .32);
   --glass-menu: rgba(35, 38, 38, .84);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

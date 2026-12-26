@@ -14,7 +14,7 @@
   var QUIET = ["(prefers-reduced-transparency: reduce)", "(forced-colors: active)"];
 
   var on = false, queries = null, observer = null, themeObserver = null, resizer = null, timer = 0;
-  var style = null, svg = null, filters = null;
+  var style = null, svg = null, filters = null, canvas = null;
   var marks = new Map();    // element -> its attribute value
   var floating = new Map(); // controls over the messages -> "up" or "down"
   var base = new WeakMap(); // element -> its own styles, read before we touch it
@@ -30,7 +30,11 @@
 
   // The glass floats inside the bars and the column, clear of their edges.
   var INSET = { head: [5, 6], foot: [4, 6] };
-  var RIM = 4;
+  var RADIUS = 27;
+  // How far in from its edge a bar bends the picture, and how far it reaches for it.
+  // Reaching further than the bend is wide mirrors the picture at the edge, like a
+  // thick lens.
+  var BEZEL = 15, REACH = 24;
 
   function px(value) { return Math.round(value * 100) / 100 + "px"; }
 
@@ -198,21 +202,28 @@
 
   function sel(token, suffix) { return "[" + ATTR + '~="' + token + '"]' + (suffix || ""); }
 
+  function softFill(fill) {
+    var side = 3 * RADIUS, at = 4, size = side - 2 * at;
+    return "data:image/svg+xml," + encodeURIComponent(
+      "<svg xmlns='" + SVG + "' width='" + side + "' height='" + side + "'><filter id='f'><feGaussianBlur stdDeviation='2'/></filter>" +
+      "<rect x='" + at + "' y='" + at + "' width='" + size + "' height='" + size + "' rx='" + (RADIUS - at) + "' fill='" + fill + "' filter='url(#f)'/></svg>");
+  }
+
   function css(dark, size) {
     var blur = supportsBlur(), refract = blur && !!window.__WHATRUST_WINDOWS__;
     // Alpha of the fills: text keeps 4.5:1 over anything behind (glass.test.mjs).
     var bar = "rgba(" + (dark ? "28,30,32" : "255,255,255") + "," + (blur ? (dark ? ".66" : ".62") : ".94") + ")";
     var side = "rgba(" + (dark ? "28,30,32" : "255,255,255") + "," + (blur ? (dark ? ".6" : ".62") : ".94") + ")";
     var menu = blur ? ".84" : ".96";
-    var shine = "0 0 0 1px rgba(255,255,255," + (dark ? ".2" : ".7") + ")," +
-      "inset 0 0 7px rgba(255,255,255," + (dark ? ".14" : ".8") + ")," +
-      "0 6px 22px rgba(0,0,0," + (dark ? ".34" : ".18") + ")";
-    // The fill stops short of the rim, which stays clear and catches the light.
+    // One thin line of light, brightest where the light comes from and opposite.
+    function light(a) { return "rgba(255,255,255," + a + ")"; }
+    var shine = "inset 0 0 0 .75px " + light(dark ? ".16" : ".5") + ",inset 1.5px 1.5px 1px -1px " + light(dark ? ".6" : ".95") +
+      ",inset -1.5px -1.5px 1px -1px " + light(dark ? ".38" : ".8") + ",0 0 0 .5px rgba(0,0,0," + (dark ? ".3" : ".08") + ")," +
+      "0 6px 20px rgba(0,0,0," + (dark ? ".32" : ".13") + ")";
+    // The fill fades out towards the edge, where the glass is clear. A picture cut
+    // in nine, so it fits every size without being drawn again.
     function pane(fill) {
-      function light(a) { return "rgba(255,255,255," + a + ")"; }
-      return "border:" + RIM + "px solid transparent;background:linear-gradient(" + fill + "," + fill + ") padding-box,linear-gradient(135deg," +
-        (dark ? [light(".34"), light(".06") + " 30%", light(".04") + " 70%", light(".24")] : [light(".85"), light(".3") + " 30%", light(".2") + " 70%", light(".7")]).join(",") +
-        ") border-box!important;box-shadow:" + shine;
+      return "border:0 solid transparent;box-shadow:" + shine + ";border-image:url(\"" + softFill(fill) + "\") " + RADIUS + " fill/" + RADIUS + "px stretch";
     }
     function glow(at, tone, hue, end) {
       return "radial-gradient(circle at " + at + ",color-mix(in srgb,color-mix(in srgb,var(--wastaw-accent-" + tone + ",#5f8f76)," + hue + ") " +
@@ -240,7 +251,7 @@
       // On a ::before so the bar itself does not become the containing block of
       // the lists WhatsApp opens from it.
       sel("head", "::before") + "," + sel("foot", "::before") + '{content:"";position:absolute;z-index:-1;' +
-        "pointer-events:none;border-radius:27px;" + pane(bar) + "}",
+        "pointer-events:none;border-radius:" + RADIUS + "px;" + pane(bar) + "}",
       sel("head", "::before") + "{inset:" + INSET.head.map(px).join(" ") + "}",
       sel("foot", "::before") + "{inset:" + INSET.foot.map(px).join(" ") + "}",
       sel("rel") + "{position:relative!important}",
@@ -249,7 +260,8 @@
     if (wall) out.push(sel("chat") + "{" + WALL + ":color-mix(in srgb," + wall + " 35%,transparent)!important}");
     if (blur) {
       ["head", "foot"].forEach(function (part) {
-        var value = "blur(8px)" + (refract ? " url(#wastaw-glass-" + part + ")" : "");
+        // The filter blurs as well, except at the edge.
+        var value = refract ? "url(#wastaw-glass-" + part + ") saturate(1.6)" : "blur(8px) saturate(1.6)";
         out.push(sel(part, "::before") + "{-webkit-backdrop-filter:" + value + ";backdrop-filter:" + value + "}");
       });
     }
@@ -274,20 +286,49 @@
 
   // ---- edge refraction (Chromium only) ----------------------------------------
 
-  // Red bends sideways and green up or down; 128 does nothing. Each ramp is as
-  // wide as the rim, so only the rim bends, and always towards the inside: no
-  // pixel is taken from outside the bar, where there is none.
-  function bendMap(w, h, rim) {
-    function ramp(id, to, colour, half, size) {
-      var at = Math.round(rim / size * 1e4) / 1e4;
-      function stop(offset, value) { return "<stop offset='" + offset + "' stop-color='" + value + "'/>"; }
-      return "<linearGradient id='" + id + "'" + to + ">" + stop(0, colour) + stop(at, half) + stop(1 - at, half) + stop(1, "#000") + "</linearGradient>";
+  // The lens as a picture. Red bends sideways and green up or down, 128 does
+  // nothing; blue is 255 where the picture is blurred, 0 at the clear edge. It
+  // follows the round corners and always reaches inwards: no pixel is taken from
+  // outside the bar, where there is none. One dot covers 2 by 2 pixels: that looks
+  // the same and scrolls much lighter than a full-size picture.
+  function drawMap(canvas, w, h) {
+    var cols = canvas.width = Math.ceil(w / 2), rows = canvas.height = Math.ceil(h / 2);
+    var context = canvas.getContext("2d", { willReadFrequently: true }), image = context.createImageData(cols, rows), data = image.data;
+    var radius = Math.min(RADIUS, w / 2, h / 2), bezel = Math.min(BEZEL, h / 3);
+    // A very low bar has less to reach for.
+    var strength = Math.min(1, h / (2 * REACH));
+    function ease(t) { t = Math.min(1, t); return t * t * (3 - 2 * t); }
+    function put(x, y, dx, dy, soft) {
+      var i = 4 * (y * cols + x);
+      data[i] = Math.round(128 + 127 * dx);
+      data[i + 1] = Math.round(128 + 127 * dy);
+      data[i + 2] = soft;
+      data[i + 3] = 255;
     }
-    function rect(fill) { return "<rect width='100%' height='100%' fill='" + fill + "' style='mix-blend-mode:screen'/>"; }
-    return "data:image/svg+xml," + encodeURIComponent(
-      "<svg xmlns='" + SVG + "' width='" + w + "' height='" + h + "'>" +
-      ramp("x", "", "#f00", "#800000", w) + ramp("y", " x2='0' y2='1'", "#0f0", "#008000", h) +
-      "<rect width='100%' height='100%' fill='#000'/>" + rect("url(#x)") + rect("url(#y)") + "</svg>");
+    // One quarter, mirrored.
+    for (var y = 0; y < Math.ceil(rows / 2); y++) {
+      for (var x = 0; x < Math.ceil(cols / 2); x++) {
+        var left = 2 * x + 1, top = 2 * y + 1, nx = 0, ny = 0, depth;
+        if (left < radius && top < radius) {
+          var ox = radius - left, oy = radius - top, far = Math.sqrt(ox * ox + oy * oy);
+          depth = Math.max(0, radius - far);
+          nx = ox / far;
+          ny = oy / far;
+        } else {
+          depth = Math.min(left, top);
+          if (left < top) nx = 1; else ny = 1;
+        }
+        var bend = strength * Math.pow(1 - Math.min(1, depth / bezel), 2), soft = Math.round(255 * ease(depth / bezel));
+        nx *= bend;
+        ny *= bend;
+        put(x, y, nx, ny, soft);
+        put(cols - 1 - x, y, -nx, ny, soft);
+        put(x, rows - 1 - y, nx, -ny, soft);
+        put(cols - 1 - x, rows - 1 - y, -nx, -ny, soft);
+      }
+    }
+    context.putImageData(image, 0, 0);
+    return canvas.toDataURL();
   }
 
   function set(el, attributes) {
@@ -303,11 +344,17 @@
       filters = ["head", "foot"].map(function (part) {
         var filter = make("filter", { id: "wastaw-glass-" + part, x: "0", y: "0", filterUnits: "userSpaceOnUse", "color-interpolation-filters": "sRGB" });
         var image = make("feImage", { x: "0", y: "0", preserveAspectRatio: "none", result: "map" });
-        var bend = make("feDisplacementMap", { in: "SourceGraphic", in2: "map", xChannelSelector: "R", yChannelSelector: "G" });
         filter.appendChild(image);
-        filter.appendChild(bend);
+        // Bent and almost sharp at the edge, blurred behind the text.
+        [["feGaussianBlur", { in: "SourceGraphic", stdDeviation: "1.2", result: "thin" }],
+          ["feDisplacementMap", { in: "thin", in2: "map", xChannelSelector: "R", yChannelSelector: "G", scale: String(2 * REACH), result: "edge" }],
+          ["feGaussianBlur", { in: "SourceGraphic", stdDeviation: "6", result: "soft" }],
+          ["feColorMatrix", { in: "map", values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0", result: "middle" }],
+          ["feComposite", { in: "soft", in2: "middle", operator: "in" }],
+          ["feComposite", { in2: "edge", operator: "over" }]
+        ].forEach(function (step) { filter.appendChild(make(step[0], step[1])); });
         svg.appendChild(filter);
-        return { part: part, filter: filter, image: image, bend: bend, key: "" };
+        return { part: part, filter: filter, image: image, key: "" };
       });
     }
     filters.forEach(function (item) {
@@ -321,10 +368,8 @@
       var w = Math.max(16, Math.round(r.width / 8) * 8), h = Math.max(16, Math.round(r.height / 8) * 8);
       if (item.key === w + "x" + h) return;
       item.key = w + "x" + h;
-      var rim = Math.min(14, h / 3);
-      item.image.setAttribute("href", bendMap(w, h, rim));
-      // Below twice the rim, so the picture never folds over itself.
-      item.bend.setAttribute("scale", String(Math.round(rim * 1.6)));
+      canvas = canvas || document.createElement("canvas");
+      item.image.setAttribute("href", drawMap(canvas, w, h));
     });
     if (svg.parentNode !== document.body) document.body.appendChild(svg);
   }
@@ -481,7 +526,7 @@
     floating = new Map();
     if (style) style.remove();
     if (svg) svg.remove();
-    style = svg = filters = layout = wallOf = null;
+    style = svg = filters = canvas = layout = wallOf = null;
     base = new WeakMap();
     if (document.documentElement) document.documentElement.removeAttribute(ATTR);
     watchSizes([]);

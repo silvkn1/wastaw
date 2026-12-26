@@ -32,7 +32,7 @@ Paling banyak dua permukaan dengan `backdrop-filter` di halaman WhatsApp pada sa
 ## Keterbacaan
 Teks panel di atas isi kaca, dengan latar terburuk (gelembung keluar, gelembung masuk, foto putih, foto hitam di belakangnya), minimal 4,5:1 untuk teks utama. Karena itu isi kaca header dan footer 62% di mode terang dan 66% di mode gelap (60% hanya memberi sekitar 4,3:1 di atas foto putih). Uji menghitungnya.
 
-Supaya tetap tampak seperti kaca pada isi sepadat itu: panel mengambang 4-6 px dari tepi, dan cincin pinggir 4 px yang tidak pernah berada di bawah teks dibiarkan bening.
+Supaya tetap tampak seperti kaca pada isi sepadat itu: panel mengambang 4-6 px dari tepi, dan isiannya memudar di pinggir; pada jarak 10 px, tempat tulisan mulai, isiannya sudah penuh (kontras 4,5:1 dihitung di titik itu).
 
 ## Yang tidak boleh rusak
 Animasi kirim, blur privasi (termasuk saat menggulir di belakang kaca: yang diblur tetap diblur), pengatur lebar daftar chat, peringatan data sensitif, tema chat pilihan pengguna, garis warna akun, seret-lepas berkas, pencarian dalam chat, panel info kontak, balasan yang membuat kolom ketik meninggi.
