@@ -4,14 +4,69 @@
 
 <h1 align="center">Wastaw</h1>
 
-<p align="center">Klien desktop ringan untuk WhatsApp Web, dengan animasi kirim ala iOS.</p>
+<p align="center">Klien desktop ringan untuk WhatsApp Web, dengan animasi kirim ala iOS, tab akun, dan gaya kaca.</p>
+
+<p align="center">
+  <a href="https://github.com/silvkn1/wastaw/releases/latest"><img src="https://img.shields.io/github/v/release/silvkn1/wastaw?label=rilis&color=1daa61" alt="Rilis terbaru"></a>
+  <a href="https://github.com/silvkn1/wastaw/actions/workflows/check.yml"><img src="https://github.com/silvkn1/wastaw/actions/workflows/check.yml/badge.svg?branch=whatlas" alt="Hasil uji otomatis"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/lisensi-MIT-1daa61" alt="Lisensi MIT"></a>
+</p>
+
+<p align="center">
+  <b><a href="https://github.com/silvkn1/wastaw/releases/latest">Unduh</a></b> ·
+  <a href="#sekilas">Sekilas</a> ·
+  <a href="#fitur">Fitur</a> ·
+  <a href="#mulai-memakai">Mulai memakai</a> ·
+  <a href="#privasi-dan-keamanan">Privasi</a>
+</p>
+
+<p align="center">
+  <img src="docs/media/kirim.webp" width="860" alt="Animasi: teks yang diketik melayang dari kolom ketik, menyusut menjadi balon, lalu mendarat di posisi pesannya">
+</p>
 
 > **Tidak resmi, tidak berafiliasi dengan WhatsApp atau Meta.**
 > *Unofficial. Not affiliated with, endorsed by, or sponsored by WhatsApp or Meta.*
 
 Wastaw membuka `web.whatsapp.com` yang resmi di webview bawaan sistem operasi, lalu menambahkan hal yang tidak dimiliki tab browser: ikon tray, notifikasi, beberapa akun sekaligus, dan kunci aplikasi. Dibuat dengan Rust dan [Tauri v2](https://tauri.app/).
 
-Wastaw adalah fork dari **[whatRust](https://github.com/karem505/whatRust)** karya Karem ([@karem505](https://github.com/karem505)) dan para kontributornya. Hampir semua fitur di bawah ini adalah hasil kerja mereka. Lihat [Kredit](#kredit).
+Wastaw adalah fork dari **[whatRust](https://github.com/karem505/whatRust)** karya Karem ([@karem505](https://github.com/karem505)) dan para kontributornya. Sebagian besar fitur di bagian [Fitur](#fitur) adalah hasil kerja mereka. Lihat [Kredit](#kredit).
+
+## Sekilas
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/media/kaca.webp" alt="Animasi: pesan digulir di belakang panel tembus pandang dengan blur">
+      <p><b>Gaya kaca.</b> Pesan terlihat buram saat lewat di belakang panel. Terinspirasi Liquid Glass di Apple iOS, tidak berafiliasi dengan Apple.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/media/tab.webp" alt="Animasi: berpindah dari akun Pribadi ke akun Kerja lewat tab di atas jendela">
+      <p><b>Tab akun.</b> Semua akun ada di atas jendela, lengkap dengan jumlah chat yang belum dibaca.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/media/palet.webp" alt="Animasi: palet cepat dibuka, kata alamat diketik, lalu balasan tersimpan masuk ke kolom ketik">
+      <p><b>Palet cepat.</b> <code>Ctrl+Shift+K</code> untuk mencari balasan, akun, dan suasana. Balasan hanya diisikan; Anda yang mengirim.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/media/pengaturan.webp" alt="Animasi: warna tema dan gaya kaca dipilih di Pengaturan, lalu kata suara dicari">
+      <p><b>Pengaturan yang mudah dicari.</b> Enam warna tema, dan setiap perubahan langsung tersimpan.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/media/blur.webp" alt="Pesan, nama, dan pratinjau chat diburamkan">
+      <p><b>Blur privasi.</b> Pilih sendiri yang diburamkan: pesan, pratinjau, media, foto, atau nama.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/media/sensitif.webp" alt="Peringatan Ini mirip NIK muncul di atas kolom ketik sebelum pesan terkirim">
+      <p><b>Peringatan data sensitif.</b> Jika dinyalakan, teks yang mirip NIK, NPWP, atau nomor kartu ditahan sekali sebelum terkirim.</p>
+    </td>
+  </tr>
+</table>
+
+<sub>Direkam dari halaman chat tiruan dengan data karangan. Tab, Pengaturan, palet, dan efeknya memakai kode Wastaw yang asli. Tampilan WhatsApp sebenarnya bisa berbeda.</sub>
 
 ## Status
 
