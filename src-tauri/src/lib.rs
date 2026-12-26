@@ -347,6 +347,7 @@ pub fn run() {
             // Load accounts (seeds a single `default` on first run / corrupt file).
             let mut f = accounts::load(handle);
             dlog::log("startup: account configuration loaded");
+            sessions::seed_tabs(handle, s.account_tabs);
             if smoke_mode {
                 if f.accounts.len() == 1 {
                     accounts::add(&mut f, "Conta de teste B");

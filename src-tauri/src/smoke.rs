@@ -168,6 +168,63 @@ fn preview_is_isolated(app: &AppHandle, page: &str) -> Result<bool, String> {
     ));
     Ok(address.contains("wastaw-preview") && read == "0" && refused && stayed)
 }
+/// Two accounts: both are tabs above the page, a click on one shows it, and the
+/// setting takes the bar away and gives the page its place.
+fn accounts_show_as_tabs(app: &AppHandle, page: &str, other: &str) -> Result<bool, String> {
+    let wait = |check: &dyn Fn() -> bool| {
+        (0..40).any(|_| {
+            let ok = check();
+            if !ok {
+                std::thread::sleep(Duration::from_millis(250));
+            }
+            ok
+        })
+    };
+    let top = |label: &str| {
+        app.get_webview(label)
+            .and_then(|v| v.bounds().ok())
+            .map(|b| b.position.to_physical::<i32>(1.).y)
+    };
+    let target = crate::accounts::window_label(other);
+    crate::sessions::activate(app, page);
+    let shown = wait(&|| {
+        eval(app, "shell-main", "document.documentElement.dataset.tabs==='on'&&document.querySelectorAll('.tab').length===2&&document.querySelectorAll('.tab[aria-selected=true]').length===1&&document.querySelector('#tabs').getBoundingClientRect().height>30")
+            .is_ok_and(|v| v == "true")
+    }) && top(page).is_some_and(|y| y > 0);
+    let id = serde_json::to_string(other).map_err(|e| e.to_string())?;
+    eval(
+        app,
+        "shell-main",
+        &format!("[...document.querySelectorAll('.tab')].find(b=>b.dataset.id==={id}).click()"),
+    )?;
+    let switched = wait(&|| {
+        crate::sessions::selected(app, "main").as_deref() == Some(target.as_str())
+            && eval(
+                app,
+                "shell-main",
+                &format!("document.querySelector('.tab[aria-selected=true]').dataset.id==={id}"),
+            )
+            .is_ok_and(|v| v == "true")
+    });
+    crate::sessions::activate(app, page);
+    crate::sessions::set_tabs(app, false);
+    let gone = wait(&|| {
+        top(page) == Some(0)
+            && eval(
+                app,
+                "shell-main",
+                "document.documentElement.dataset.tabs===undefined",
+            )
+            .is_ok_and(|v| v == "true")
+    });
+    crate::sessions::set_tabs(app, true);
+    let back = wait(&|| top(page).is_some_and(|y| y > 0));
+    crate::dlog::log(&format!(
+        "smoke: tabs shown={shown} switched={switched} gone={gone} back={back}"
+    ));
+    Ok(shown && switched && gone && back)
+}
+
 /// The style switch in the panel reaches the page and the page gives it back.
 /// Logged out there is no chat list, so only the switch itself is checked here.
 fn glass_reaches_both(app: &AppHandle, page: &str) -> Result<bool, String> {
@@ -346,6 +403,10 @@ pub fn start(app: &AppHandle) {
                 }
             }
             result.push(json!({"test":"reparent_with_pending_layout_12_cycles","pass":true}));
+            crate::dlog::log("smoke: accounts_show_as_tabs");
+            result.push(
+                json!({"test":"accounts_show_as_tabs","pass":accounts_show_as_tabs(&app,&label,&b.id)?}),
+            );
             crate::sessions::activate(&app, &label);
             crate::sessions::open_panel(&app, Some("main")).map_err(|e| e.to_string())?;
             std::thread::sleep(Duration::from_secs(2));
@@ -562,6 +623,11 @@ pub fn start(app: &AppHandle) {
             let config = crate::applock::load(&app);
             crate::dlog::log("smoke: lock_preferences_persist");
             result.push(json!({"test":"lock_preferences_persist","pass":config.lock_on_launch&&config.lock_on_hide&&config.idle_secs==120}));
+            // With nobody at the computer the idle timer would lock the app again
+            // right after the unlock below.
+            let mut config = crate::applock::load(&app);
+            config.idle_secs = 0;
+            crate::applock::save(&app, &config).map_err(|e| e.to_string())?;
             crate::sessions::detach(&app, &b.id)?;
             let previewing = app.get_webview_window(crate::preview::LABEL).is_some();
             crate::lock::lock_now(&app);

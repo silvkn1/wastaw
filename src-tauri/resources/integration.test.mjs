@@ -25,12 +25,15 @@ class Node {
   attachShadow() { this.shadow = new Node('#shadow'); this.shadow.host = this; return this.shadow; }
   querySelector() { return null; }
   querySelectorAll() { return []; }
-  closest() { return null; }
+  closest(q) { return q.split(',').includes(this.tagName) ? this : this.parentNode?.closest?.(q) ?? null; }
+  contains(n) { return n === this || this.all().includes(n); }
+  // The size of the account switcher, which its own style gives it in a browser.
+  getBoundingClientRect() { return { left: 500, top: 10, width: 84, height: 40, right: 584, bottom: 50 }; }
   focus() {}
   all() { return this.children.flatMap(c => [c, ...c.all(), ...(c.shadow ? c.shadow.all() : [])]); }
 }
 
-function harness({ noOverlay = false, privacy = true } = {}) {
+function harness({ noOverlay = false, privacy = true, calls = [], timers = [], header = null } = {}) {
   const html = new Node('html'), body = new Node('body');
   html.appendChild(body);
   const created = [];
@@ -39,20 +42,21 @@ function harness({ noOverlay = false, privacy = true } = {}) {
     documentElement: html, body,
     createElement: tag => { const n = new Node(tag); created.push(n); return n; },
     createElementNS: (_, tag) => new Node(tag),
-    getElementById: () => null, querySelector: () => null, querySelectorAll: () => [],
+    getElementById: () => null, querySelector: () => null, querySelectorAll: q => (header && q.startsWith('#app header') ? [header] : []),
     addEventListener() {},
   };
+  if (header) body.appendChild(header);
   const window = {
     __WHATRUST_WINDOWS__: true, __WHATRUST_NO_OVERLAY: noOverlay, __WR_LANG: 'en',
     addEventListener() {},
-    __TAURI__: { core: { invoke: () => Promise.resolve(null) } },
+    __TAURI__: { core: { invoke: (...call) => { calls.push(call); return Promise.resolve(null); } } },
     __whatrustPrivacy: privacy ? { force: (key, on) => forced.push([key, on]) } : undefined,
   };
   runInNewContext(source, {
     window, document, location: { origin: 'https://web.whatsapp.com' },
     MutationObserver: class { observe() {} takeRecords() {} disconnect() {} },
-    matchMedia: () => ({ matches: false }), getComputedStyle: () => ({}),
-    setTimeout: () => 0, setInterval: () => 0, innerWidth: 1000, innerHeight: 800,
+    matchMedia: () => ({ matches: false }), getComputedStyle: () => (header ? { display: 'flex', flexDirection: 'row' } : {}),
+    setTimeout: fn => { timers.push(fn); return 0; }, setInterval: () => 0, innerWidth: 1000, innerHeight: 800,
   });
   const stripe = () => html.children.find(c => c.attrs['data-whatrust'] === 'accent');
   const dots = () => created.filter(c => c.className === 'dot' && !c.hidden && c.style.background);
@@ -137,4 +141,22 @@ test('the state hands the colour theme to tint.js', () => {
   assert.deepEqual(names, ['blue', 'green']);
   delete h.window.__wastawTint;
   assert.doesNotThrow(() => h.window.__whatrustState(state({ tint: 'blue' })));
+});
+
+test('the switcher leaves the page while the accounts are tabs, and comes back', () => {
+  const calls = [], timers = [];
+  const header = new Node('header');
+  header.getBoundingClientRect = () => ({ left: 0, top: 0, width: 600, height: 60, right: 600, bottom: 60 });
+  header.querySelector = () => ({});
+  const h = harness({ calls, timers, header });
+  const controls = () => header.children.filter(n => n.id === '__whatrust_controls').length;
+  const show = tabs => {
+    h.window.__whatrustState(state({ tabs }));
+    timers.splice(0).forEach(fn => fn());
+    return [controls(), calls.filter(c => c[0] === 'report_integration').pop()?.[1].mounted];
+  };
+  assert.deepEqual(show(false), [1, true]);
+  // Still reported as mounted: otherwise the window adds its fallback menu too.
+  assert.deepEqual(show(true), [0, true]);
+  assert.deepEqual(show(false), [1, true]);
 });

@@ -17,6 +17,16 @@
     color: function (value) {
       return /^#[0-9a-f]{6}$/.test(value) ? value : "";
     },
+    // Everything a tab shows, in display order.
+    tabs: function (list, current) {
+      return api.sorted(list).map(function (a) {
+        return {
+          id: a.id, name: String(a.name), initial: api.initial(a.name), photo: a.photo || "",
+          color: api.color(a.color), count: api.badgeText(a.unread), unread: Number(a.unread) || 0,
+          selected: a.id === current, detached: !!a.detached,
+        };
+      });
+    },
     // Accounts in display order: the saved order, ties by name.
     sorted: function (list) {
       return (list || []).slice().sort(function (a, b) {

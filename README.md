@@ -47,6 +47,7 @@ Di Windows, installer mendaftarkan Wastaw sebagai pembuka tautan `whatsapp://`, 
 
 **Akun dan jendela**
 - Beberapa akun WhatsApp sekaligus, masing-masing dengan login terpisah. `Ctrl+1` sampai `Ctrl+9` untuk berpindah akun. Di macOS perlu versi 14 atau lebih baru.
+- Tab akun: jika ada dua akun atau lebih, semuanya tampil di bagian atas jendela beserta jumlah chat yang belum dibaca. Bisa dimatikan di **Pengaturan → Tampilan**. Di Linux dan macOS perlu mode satu jendela.
 - Akun yang lama tidak dibuka bisa ditidurkan untuk menghemat memori. Selama tidur, akun itu tidak menerima notifikasi.
 - Login tersimpan, jadi kode QR cukup dipindai sekali.
 - Ikon tray dengan penanda pesan belum dibaca. Menutup jendela tidak menghentikan aplikasi, kecuali diubah di Pengaturan.

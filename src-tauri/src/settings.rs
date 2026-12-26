@@ -91,6 +91,9 @@ pub struct Settings {
     pub tint: String,
     /// Glass style: translucent, blurred panels. Applies immediately. See `tint`.
     pub glass: bool,
+    /// With two accounts or more, show them as tabs above WhatsApp. Single
+    /// window only; applies immediately. See `sessions::refresh_tabs`.
+    pub account_tabs: bool,
     /// Linux: `auto` uses the GPU, except on GPUs too old for WebKit's GPU
     /// compositor; `software` always renders in software (issue #87). Read at
     /// startup, so a change applies after a restart. See `gpu`.
@@ -184,6 +187,7 @@ impl Default for Settings {
             theme: crate::theme::SYSTEM.to_string(),
             tint: crate::tint::GREEN.to_string(),
             glass: false,
+            account_tabs: true,
             rendering: RENDERING_AUTO.to_string(),
             hide_app_banner: true,
             page_overlays: true,
@@ -503,6 +507,7 @@ pub fn apply(app: &AppHandle, s: &Settings) -> Option<String> {
     crate::appicon::apply(app, s.custom_icon, false);
     crate::decorations::apply_all(app, &s.title_bar);
     crate::tint::apply(app, &s.tint, s.glass);
+    crate::sessions::set_tabs(app, s.account_tabs);
     crate::theme::apply(app, &s.theme);
 
     // Menu-bar mode is only available where a hidden WKWebView keeps running
@@ -753,6 +758,15 @@ mod tests {
         assert!(!old.glass);
         let on: Settings = serde_json::from_str(r#"{"glass":true}"#).unwrap();
         assert!(on.sanitized().glass);
+    }
+
+    #[test]
+    fn account_tabs_are_on_by_default_and_can_be_switched_off() {
+        // A settings file from before the tabs.
+        let old: Settings = serde_json::from_str(r#"{"tint":"blue"}"#).unwrap();
+        assert!(old.sanitized().account_tabs);
+        let off: Settings = serde_json::from_str(r#"{"account_tabs":false}"#).unwrap();
+        assert!(!off.sanitized().account_tabs);
     }
 
     #[test]

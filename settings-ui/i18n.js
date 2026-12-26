@@ -196,6 +196,9 @@
     "Rosa": "Pink",
     "Laranja": "Orange",
     "Cinza": "Grey",
+    "Contas em abas": "Accounts as tabs",
+    "Com duas contas ou mais, mostra todas em abas no topo da janela.": "With two accounts or more, shows them all as tabs at the top of the window.",
+    "em outra janela": "in another window",
     "Estilo": "Style",
     "Normal": "Normal",
     "Vidro": "Glass",
@@ -788,6 +791,9 @@
     "Rosa": "Rosa",
     "Laranja": "Naranja",
     "Cinza": "Gris",
+    "Contas em abas": "Cuentas en pestañas",
+    "Com duas contas ou mais, mostra todas em abas no topo da janela.": "Con dos cuentas o más, las muestra todas en pestañas en la parte superior de la ventana.",
+    "em outra janela": "en otra ventana",
     "Estilo": "Estilo",
     "Normal": "Normal",
     "Vidro": "Vidrio",
@@ -1034,6 +1040,9 @@
     "Rosa": "وردي",
     "Laranja": "برتقالي",
     "Cinza": "رمادي",
+    "Contas em abas": "الحسابات كعلامات تبويب",
+    "Com duas contas ou mais, mostra todas em abas no topo da janela.": "عند وجود حسابين أو أكثر، تظهر كلها كعلامات تبويب أعلى النافذة.",
+    "em outra janela": "في نافذة أخرى",
     "Estilo": "النمط",
     "Normal": "عادي",
     "Vidro": "زجاجي",
@@ -1449,6 +1458,9 @@
     "Rosa": "Merah muda",
     "Laranja": "Jingga",
     "Cinza": "Abu-abu",
+    "Contas em abas": "Tab akun",
+    "Com duas contas ou mais, mostra todas em abas no topo da janela.": "Jika ada dua akun atau lebih, semuanya tampil sebagai tab di bagian atas jendela.",
+    "em outra janela": "di jendela lain",
     "Estilo": "Gaya",
     "Normal": "Biasa",
     "Vidro": "Kaca",
@@ -1868,6 +1880,9 @@
     "Rosa": "Pembe",
     "Laranja": "Turuncu",
     "Cinza": "Gri",
+    "Contas em abas": "Sekmelerde hesaplar",
+    "Com duas contas ou mais, mostra todas em abas no topo da janela.": "İki veya daha fazla hesap varsa hepsini pencerenin üstünde sekme olarak gösterir.",
+    "em outra janela": "başka bir pencerede",
     "Estilo": "Stil",
     "Normal": "Normal",
     "Vidro": "Cam",
@@ -2200,9 +2215,15 @@
     attrs.set(el, recs);
   }
 
+  // translate="no": text people wrote, such as an account name that is also a key.
+  function theirs(node) {
+    var e = node.nodeType === 1 ? node : node.parentElement;
+    return !!(e && e.closest('[translate="no"]'));
+  }
+
   function walk(node) {
     if (node.nodeType === 3) { translateText(node); return; }
-    if (node.nodeType !== 1 || SKIP[node.nodeName]) return;
+    if (node.nodeType !== 1 || SKIP[node.nodeName] || node.getAttribute("translate") === "no") return;
     translateAttrs(node);
     for (var c = node.firstChild; c; c = c.nextSibling) walk(c);
   }
@@ -2219,6 +2240,7 @@
       observer = new MutationObserver(function (records) {
         observer.disconnect();
         records.forEach(function (r) {
+          if (theirs(r.target)) return;
           if (r.type === "characterData") { translateText(r.target); }
           else if (r.type === "attributes") { translateAttrs(r.target); }
           else { r.addedNodes.forEach(function (n) { walk(n); }); }

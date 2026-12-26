@@ -94,8 +94,10 @@ pub struct BridgeState {
     pub tint: String,
     /// The glass style (see `tint`).
     pub glass: bool,
+    /// The window shows its accounts as tabs: the page needs no switcher.
+    pub tabs: bool,
 }
-fn bridge_state(app: &AppHandle, label: &str) -> BridgeState {
+fn bridge_state(app: &AppHandle, label: &str, main: bool) -> BridgeState {
     let (tint, glass) = crate::tint::current();
     BridgeState {
         accounts: if crate::lock::is_unlocked(app) {
@@ -112,17 +114,24 @@ fn bridge_state(app: &AppHandle, label: &str) -> BridgeState {
         blur: crate::modes::blur_state(app),
         tint,
         glass,
+        tabs: main && crate::sessions::tabs_shown(),
     }
 }
 #[tauri::command]
 pub fn integration_state(window: Webview, app: AppHandle) -> Result<BridgeState, String> {
     remote(&window)?;
-    Ok(bridge_state(&app, window.label()))
+    Ok(bridge_state(
+        &app,
+        window.label(),
+        window.window().label() == "main",
+    ))
 }
 pub fn broadcast(app: &AppHandle) {
+    crate::sessions::refresh_tabs(app);
     for (label, v) in app.webviews() {
         if label.starts_with("wa-") {
-            if let Ok(json) = serde_json::to_string(&bridge_state(app, &label)) {
+            let state = bridge_state(app, &label, v.window().label() == "main");
+            if let Ok(json) = serde_json::to_string(&state) {
                 let _ = v.eval(format!(
                     "window.__whatrustState && window.__whatrustState({json})"
                 ));
@@ -130,11 +139,16 @@ pub fn broadcast(app: &AppHandle) {
         } else if label == "settings" {
             let _ = v.eval("typeof loadAccounts === 'function' && !accountsBusy && loadAccounts()");
         } else if label.starts_with("shell-") {
-            let current = crate::sessions::selected(app, v.window().label())
-                .and_then(|label| accounts::id_from_label(&label).map(str::to_owned));
-            if let Ok(json) = serde_json::to_string(&current) {
-                let _ = v.eval(format!("window.refresh && window.refresh({json})"));
-            }
+            // Read and sent in one UI task: read here on a worker, an account that
+            // is shown meanwhile would be overwritten by the previous one.
+            let handle = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                let current = crate::sessions::selected(&handle, v.window().label())
+                    .and_then(|label| accounts::id_from_label(&label).map(str::to_owned));
+                if let Ok(json) = serde_json::to_string(&current) {
+                    let _ = v.eval(format!("window.refresh && window.refresh({json})"));
+                }
+            });
         }
     }
 }
@@ -228,7 +242,11 @@ pub fn report_message_signal(
     Ok(())
 }
 #[tauri::command]
-pub async fn open_app_panel(window: Webview, app: AppHandle) -> Result<(), String> {
+pub async fn open_app_panel(
+    window: Webview,
+    app: AppHandle,
+    section: Option<String>,
+) -> Result<(), String> {
     if window.label().starts_with("wa-") {
         remote(&window)?;
     } else {
@@ -240,7 +258,25 @@ pub async fn open_app_panel(window: Webview, app: AppHandle) -> Result<(), Strin
     } else {
         crate::window::open_settings_window(&app);
     }
+    // The only section a page may ask for: where accounts are added.
+    if section.as_deref() == Some("accounts") {
+        std::thread::spawn(move || show_accounts_section(&app));
+    }
     Ok(())
+}
+/// Open the accounts section once. A panel that was just built may drop the first
+/// calls, so they repeat; the page answers only the first it gets.
+fn show_accounts_section(app: &AppHandle) {
+    static ASKED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let id = ASKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+    for wait in [0, 400, 800, 1600] {
+        std::thread::sleep(Duration::from_millis(wait));
+        if let Some(panel) = app.get_webview("settings") {
+            let _ = panel.eval(format!(
+                "(function(){{var a=document.querySelector('a[href=\"#sec-contas\"]');if(!a||document.readyState!=='complete'||(window.__wastawSection||0)>={id})return;window.__wastawSection={id};a.click()}})()"
+            ));
+        }
+    }
 }
 #[tauri::command]
 pub fn close_app_panel(window: Webview, app: AppHandle) -> Result<(), String> {

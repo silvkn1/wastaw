@@ -41,6 +41,47 @@ fn needs_top_bar(app: &AppHandle, label: &str) -> bool {
     NO_OVERLAYS.load(Ordering::Relaxed) || crate::lock::guard(&state(app).fallback).contains(label)
 }
 
+/// Height of the window's own top bar, in logical pixels. shell.html draws it.
+const TOP_BAR: f64 = 44.;
+
+/// The "accounts as tabs" setting, and whether the tabs are on screen now.
+static TABS_SETTING: AtomicBool = AtomicBool::new(true);
+static TABS_SHOWN: AtomicBool = AtomicBool::new(false);
+
+fn tabs_wanted(setting: bool, single_window: bool, accounts: usize) -> bool {
+    setting && single_window && accounts > 1
+}
+
+/// Whether the main window shows its accounts as tabs.
+pub fn tabs_shown() -> bool {
+    TABS_SHOWN.load(Ordering::Relaxed)
+}
+
+/// The value at startup, before any window exists.
+pub fn seed_tabs(app: &AppHandle, setting: bool) {
+    TABS_SETTING.store(setting, Ordering::Relaxed);
+    refresh_tabs(app);
+}
+
+/// The setting was saved.
+pub fn set_tabs(app: &AppHandle, setting: bool) {
+    if TABS_SETTING.swap(setting, Ordering::Relaxed) != setting {
+        crate::integration::broadcast(app);
+    }
+}
+
+/// Follow the setting and the number of accounts; called before every broadcast.
+pub fn refresh_tabs(app: &AppHandle) {
+    let shown = tabs_wanted(
+        TABS_SETTING.load(Ordering::Relaxed),
+        enabled(),
+        accounts::load(app).accounts.len(),
+    );
+    if TABS_SHOWN.swap(shown, Ordering::Relaxed) != shown {
+        layout(app, "main");
+    }
+}
+
 /// Windows always uses the single window. Elsewhere it is the value chosen by
 /// [`init_mode`] at startup, `false` until then.
 pub fn enabled() -> bool {
@@ -176,7 +217,16 @@ pub fn initialize(app: &AppHandle, hidden: bool) -> tauri::Result<Window> {
     crate::appicon::set_taskbar_icon(&w, &icon);
     #[cfg(windows)]
     install_menu(app, &w)?;
+    let loaded = app.clone();
     let shell = WebviewBuilder::new("shell-main", WebviewUrl::App("shell.html".into()))
+        // What was sent before the page existed is lost: the theme, the tabs and
+        // which account is shown.
+        .on_page_load(move |_, page| {
+            if page.event() == tauri::webview::PageLoadEvent::Finished {
+                layout(&loaded, "main");
+                crate::integration::broadcast(&loaded);
+            }
+        })
         .initialization_script(crate::i18n::init_script())
         .initialization_script({
             let (tint, glass) = crate::tint::current();
@@ -290,7 +340,7 @@ fn pin_shell_height(view: &tauri::Webview) {
         };
         let wrap = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
         wrap.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
-        wrap.set_min_content_height(48);
+        wrap.set_min_content_height(TOP_BAR as i32);
         wrap.set_propagate_natural_height(false);
         wrap.set_vexpand(false);
         wrap.set_no_show_all(true);
@@ -440,13 +490,18 @@ pub fn open_account(app: &AppHandle, account: &Account, hidden: bool) -> tauri::
         layout(app, "main");
         return Ok(());
     }
-    if crate::lock::guard(&state(app).main_active).is_none() {
+    let first = crate::lock::guard(&state(app).main_active).is_none();
+    if first {
         *crate::lock::guard(&state(app).main_active) = Some(label.clone());
     }
     if !hidden {
         activate(app, &label);
     } else {
         layout(app, "main");
+        if first {
+            // Marks its tab.
+            crate::integration::broadcast(app);
+        }
     }
     Ok(())
 }
@@ -617,8 +672,13 @@ fn layout_on_main(app: &AppHandle, parent: &str) {
     }
     let Ok(size) = w.inner_size() else { return };
     let scale = w.scale_factor().unwrap_or(1.0);
-    let top = if parent == "main" && active.as_ref().is_some_and(|l| needs_top_bar(app, l)) {
-        48.
+    let tabs = parent == "main" && tabs_shown();
+    let top = if parent == "main"
+        && active
+            .as_ref()
+            .is_some_and(|l| tabs || needs_top_bar(app, l))
+    {
+        TOP_BAR
     } else {
         0.
     };
@@ -661,7 +721,7 @@ fn layout_on_main(app: &AppHandle, parent: &str) {
             if let (Ok(theme), Ok(tint)) =
                 (serde_json::to_string(&theme), serde_json::to_string(&tint))
             {
-                let _=v.eval(format!("(function(e){{if(!e)return;if(e.dataset.theme!=={theme})e.dataset.theme={theme};if(e.dataset.tint!=={tint})e.dataset.tint={tint};if({glass}){{if(e.dataset.glass!==\"on\")e.dataset.glass=\"on\"}}else if(e.dataset.glass)delete e.dataset.glass}})(document.documentElement)"));
+                let _=v.eval(format!("(function(e){{if(!e)return;if(e.dataset.theme!=={theme})e.dataset.theme={theme};if(e.dataset.tint!=={tint})e.dataset.tint={tint};if({tabs}){{if(e.dataset.tabs!==\"on\")e.dataset.tabs=\"on\"}}else if(e.dataset.tabs)delete e.dataset.tabs;if({glass}){{if(e.dataset.glass!==\"on\")e.dataset.glass=\"on\"}}else if(e.dataset.glass)delete e.dataset.glass}})(document.documentElement)"));
             }
             if visible && !panel_open && (active.is_none() || offset > 0) {
                 set_view_visible(app, &v, true);
@@ -1118,6 +1178,14 @@ pub fn account_focused(app: &AppHandle, label: &str) -> bool {
 
 #[cfg(test)]
 mod sleep_tests {
+    #[test]
+    fn tabs_need_two_accounts_in_a_single_window() {
+        assert!(super::tabs_wanted(true, true, 2));
+        assert!(!super::tabs_wanted(true, true, 1));
+        assert!(!super::tabs_wanted(true, false, 2));
+        assert!(!super::tabs_wanted(false, true, 2));
+    }
+
     use super::idle_too_long;
     use std::time::Duration;
 

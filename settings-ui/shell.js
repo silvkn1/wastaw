@@ -1,10 +1,69 @@
 "use strict";
 const invoke=window.__TAURI__.core.invoke;
 const select=document.getElementById("accounts"),measure=document.getElementById("account-size"),cards=document.getElementById("cards");
-let busy=false,activeId=null;
+const tabs=document.getElementById("tabs"),addTab=document.getElementById("add-tab");
+let busy=false,again=false,activeId=null,known=[];
 function fitSelectedName(){const text=select.selectedOptions[0]?.textContent||"Contas";measure.textContent=text;select.title=text;}
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
 function plusIcon(){const svg=document.createElementNS("http://www.w3.org/2000/svg","svg"),path=document.createElementNS("http://www.w3.org/2000/svg","path");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");path.setAttribute("d","M12 5v14 M5 12h14");svg.appendChild(path);return svg;}
+// One tab per account, shown while the window has data-tabs (see sessions.rs).
+// Every unread count redraws them: the buttons stay, so a click between press and
+// release still counts, and nothing is touched when nothing changed.
+let drawn="",marked=null;
+function fillTab(b,a,reachable){
+  const face=el("span","face"),parts=[face,el("span","tab-name",a.name)],where=a.detached?t("em outra janela"):"";
+  b.setAttribute("aria-selected",String(a.selected));b.tabIndex=reachable?0:-1;
+  if(a.color)b.style.setProperty("--own",a.color);else b.style.removeProperty("--own");
+  if(a.photo){const img=el("img");img.src=a.photo;img.alt="";face.appendChild(img);}else face.textContent=a.initial;
+  face.setAttribute("aria-hidden","true");
+  if(a.count){const badge=el("span","tab-count",a.count);badge.setAttribute("aria-hidden","true");parts.push(badge);}
+  b.replaceChildren(...parts);
+  if(a.detached)b.dataset.detached="";else delete b.dataset.detached;
+  b.title=a.name+(where?" · "+where:"");
+  b.setAttribute("aria-label",a.name+(a.count?" · "+a.unread+" "+t("conversas não lidas"):"")+(where?" · "+where:""));
+  b.onclick=()=>choose(a);
+  return b;
+}
+function newTab(id){
+  const b=el("button","tab");b.type="button";b.dataset.id=id;b.setAttribute("role","tab");
+  // A name such as "Rosa" is not the colour (see i18n.js).
+  b.setAttribute("translate","no");
+  return b;
+}
+function drawTabs(){
+  const list=Profiles.tabs(known,activeId),chosen=list.find(a=>a.selected);
+  const now=JSON.stringify([list,t("em outra janela")]);
+  if(now!==drawn){
+    drawn=now;
+    // The last clicked tab stays activeElement while WhatsApp has the keyboard.
+    const focused=document.hasFocus()&&tabs.contains(document.activeElement)&&document.activeElement.dataset.id;
+    const reachable=list.find(a=>a.id===focused)||chosen||list[0],old=[...tabs.children];
+    const next=list.map(a=>fillTab(old.find(b=>b.dataset.id===a.id)||newTab(a.id),a,a===reachable));
+    if(next.length!==old.length||next.some((b,i)=>b!==old[i])){
+      tabs.replaceChildren(...next);
+      const back=focused&&next.find(b=>b.dataset.id===focused);if(back)back.focus({preventScroll:true});
+    }
+  }
+  if(chosen&&chosen.id!==marked)[...tabs.children].find(b=>b.dataset.id===chosen.id).scrollIntoView({block:"nearest",inline:"nearest"});
+  marked=chosen?chosen.id:null;
+}
+window.addEventListener("i18n",()=>{drawTabs();drawCards(known,activeId);});
+function choose(a){
+  // Marked at once; an account in its own window leaves this one as it is.
+  const before=activeId;
+  if(!a.detached&&a.id!==activeId){activeId=a.id;drawTabs();}
+  invoke("open_account",{id:a.id}).catch(()=>{if(activeId===a.id)activeId=before;drawTabs();refresh();});
+}
+tabs.onkeydown=e=>{
+  const all=[...tabs.children],at=all.indexOf(document.activeElement);if(at<0)return;
+  const step=document.dir==="rtl"||document.documentElement.dir==="rtl"?-1:1;
+  const to={ArrowRight:at+step,ArrowLeft:at-step,Home:0,End:all.length-1}[e.key];if(to===undefined)return;
+  e.preventDefault();
+  const next=all[(to+all.length)%all.length];all.forEach(b=>{b.tabIndex=b===next?0:-1;});next.focus();
+};
+// A mouse wheel moves the tabs sideways when they do not all fit.
+tabs.addEventListener("wheel",e=>{if(e.deltaY&&!e.deltaX&&tabs.scrollWidth>tabs.clientWidth){e.preventDefault();tabs.scrollLeft+=e.deltaY;}},{passive:false});
+addTab.onclick=()=>invoke("open_app_panel",{section:"accounts"});
 // One card per account (photo or initial, name, unread badge) plus an "add" card
 // that opens Settings, where accounts are created. The grid wraps.
 function drawCards(list,current){
@@ -14,8 +73,8 @@ function drawCards(list,current){
     if(a.id===current)b.setAttribute("aria-current","true");
     const avatar=el("span","avatar");
     if(a.photo){const img=el("img");img.src=a.photo;img.alt="";avatar.appendChild(img);}else avatar.textContent=Profiles.initial(a.name);
-    b.append(avatar,el("span","card-name",a.name));
-    if(a.is_default)b.appendChild(el("span","card-sub","Conta inicial"));
+    b.setAttribute("translate","no");b.append(avatar,el("span","card-name",a.name));
+    if(a.is_default)b.appendChild(el("span","card-sub",t("Conta inicial")));
     if(Profiles.color(a.color)){const dot=el("span","dot");dot.setAttribute("aria-hidden","true");dot.style.background=a.color;b.appendChild(dot);}
     const count=Profiles.badgeText(a.unread);
     if(count){const badge=el("span","count",count);badge.setAttribute("aria-hidden","true");b.appendChild(badge);}
@@ -26,12 +85,12 @@ function drawCards(list,current){
   const li=el("li"),add=el("button","card add");add.type="button";
   const avatar=el("span","avatar");avatar.appendChild(plusIcon());
   add.append(avatar,el("span","card-name","Adicionar conta"));
-  add.onclick=()=>invoke("open_app_panel");
+  add.onclick=()=>invoke("open_app_panel",{section:"accounts"});
   li.appendChild(add);cards.appendChild(li);
 }
 window.refresh=async(currentId)=>{
   if(currentId!==undefined)activeId=currentId;
-  if(busy)return;busy=true;
+  if(busy){again=true;return;}busy=true;
   try{
     const list=await invoke("list_accounts"),previous=select.value;
     select.replaceChildren();
@@ -39,8 +98,9 @@ window.refresh=async(currentId)=>{
     const chosen=activeId||previous||list.find(a=>a.is_default)?.id;
     if(list.some(a=>a.id===chosen))select.value=chosen;
     fitSelectedName();
+    known=list;drawTabs();
     drawCards(list,activeId);
-  }catch{}finally{busy=false;}
+  }catch{}finally{busy=false;if(again){again=false;refresh();}}
 };
 document.getElementById("settings").onclick=()=>invoke("open_app_panel");
 // The logo opens the same account menu as the switcher next to it (issue #128).

@@ -35,4 +35,15 @@ check("color keeps only #rrggbb", () => {
   assert.equal(P.color("#1daa61"), "#1daa61");
   for (const bad of ["1daa61", "#12", "red", "#1daa61;x", "#1DAA61", null, undefined]) assert.equal(P.color(bad), "", String(bad));
 });
+check("tabs carry what a tab shows, in order", () => {
+  const list = [
+    { id: "b", name: "Work", unread: 120, color: "#d9731a", order: 2, detached: true, photo: "data:x" },
+    { id: "a", name: " home", unread: 0, color: "red", order: 1 },
+  ];
+  assert.deepEqual(P.tabs(list, "a"), [
+    { id: "a", name: " home", initial: "H", photo: "", color: "", count: "", unread: 0, selected: true, detached: false },
+    { id: "b", name: "Work", initial: "W", photo: "data:x", color: "#d9731a", count: "99+", unread: 120, selected: false, detached: true },
+  ]);
+  assert.deepEqual(P.tabs(null, null), []);
+});
 if (failures) process.exit(1);
