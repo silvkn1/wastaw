@@ -250,7 +250,7 @@ fn announce(app: &AppHandle, rel: &Release) {
     crate::notify::show_update(
         app,
         &trf("Wastaw {0} está disponível", &[&rel.version]),
-        &tr("Abra Configurações → Atualizações para ver as novidades e instalar."),
+        &tr("Abra Configurações → Sobre para ver as novidades e instalar."),
     );
 }
 
@@ -326,9 +326,7 @@ fn finish(app: &AppHandle, rel: &Release, outcome: Outcome, auto: bool) {
                 crate::notify::show_update(
                     app,
                     &trf("Wastaw {0} foi instalado", &[&rel.version]),
-                    &tr(
-                        "Reinicie o Wastaw para usar a nova versão (Configurações → Atualizações).",
-                    ),
+                    &tr("Reinicie o Wastaw para usar a nova versão (Configurações → Sobre)."),
                 );
             }
         }
@@ -422,7 +420,7 @@ fn run_install(app: &AppHandle, auto: bool) {
         crate::notify::show_update(
             app,
             &trf("Wastaw {0} está pronto para instalar", &[&rel.version]),
-            &tr("Abra Configurações → Atualizações e clique em Reiniciar e instalar."),
+            &tr("Abra Configurações → Sobre e clique em Reiniciar e instalar."),
         );
         return;
     }
@@ -477,18 +475,21 @@ pub fn restart(app: &AppHandle) -> Result<(), String> {
 
 // ---- opening the page -----------------------------------------------------------------------------
 
-/// Settings → Updates (tray item, notification click).
+/// Settings → About, where the updates are (tray item, notification click).
 pub fn open_updates(app: &AppHandle) {
+    static ASKED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let id = ASKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
     crate::window::open_settings_window(app);
     let app = app.clone();
     std::thread::spawn(move || {
-        // The page may still be loading; clicking the nav link is idempotent.
+        // The page may still be loading, so this repeats; it answers only the
+        // first it gets, or a search typed meanwhile would be cleared again.
         for ms in [300u64, 700, 1200, 2000, 3500] {
             std::thread::sleep(Duration::from_millis(ms));
             if let Some(v) = app.get_webview("settings") {
-                let _ = v.eval(
-                    "(function(){var a=document.querySelector('a[href=\"#sec-atualizacoes\"]');if(a)a.click();})()",
-                );
+                let _ = v.eval(format!(
+                    "(function(){{var a=document.querySelector('a[href=\"#sec-atualizacoes\"]');if(!a||document.readyState!=='complete'||(window.__wastawUpdates||0)>={id})return;window.__wastawUpdates={id};a.click()}})()"
+                ));
             }
         }
     });

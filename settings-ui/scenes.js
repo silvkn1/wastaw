@@ -1,7 +1,7 @@
 "use strict";
-// Settings -> Scenes and Quick palette (saved replies and reminders). Changes
-// are stored at once: read the settings, change modes or replies, write them
-// back. The Save button and the unsaved-changes prompt are not involved.
+// Settings -> Scenes and replies (scenes, saved replies and reminders). Changes
+// are stored by the editors' own buttons: read the settings, change modes or
+// replies, write them back.
 (function () {
   const invoke = window.__TAURI__.core.invoke;
   const MAX_MODES = 12, MAX_REPLIES = 100, DAYS = [1, 2, 3, 4, 5, 6, 7];
@@ -147,6 +147,7 @@
     $("mode_schedule").hidden = !editingMode.scheduled;
     $("mode_error").textContent = "";
     $("mode_editor").hidden = false;
+    delete $("mode_editor").dataset.edited;
     $("mode_name").focus();
   }
   function closeMode() {
@@ -192,6 +193,7 @@
     $("reply_text").value = editingReply.text || "";
     $("reply_error").textContent = "";
     $("reply_editor").hidden = false;
+    delete $("reply_editor").dataset.edited;
     $("reply_title").focus();
   }
   function closeReply() {
@@ -242,8 +244,6 @@
   $("reply_cancel").addEventListener("click", closeReply);
   $("mode_scheduled").addEventListener("change", () => { $("mode_schedule").hidden = !$("mode_scheduled").checked; });
   for (const [id, close] of [["mode_editor", closeMode], ["reply_editor", closeReply]]) {
-    // Typing here is not an unsaved change of the page (panel.js).
-    $(id).addEventListener("input", (e) => e.stopPropagation());
     // Escape leaves the editor, not the whole panel.
     $(id).addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); close(); } });
   }

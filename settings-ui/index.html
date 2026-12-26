@@ -11,63 +11,423 @@
     <link rel="stylesheet" href="glass.css" />
   </head>
   <body>
-    <header class="app-header"><div><strong>Configurações</strong><span>Wastaw</span></div><button id="back-to-chat" type="button" class="secondary back-button" aria-label="Voltar ao WhatsApp" title="Voltar ao WhatsApp" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5 M12 5l-7 7 7 7"/></svg><span>Voltar ao WhatsApp</span></button></header>
-    <div class="settings-layout"><nav class="settings-nav" aria-label="Configurações"><a href="#sec-contas">Contas</a><a href="#sec-notificacoes">Notificações</a><a href="#sec-ambientes">Ambientes</a><a href="#sec-paleta">Paleta rápida</a><a href="#sec-aparencia">Aparência</a><a href="#sec-seguranca">Segurança</a><a href="#sec-sistema">Inicialização</a><a href="#sec-rede">Rede</a><a href="#sec-atalhos">Atalhos</a><a href="#sec-diagnostico">Diagnóstico</a><a href="#sec-problemas">Problemas</a><a class="nav-about" href="#sec-atualizacoes"><span class="nav-about-text"><span>Sobre o Wastaw</span><span class="nav-version" id="nav_version"></span></span></a></nav>
-    <!-- Local preferences use familiar WhatsApp rows: titled
-         groups of boxed-list rows, a title + subtitle on the left and the control
-         on the right. Element ids are what main.js uses; keep them stable. -->
+    <header class="app-header">
+      <strong>Configurações</strong>
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14 M20 20l-4-4"/></svg>
+        <input type="search" id="settings_search" autocomplete="off" spellcheck="false" aria-label="Buscar configurações" placeholder="Buscar, por exemplo “som” ou “senha”" />
+      </label>
+      <div class="save-state">
+        <span id="note" class="note" role="status" aria-live="polite"></span>
+        <span class="autosave"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg><span>Salvo automaticamente</span></span>
+      </div>
+      <button id="back-to-chat" type="button" class="secondary back-button" aria-label="Voltar ao WhatsApp" title="Voltar ao WhatsApp" hidden>Voltar ao WhatsApp</button>
+    </header>
+    <div class="settings-layout">
+    <nav class="settings-nav" aria-label="Configurações">
+      <a href="#sec-geral">Geral</a>
+      <a href="#sec-contas">Contas</a>
+      <a href="#sec-aparencia">Aparência</a>
+      <a href="#sec-notificacoes">Notificações</a>
+      <a href="#sec-seguranca">Privacidade e bloqueio</a>
+      <a href="#sec-ambientes">Ambientes e respostas</a>
+      <a href="#sec-avancado">Avançado</a>
+      <a class="nav-about" href="#sec-atualizacoes"><span class="nav-about-text"><span>Sobre</span><span class="nav-version" id="nav_version"></span></span></a>
+    </nav>
+    <div class="content">
+    <!-- Sections of subgroups of rows. Element ids are what the scripts use;
+         keep them stable. search.js filters .row and [data-search] blocks. -->
     <main class="prefs">
-      <section class="group" id="sec-contas">
-        <h2 class="group-title">Contas</h2>
-        <label class="row startup-row">
-          <span class="row-text"><span class="row-title">Conta ao iniciar</span></span>
-          <select id="startup_account" aria-label="Conta ao iniciar"></select>
-        </label>
-        <div class="boxed-list" id="single_window_row" hidden>
+      <div id="search_head" class="search-head" hidden><h2>Resultados da busca</h2><p>De todas as seções.</p></div>
+      <section class="group" id="sec-geral">
+        <h2 class="group-title">Geral</h2>
+        <p class="group-lead">Como o Wastaw abre, o idioma e onde os arquivos são salvos.</p>
+      <div class="subgroup" id="sec-sistema">
+        <h3>Ao abrir e fechar</h3>
+        <div class="boxed-list">
           <label class="row">
-            <span class="row-text"><span class="row-title">Mostrar todas as contas em uma janela</span>
-              <span class="row-subtitle" id="single_window_subtitle">Uma janela com um seletor de contas; as contas ocultas continuam conectadas. Requer reiniciar o Wastaw.</span></span>
-            <input type="checkbox" class="switch" id="single_window" />
+            <span class="row-text"><span class="row-title">Iniciar com o sistema</span></span>
+            <input type="checkbox" class="switch" id="autostart" />
+          </label>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Iniciar minimizado</span>
+              <span class="row-subtitle">Iniciar sem abrir a janela principal</span></span>
+            <input type="checkbox" class="switch" id="start_minimized" />
+          </label>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Continuar em segundo plano ao fechar</span>
+              <span class="row-subtitle">Mantém suas contas conectadas ao fechar a janela</span></span>
+            <input type="checkbox" class="switch" id="close_to_tray" />
+          </label>
+          <label class="row mac-only" id="menu_bar_icon_row" hidden>
+            <span class="row-text"><span class="row-title">Mostrar ícone na barra de menus</span>
+              <span class="row-subtitle" id="menu_bar_icon_subtitle">Quando desativado, clique no ícone do Dock para abrir o Wastaw</span></span>
+            <input type="checkbox" class="switch" id="menu_bar_icon" />
+          </label>
+          <label class="row mac-only" hidden>
+            <span class="row-text"><span class="row-title">Somente na barra de menus</span>
+              <span class="row-subtitle" id="menubar_only_subtitle">Sem ícone no Dock nem janela principal — todas as contas continuam conectadas para notificações e cada uma abre como painel pela bandeja</span></span>
+            <input type="checkbox" class="switch" id="menubar_only" />
+          </label>
+          <label class="row mac-only" hidden>
+            <span class="row-text"><span class="row-title">Ocultar ícone do Dock</span>
+              <span class="row-subtitle">Mantém a janela principal; o ícone da barra de menus passa a ser a forma de reabrir o Wastaw</span></span>
+            <input type="checkbox" class="switch" id="hide_dock_icon" />
           </label>
         </div>
-        <div id="accounts-list" class="boxed-list"></div>
-        <div class="add-row">
-          <input type="text" id="new_account_name" placeholder="Nome da nova conta" aria-label="Nome da nova conta" />
-          <button id="add_account">Adicionar</button>
+      </div>
+      <div class="subgroup">
+        <h3>Idioma e arquivos</h3>
+        <div class="boxed-list">
+          <label class="row">
+            <span class="row-text"><span class="row-title">Idioma</span></span>
+            <select id="language">
+              <option value="pt-BR">Português (Brasil)</option>
+              <option value="en">English</option>
+              <option value="es">Español</option>
+              <option value="ar">العربية</option>
+              <option value="id">Bahasa Indonesia</option>
+              <option value="tr">Türkçe</option>
+            </select>
+          </label>
+          <div class="row">
+            <span class="row-text"><span class="row-title">Pasta de downloads</span>
+              <span class="row-subtitle" id="download_dir_subtitle">Pasta Downloads do sistema</span></span>
+            <div class="hotkey-row">
+              <button type="button" id="choose_download_dir" class="secondary">Escolher pasta…</button>
+              <button type="button" id="reset_download_dir" class="secondary">Restaurar Downloads</button>
+            </div>
+          </div>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Extrair ZIPs automaticamente</span>
+              <span class="row-subtitle">Quando o WhatsApp baixar uma pasta ZIP de mídia, extrai os arquivos na pasta de downloads e apaga o ZIP.</span></span>
+            <input type="checkbox" class="switch" id="auto_extract_zips" />
+          </label>
         </div>
-        <p id="macos-note" class="macos-note" hidden>Múltiplas contas exigem macOS 14 ou superior.</p>
-        <p id="accounts-note" class="group-note" role="status" aria-live="polite"></p>
+      </div>
+      <div class="subgroup">
+        <h3>Backup das configurações</h3>
+        <div class="boxed-list">
+          <div class="row">
+            <span class="row-text"><span class="row-title">Salvar backup</span>
+              <span class="row-subtitle">Salva as preferências e a lista de contas. Não inclui logins, conversas nem a senha de bloqueio.</span></span>
+            <button type="button" id="export_backup" class="secondary" aria-label="Salvar backup…">Salvar</button>
+          </div>
+          <div class="row">
+            <span class="row-text"><span class="row-title">Restaurar de um backup</span></span>
+            <button type="button" id="import_backup" class="secondary" aria-label="Restaurar backup…">Escolher arquivo…</button>
+          </div>
+        </div>
+      </div>
       </section>
-      <section class="group" id="sec-notificacoes"><h2 class="group-title">Notificações</h2><div class="boxed-list">
-<label class="row"><span class="row-text"><span class="row-title">Receber notificações</span><span class="row-subtitle">Ativa os avisos de mensagens do Wastaw.</span></span><input type="checkbox" class="switch" id="notifications"></label><label class="row"><span class="row-text"><span class="row-title">Som de notificação</span><span class="row-subtitle">Silencia os avisos sonoros de mensagens do WhatsApp. O toque de chamadas continua.</span></span><input type="checkbox" class="switch" id="notification_sound"></label>
-<label class="row">
-  <span class="row-text"><span class="row-title">Volume das notificações</span>
-    <span class="row-subtitle">Ajusta os sons de mensagens do WhatsApp e, no Windows, o som do aviso. Chamadas e mensagens de voz não mudam.</span></span>
-  <span class="range-row"><input type="range" id="notification_volume" min="0" max="100" step="5" value="100"><span id="notification_volume_value" aria-hidden="true"></span></span>
-</label>
-<label class="row">
-  <span class="row-text"><span class="row-title">Volume do toque de chamadas</span>
-    <span class="row-subtitle">Ajusta o toque das chamadas do WhatsApp. A voz durante a chamada não muda.</span></span>
-  <span class="range-row"><input type="range" id="call_volume" min="0" max="100" step="5" value="100"><span id="call_volume_value" aria-hidden="true"></span></span>
-</label>
-<div class="row" id="notification_sound_file_row" hidden>
-  <span class="row-text"><span class="row-title">Som do aviso</span>
-    <span class="row-subtitle" id="notification_sound_file_subtitle">Som padrão do Windows</span></span>
-  <div class="hotkey-row">
-    <button type="button" id="choose_notification_sound" class="secondary">Escolher som…</button>
-    <button type="button" id="reset_notification_sound" class="secondary">Restaurar padrão</button>
-  </div>
-</div>
-<label class="row">
-  <span class="row-text">
-    <span class="row-title">Silenciar som interno do WhatsApp Web</span>
-    <span class="row-subtitle">Silencia o som interno das notificações do WhatsApp Web sem alterar os sons nativos de notificação do sistema. Requer reiniciar o Wastaw.</span>
-  </span>
-  <input type="checkbox" class="switch" id="suppress_web_notification_sounds">
-</label><label class="row"><span class="row-text"><span class="row-title">Avisar com o aplicativo aberto</span><span class="row-subtitle">Receber avisos mesmo com a janela em primeiro plano.</span></span><input type="checkbox" class="switch" id="notify_when_focused"></label><label class="row"><span class="row-text"><span class="row-title">Avisar com o app bloqueado</span><span class="row-subtitle">Mostra só “Há uma nova mensagem”, sem conta, remetente, texto ou foto, no máximo uma vez a cada 30 segundos.</span></span><input type="checkbox" class="switch" id="notify_when_locked"></label><label class="row"><span class="row-text"><span class="row-title">Avisar na conversa que estou lendo</span><span class="row-subtitle">Também avisar mensagens novas na conversa aberta.</span></span><input type="checkbox" class="switch" id="notify_active_chat"></label><label class="row"><span class="row-text"><span class="row-title">Respeitar conversas silenciadas</span><span class="row-subtitle">Quando o silenciamento não puder ser confirmado, o detector adicional permanece silencioso.</span></span><input type="checkbox" class="switch" id="respect_muted"></label><label class="row"><span class="row-text"><span class="row-title">Não perturbe</span><span class="row-subtitle">Sem avisos do Wastaw neste horário. As mensagens continuam chegando.</span></span><input type="checkbox" class="switch" id="quiet_hours"></label><div class="row" id="quiet_times_row"><span class="row-text"><span class="row-title">Horário do não perturbe</span><span class="row-subtitle">Pode passar da meia-noite, por exemplo 22:00 até 08:00.</span></span><div class="hotkey-row"><input type="time" id="quiet_start" aria-label="Início do não perturbe"><input type="time" id="quiet_end" aria-label="Fim do não perturbe"></div></div></div><p class="group-note">O detector adicional só usa mensagens novas identificáveis. Conversas silenciadas, histórico e estados desconhecidos não geram avisos adicionais.</p></section>
+
+      <section class="group" id="sec-contas">
+        <h2 class="group-title">Contas</h2>
+        <p class="group-lead">Contas do WhatsApp usadas no Wastaw.</p>
+      <div class="subgroup">
+        <div class="boxed-list">
+          <div id="accounts-list" class="boxed-list"></div>
+          <div class="add-row">
+            <input type="text" id="new_account_name" placeholder="Nome da nova conta" aria-label="Nome da nova conta" />
+            <button type="button" id="add_account">Adicionar conta</button>
+          </div>
+        </div>
+        <p id="macos-note" class="group-note" hidden>Múltiplas contas exigem macOS 14 ou superior.</p>
+        <p id="accounts-note" class="group-note" role="status" aria-live="polite"></p>
+      </div>
+      <div class="subgroup">
+        <h3>Troca de conta</h3>
+        <div class="boxed-list">
+          <label class="row" id="account_tabs_row">
+            <span class="row-text"><span class="row-title">Contas em abas</span></span>
+            <input type="checkbox" class="switch" id="account_tabs" />
+          </label>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Conta ao iniciar</span></span>
+            <select id="startup_account" aria-label="Conta ao iniciar"></select>
+          </label>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Mostrar a escolha de perfis ao iniciar</span></span>
+            <input type="checkbox" class="switch" id="show_profile_picker" />
+          </label>
+          <label class="row" id="single_window_row" hidden>
+            <span class="row-text"><span class="row-title">Mostrar todas as contas em uma janela</span>
+              <span class="row-subtitle" id="single_window_subtitle">As contas ocultas continuam conectadas.</span></span>
+            <input type="checkbox" class="switch" id="single_window" />
+          </label>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Suspender contas sem uso</span>
+              <span class="row-subtitle">Libera memória de contas em segundo plano. Uma conta suspensa não recebe avisos até ser aberta de novo.</span></span>
+            <select id="sleep_idle_hours">
+              <option value="0">Nunca</option>
+              <option value="1">Após 1 hora</option>
+              <option value="4">Após 4 horas</option>
+              <option value="8">Após 8 horas</option>
+              <option value="24">Após 24 horas</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      </section>
+
+      <section class="group" id="sec-aparencia">
+        <h2 class="group-title">Aparência</h2>
+        <p class="group-lead">Cores e estilo mudam assim que você escolhe.</p>
+      <div class="subgroup">
+        <div class="boxed-list look">
+          <div class="row">
+            <span class="sr-only">Tema</span>
+            <select id="theme" class="sr-only" tabindex="-1" aria-hidden="true">
+              <option value="system">Sistema</option>
+              <option value="light">Claro</option>
+              <option value="dark">Escuro</option>
+            </select>
+            <div class="choices choices-3" role="group" aria-label="Tema">
+              <button type="button" class="choice" data-for="theme" data-value="system" aria-pressed="false"><svg class="chat-art" viewBox="0 0 160 84" aria-hidden="true"><rect width="160" height="84" fill="#f1f4f2"/><rect x="80" width="80" height="84" fill="#1b1f1e"/><rect x="10" y="12" width="36" height="7" rx="3.5" fill="#8d9994"/><rect x="10" y="28" width="46" height="7" rx="3.5" fill="#8d9994" opacity=".6"/><rect x="10" y="44" width="40" height="7" rx="3.5" fill="#8d9994" opacity=".6"/><rect x="70" y="18" width="48" height="16" rx="8" fill="#c9d2cd"/><rect class="art-accent" x="94" y="46" width="56" height="16" rx="8"/></svg><span>Sistema</span></button>
+              <button type="button" class="choice" data-for="theme" data-value="light" aria-pressed="false"><svg class="chat-art" viewBox="0 0 160 84" aria-hidden="true"><rect width="160" height="84" fill="#f1f4f2"/><rect x="80" width="80" height="84" fill="#ffffff"/><rect x="10" y="12" width="36" height="7" rx="3.5" fill="#8d9994"/><rect x="10" y="28" width="46" height="7" rx="3.5" fill="#8d9994" opacity=".6"/><rect x="10" y="44" width="40" height="7" rx="3.5" fill="#8d9994" opacity=".6"/><rect x="70" y="18" width="48" height="16" rx="8" fill="#dfe6e2"/><rect class="art-accent" x="94" y="46" width="56" height="16" rx="8"/></svg><span>Claro</span></button>
+              <button type="button" class="choice" data-for="theme" data-value="dark" aria-pressed="false"><svg class="chat-art" viewBox="0 0 160 84" aria-hidden="true"><rect width="160" height="84" fill="#1b1f1e"/><rect x="80" width="80" height="84" fill="#121514"/><rect x="10" y="12" width="36" height="7" rx="3.5" fill="#8d9994"/><rect x="10" y="28" width="46" height="7" rx="3.5" fill="#8d9994" opacity=".6"/><rect x="10" y="44" width="40" height="7" rx="3.5" fill="#8d9994" opacity=".6"/><rect x="70" y="18" width="48" height="16" rx="8" fill="#343b38"/><rect class="art-accent" x="94" y="46" width="56" height="16" rx="8"/></svg><span>Escuro</span></button>
+            </div>
+          </div>
+          <div class="row">
+            <span class="row-text"><span class="row-title" id="tint_title">Cor do tema</span>
+              <span class="sr-only" id="tint_subtitle">Muda a cor do Wastaw e do WhatsApp. Um tema de conversa escolhido no WhatsApp continua valendo.</span></span>
+            <div class="tints" role="radiogroup" aria-labelledby="tint_title" aria-describedby="tint_subtitle">
+              <input type="radio" name="tint" class="tint-dot" value="green" aria-label="Verde" title="Verde" checked>
+              <input type="radio" name="tint" class="tint-dot" value="blue" aria-label="Azul" title="Azul">
+              <input type="radio" name="tint" class="tint-dot" value="purple" aria-label="Roxo" title="Roxo">
+              <input type="radio" name="tint" class="tint-dot" value="pink" aria-label="Rosa" title="Rosa">
+              <input type="radio" name="tint" class="tint-dot" value="orange" aria-label="Laranja" title="Laranja">
+              <input type="radio" name="tint" class="tint-dot" value="slate" aria-label="Cinza" title="Cinza">
+            </div>
+          </div>
+          <div class="row">
+            <span class="sr-only">Estilo</span>
+            <select id="glass" class="sr-only" tabindex="-1" aria-hidden="true">
+              <option value="off">Normal</option>
+              <option value="on">Vidro</option>
+            </select>
+            <div class="choices choices-2" role="group" aria-label="Estilo">
+              <button type="button" class="choice choice-text" data-for="glass" data-value="off" aria-pressed="false"><span class="choice-name">Normal</span><span class="choice-note">O mais leve</span></button>
+              <button type="button" class="choice choice-text" data-for="glass" data-value="on" aria-pressed="false"><span class="choice-name">Vidro</span><span class="choice-note">Translúcido, com desfoque</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="subgroup">
+        <h3>Conversas</h3>
+        <div class="boxed-list">
+          <label class="row">
+            <span class="row-text"><span class="row-title">Tamanho da interface</span></span>
+            <select id="zoom">
+              <option value="0.75">Muito pequeno</option>
+              <option value="0.85">Pequeno</option>
+              <option value="1">Padrão</option>
+              <option value="1.15">Grande</option>
+            </select>
+          </label>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Animação de envio no estilo iOS</span></span>
+            <input type="checkbox" class="switch" id="send_animation" />
+          </label>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Ajustar a largura da lista de conversas</span></span>
+            <input type="checkbox" class="switch" id="sidebar_resize" />
+          </label>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Mostrar contagem de não lidas</span></span>
+            <input type="checkbox" class="switch" id="show_unread_counts" />
+          </label>
+        </div>
+      </div>
+      <div class="subgroup">
+        <h3>Janela</h3>
+        <div class="boxed-list">
+          <label class="row">
+            <span class="row-text"><span class="row-title">Controles do Wastaw no cabeçalho do WhatsApp</span>
+              <span class="row-subtitle">Seletor de contas e engrenagem. Desative para não alterar a página.</span></span>
+            <input type="checkbox" class="switch" id="page_overlays" />
+          </label>
+          <label class="row linux-only" id="title_bar_row" hidden>
+            <span class="row-text"><span class="row-title">Barra de título</span>
+              <span class="row-subtitle" id="title_bar_subtitle">Gerenciadores de janelas lado a lado, como o Hyprland, não usam barra de título.</span></span>
+            <select id="title_bar">
+              <option value="auto">Automático</option>
+              <option value="show">Mostrar</option>
+              <option value="hide">Ocultar</option>
+            </select>
+          </label>
+          <div class="row">
+            <span class="row-text"><span class="row-title">Ícone do aplicativo</span>
+              <span class="row-subtitle" id="icon_subtitle">Padrão</span></span>
+            <div class="hotkey-row">
+              <button type="button" id="choose_icon" class="secondary">Escolher PNG…</button>
+              <button type="button" id="reset_icon" class="secondary">Restaurar padrão</button>
+            </div>
+          </div>
+        </div>
+        <p class="group-note" id="icon_note">PNG quadrado, de 32 a 1024 px e até 5 MB. A bandeja não muda. No Linux com Wayland, o ícone da janela também não.</p>
+      </div>
+      </section>
+
+      <section class="group" id="sec-notificacoes">
+        <h2 class="group-title">Notificações</h2>
+        <p class="group-lead">Quando e como o Wastaw avisa sobre mensagens novas.</p>
+      <div class="subgroup">
+        <h3>Novas mensagens</h3>
+        <div class="boxed-list">
+          <label class="row">
+            <span class="row-text"><span class="row-title">Receber notificações</span></span>
+            <input type="checkbox" class="switch" id="notifications" />
+          </label>
+          <label class="row" data-needs="notifications">
+            <span class="row-text"><span class="row-title">Som de notificação</span></span>
+            <input type="checkbox" class="switch" id="notification_sound" />
+          </label>
+          <div class="row" id="notification_sound_file_row" hidden data-needs="notifications notification_sound">
+            <span class="row-text"><span class="row-title">Som do aviso</span>
+              <span class="row-subtitle" id="notification_sound_file_subtitle">Som padrão do Windows</span></span>
+            <div class="hotkey-row">
+              <button type="button" id="choose_notification_sound" class="secondary">Escolher som…</button>
+              <button type="button" id="reset_notification_sound" class="secondary">Restaurar padrão</button>
+            </div>
+          </div>
+          <label class="row" data-needs="notifications notification_sound">
+            <span class="row-text"><span class="row-title">Volume das notificações</span></span>
+            <span class="range-row"><input type="range" id="notification_volume" min="0" max="100" step="5" value="100"><span id="notification_volume_value" aria-hidden="true"></span></span>
+          </label>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Volume do toque de chamadas</span></span>
+            <span class="range-row"><input type="range" id="call_volume" min="0" max="100" step="5" value="100"><span id="call_volume_value" aria-hidden="true"></span></span>
+          </label>
+        </div>
+      </div>
+      <div class="subgroup" data-needs="notifications">
+        <h3>Quando avisar</h3>
+        <div class="boxed-list">
+          <label class="row">
+            <span class="row-text"><span class="row-title">Avisar com o aplicativo aberto</span></span>
+            <input type="checkbox" class="switch" id="notify_when_focused" />
+          </label>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Avisar na conversa que estou lendo</span></span>
+            <input type="checkbox" class="switch" id="notify_active_chat" />
+          </label>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Avisar com o app bloqueado</span>
+              <span class="row-subtitle">Mostra só “Há uma nova mensagem”, sem conta, remetente, texto ou foto, no máximo uma vez a cada 30 segundos.</span></span>
+            <input type="checkbox" class="switch" id="notify_when_locked" />
+          </label>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Respeitar conversas silenciadas</span></span>
+            <input type="checkbox" class="switch" id="respect_muted" />
+          </label>
+        </div>
+      </div>
+      <div class="subgroup">
+        <h3>Não perturbe</h3>
+        <div class="boxed-list">
+          <label class="row">
+            <span class="row-text"><span class="row-title">Silenciar em um horário</span>
+              <span class="row-subtitle">Sem avisos do Wastaw neste horário. As mensagens continuam chegando.</span></span>
+            <input type="checkbox" class="switch" id="quiet_hours" />
+          </label>
+          <div class="row" id="quiet_times_row" data-follows="quiet_hours">
+            <span class="row-text"><span class="row-title">Horário do não perturbe</span>
+              <span class="row-subtitle">Pode passar da meia-noite, por exemplo 22:00 até 08:00.</span></span>
+            <div class="hotkey-row"><input type="time" id="quiet_start" aria-label="Início do não perturbe"><input type="time" id="quiet_end" aria-label="Fim do não perturbe"></div>
+          </div>
+        </div>
+      </div>
+      <div class="subgroup">
+        <h3>Não apareceu?</h3>
+        <div class="boxed-list">
+          <div class="row">
+            <span class="row-text"><span class="row-title">Enviar notificação de teste</span>
+              <span class="row-subtitle">O teste confirma o envio; confira se o Windows exibe o banner.</span></span>
+            <button id="test-notification" type="button" class="secondary">Testar</button>
+          </div>
+          <div class="row">
+            <span class="row-text"><span class="row-title">Permissões e Não perturbe</span></span>
+            <button id="windows-notifications" class="secondary" type="button">Abrir no Windows</button>
+          </div>
+        </div>
+        <p id="diagnostic-note" class="group-note" role="status"></p>
+      </div>
+      </section>
+
+      <section class="group" id="sec-seguranca">
+        <h2 class="group-title">Privacidade e bloqueio</h2>
+        <p class="group-lead">Proteja suas conversas de quem está por perto.</p>
+      <div class="subgroup">
+        <h3>Bloqueio do Wastaw</h3>
+        <div id="lock-disabled" data-search>
+          <div class="boxed-list">
+            <label class="row entry-row">
+              <span class="row-title">Senha</span>
+              <input type="password" id="lock_pw1" autocomplete="new-password" placeholder="Pelo menos 6 caracteres" />
+            </label>
+            <label class="row entry-row">
+              <span class="row-title">Confirmar</span>
+              <input type="password" id="lock_pw2" autocomplete="new-password" />
+            </label>
+          </div>
+          <div class="group-actions">
+            <button type="button" id="enable_lock">Ativar bloqueio</button>
+          </div>
+        </div>
+
+        <div id="lock-enabled" data-search hidden>
+          <div class="boxed-list">
+            <label class="row" id="biometric_row" hidden>
+              <span class="row-text"><span class="row-title" id="biometric_label">Usar biometria</span></span>
+              <input type="checkbox" class="switch" id="biometric_enabled" />
+            </label>
+            <label class="row">
+              <span class="row-text"><span class="row-title">Bloquear ao iniciar</span></span>
+              <input type="checkbox" class="switch" id="lock_on_launch" />
+            </label>
+            <label class="row">
+              <span class="row-text"><span class="row-title">Bloquear ao ocultar</span></span>
+              <input type="checkbox" class="switch" id="lock_on_hide" />
+            </label>
+            <label class="row">
+              <span class="row-text"><span class="row-title">Bloquear por inatividade</span>
+                <span class="row-subtitle">Minutos; 0 desativa</span></span>
+              <input type="number" id="idle_min" min="0" step="1" value="0" />
+            </label>
+          </div>
+          <div class="group-actions">
+            <button type="button" id="lock_now">Bloquear agora</button>
+            <button type="button" id="change_pw" class="secondary">Alterar senha…</button>
+            <button type="button" id="disable_lock" class="secondary">Desativar…</button>
+          </div>
+        </div>
+
+        <p class="group-note">O bloqueio protege o acesso às janelas do Wastaw. Ele
+          <strong>não</strong> criptografa os dados no disco.</p>
+      </div>
+      <div class="subgroup">
+        <h3>Tela e mensagens</h3>
+        <div class="boxed-list">
+          <label class="row">
+            <span class="row-text"><span class="row-title">Bloquear capturas de tela</span>
+              <span class="row-subtitle">As janelas do Wastaw ficam fora de capturas, gravações e compartilhamento de tela, ou aparecem em branco. As notificações continuam visíveis. Não funciona no Linux, e versões recentes do macOS podem não respeitar.</span></span>
+            <input type="checkbox" class="switch" id="block_capture" />
+          </label>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Avisar antes de enviar dados sensíveis</span>
+              <span class="row-subtitle">Segura o primeiro envio quando o texto parece um NIK, NPWP, número de cartão ou de conta bancária. É só um aviso, não uma proteção: o segundo envio passa.</span></span>
+            <input type="checkbox" class="switch" id="warn_sensitive" />
+          </label>
+        </div>
+      </div>
+      </section>
 
       <section class="group" id="sec-ambientes">
-        <h2 class="group-title">Ambientes</h2>
+        <h2 class="group-title">Ambientes e respostas</h2>
+        <p class="group-lead">Ajustes prontos para cada situação e textos que você envia com frequência.</p>
+      <div class="subgroup">
+        <h3>Ambientes</h3>
         <p class="group-note">Um ambiente silencia contas, desfoca a tela ou bloqueia o app, agora ou em horários marcados. Só um fica ativo por vez.</p>
         <div id="modes-list" class="boxed-list"></div>
         <div class="group-actions"><button type="button" id="mode_add">Novo ambiente</button></div>
@@ -89,7 +449,7 @@
             </label>
             <label class="row">
               <span class="row-text"><span class="row-title">Bloquear o app ao começar</span>
-                <span class="row-subtitle">Só funciona com o bloqueio do app ativado em Segurança.</span></span>
+                <span class="row-subtitle">Só funciona com o bloqueio do app ativado em Privacidade e bloqueio.</span></span>
               <input type="checkbox" class="switch" id="mode_lock" />
             </label>
             <label class="row">
@@ -122,11 +482,10 @@
             <button type="button" id="mode_cancel" class="secondary">Cancelar</button>
           </div>
         </form>
-      </section>
-      <section class="group" id="sec-paleta">
-        <h2 class="group-title">Paleta rápida</h2>
-        <p class="group-note">Pressione Ctrl+Shift+K (⌘+Shift+K no Mac) numa janela do WhatsApp para buscar respostas salvas, contas e ambientes. Escolher uma resposta só preenche o campo de texto; o Wastaw nunca envia a mensagem.</p>
+      </div>
+      <div class="subgroup" id="sec-paleta">
         <h3>Respostas salvas</h3>
+        <p class="group-note">Pressione Ctrl+Shift+K (⌘+Shift+K no Mac) numa janela do WhatsApp para buscar respostas salvas, contas e ambientes. Escolher uma resposta só preenche o campo de texto; o Wastaw nunca envia a mensagem.</p>
         <p class="hotkey-hint">Não guarde senhas nem dados pessoais nas respostas: elas ficam neste computador sem criptografia e entram no backup.</p>
         <div id="replies-list" class="boxed-list"></div>
         <div class="group-actions"><button type="button" id="reply_add">Nova resposta</button></div>
@@ -146,199 +505,50 @@
             <button type="button" id="reply_cancel" class="secondary">Cancelar</button>
           </div>
         </form>
+      </div>
+      <div class="subgroup">
         <h3>Lembretes</h3>
         <p class="hotkey-hint">Crie um lembrete pela paleta rápida. O texto da busca vira a anotação, guardada sem criptografia neste computador até um dia depois do aviso.</p>
         <div id="reminders-list" class="boxed-list"></div>
         <p id="reminders-note" class="group-note" role="status" aria-live="polite"></p>
+      </div>
       </section>
 
-      <section class="group" id="sec-sistema">
-        <h2 class="group-title">Comportamento</h2>
+      <section class="group" id="sec-avancado">
+        <h2 class="group-title">Avançado</h2>
+        <p class="group-lead">Raramente precisa mudar. O padrão serve para a maioria.</p>
+      <div class="subgroup" id="sec-atalhos">
+        <h3>Atalhos</h3>
         <div class="boxed-list">
           <label class="row">
-            <span class="row-text"><span class="row-title">Continuar em segundo plano ao fechar</span>
-              <span class="row-subtitle">Mantém suas contas conectadas ao fechar a janela</span></span>
-            <input type="checkbox" class="switch" id="close_to_tray" />
+            <span class="row-text"><span class="row-title">Atalho para mostrar ou ocultar</span></span>
+            <input type="checkbox" class="switch" id="hotkey_enabled" />
           </label>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Iniciar minimizado</span>
-              <span class="row-subtitle">Iniciar sem abrir a janela principal</span></span>
-            <input type="checkbox" class="switch" id="start_minimized" />
-          </label>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Iniciar com o sistema</span></span>
-            <input type="checkbox" class="switch" id="autostart" />
-          </label>
-          <label class="row mac-only" id="menu_bar_icon_row" hidden>
-            <span class="row-text"><span class="row-title">Mostrar ícone na barra de menus</span>
-              <span class="row-subtitle" id="menu_bar_icon_subtitle">Quando desativado, clique no ícone do Dock para abrir o Wastaw</span></span>
-            <input type="checkbox" class="switch" id="menu_bar_icon" />
-          </label>
-          <label class="row mac-only" hidden>
-            <span class="row-text"><span class="row-title">Somente na barra de menus</span>
-              <span class="row-subtitle" id="menubar_only_subtitle">Sem ícone no Dock nem janela principal — todas as contas continuam conectadas para notificações e cada uma abre como painel pela bandeja</span></span>
-            <input type="checkbox" class="switch" id="menubar_only" />
-          </label>
-          <label class="row mac-only" hidden>
-            <span class="row-text"><span class="row-title">Ocultar ícone do Dock</span>
-              <span class="row-subtitle">Mantém a janela principal; o ícone da barra de menus passa a ser a forma de reabrir o Wastaw</span></span>
-            <input type="checkbox" class="switch" id="hide_dock_icon" />
-          </label>
-        </div>
-      </section>
-
-      <section class="group" id="sec-aparencia">
-        <h2 class="group-title">Aparência</h2>
-        <div class="boxed-list">
-          <label class="row">
-            <span class="row-text"><span class="row-title">Tema</span>
-              <span class="row-subtitle">O WhatsApp segue esta opção quando o tema dele está em "Padrão do sistema".</span></span>
-            <select id="theme">
-              <option value="system">Sistema</option>
-              <option value="light">Claro</option>
-              <option value="dark">Escuro</option>
-            </select>
-          </label>
-          <div class="row">
-            <span class="row-text"><span class="row-title" id="tint_title">Cor do tema</span>
-              <span class="row-subtitle" id="tint_subtitle">Muda a cor do Wastaw e do WhatsApp. Um tema de conversa escolhido no WhatsApp continua valendo.</span></span>
-            <div class="tints" role="radiogroup" aria-labelledby="tint_title" aria-describedby="tint_subtitle">
-              <input type="radio" name="tint" class="tint-dot" value="green" aria-label="Verde" title="Verde" checked>
-              <input type="radio" name="tint" class="tint-dot" value="blue" aria-label="Azul" title="Azul">
-              <input type="radio" name="tint" class="tint-dot" value="purple" aria-label="Roxo" title="Roxo">
-              <input type="radio" name="tint" class="tint-dot" value="pink" aria-label="Rosa" title="Rosa">
-              <input type="radio" name="tint" class="tint-dot" value="orange" aria-label="Laranja" title="Laranja">
-              <input type="radio" name="tint" class="tint-dot" value="slate" aria-label="Cinza" title="Cinza">
+          <div class="row" data-needs="hotkey_enabled">
+            <span class="row-text"><span class="row-title">Atalho</span></span>
+            <div class="hotkey-row">
+              <input type="text" id="hotkey" placeholder="Cmd/Ctrl+Shift+W" aria-label="Atalho" />
+              <button type="button" id="record_hotkey" class="secondary">Gravar</button>
             </div>
           </div>
           <label class="row">
-            <span class="row-text"><span class="row-title">Estilo</span>
-              <span class="row-subtitle">Deixa os painéis translúcidos, com desfoque. Usa mais a placa de vídeo.</span></span>
-            <select id="glass">
-              <option value="off">Normal</option>
-              <option value="on">Vidro</option>
-            </select>
+            <span class="row-text"><span class="row-title">Atalho para desfocar</span>
+              <span class="row-subtitle">Para escolher o que é desfocado, pressione Ctrl+Shift+P (⌘+Shift+P no Mac) numa janela do WhatsApp.</span></span>
+            <input type="checkbox" class="switch" id="blur_hotkey_enabled" />
           </label>
-          <label class="row" id="account_tabs_row">
-            <span class="row-text"><span class="row-title">Contas em abas</span>
-              <span class="row-subtitle">Com duas contas ou mais, mostra todas em abas no topo da janela.</span></span>
-            <input type="checkbox" class="switch" id="account_tabs" />
-          </label>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Tamanho da interface</span>
-              <span class="row-subtitle">Ajusta o tamanho do WhatsApp sem alterar as outras contas.</span></span>
-            <select id="zoom">
-              <option value="0.75">Muito pequeno</option>
-              <option value="0.85">Pequeno</option>
-              <option value="1">Padrão</option>
-              <option value="1.15">Grande</option>
-            </select>
-          </label>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Ocultar anúncios do app do WhatsApp</span>
-              <span class="row-subtitle">Esconde os convites para baixar o WhatsApp para Windows ou Mac. Vale ao reiniciar o Wastaw.</span></span>
-            <input type="checkbox" class="switch" id="hide_app_banner" />
-          </label>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Controles do Wastaw no cabeçalho do WhatsApp</span>
-              <span class="row-subtitle">Mostra o seletor de contas e a engrenagem dentro do cabeçalho do WhatsApp (Windows e janela única). Desative para não alterar a página. Vale ao reiniciar o Wastaw.</span></span>
-            <input type="checkbox" class="switch" id="page_overlays" />
-          </label>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Ajustar a largura da lista de conversas</span>
-              <span class="row-subtitle">Mostra uma divisória que você arrasta para mudar a largura da lista de conversas; clique duas vezes nela para voltar ao padrão. Vale ao reiniciar o Wastaw.</span></span>
-            <input type="checkbox" class="switch" id="sidebar_resize" />
-          </label>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Animação de envio no estilo iOS</span>
-              <span class="row-subtitle">A mensagem enviada sobe do campo de texto com efeito de mola. Vale ao reiniciar o Wastaw.</span></span>
-            <input type="checkbox" class="switch" id="send_animation" />
-          </label>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Mostrar contagem de não lidas</span>
-              <span class="row-subtitle">Mostra o número de conversas não lidas no ícone da bandeja, no ícone do app, no título da janela e nas contas dentro do Wastaw. Os avisos de mensagens não mudam.</span></span>
-            <input type="checkbox" class="switch" id="show_unread_counts" />
-          </label>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Mostrar a escolha de perfis ao iniciar</span>
-              <span class="row-subtitle">Com mais de uma conta, abre a tela com um cartão por conta em vez de abrir direto a conta inicial (janela única). Vale ao reiniciar o Wastaw.</span></span>
-            <input type="checkbox" class="switch" id="show_profile_picker" />
-          </label>
-          <label class="row linux-only" id="title_bar_row" hidden>
-            <span class="row-text"><span class="row-title">Barra de título</span>
-              <span class="row-subtitle" id="title_bar_subtitle">Gerenciadores de janelas lado a lado, como o Hyprland, não usam barra de título.</span></span>
-            <select id="title_bar">
-              <option value="auto">Automático</option>
-              <option value="show">Mostrar</option>
-              <option value="hide">Ocultar</option>
-            </select>
-          </label>
-          <label class="row linux-only" id="rendering_row" hidden>
-            <span class="row-text"><span class="row-title">Renderização</span>
-              <span class="row-subtitle" id="rendering_subtitle">Use o modo compatível se a janela ficar em branco em placas de vídeo antigas. Vale ao reiniciar o Wastaw.</span></span>
-            <select id="rendering">
-              <option value="auto">Automático</option>
-              <option value="software">Compatível (sem GPU)</option>
-            </select>
-          </label>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Idioma</span>
-              <span class="row-subtitle">Idioma da interface do Wastaw.</span></span>
-            <select id="language">
-              <option value="pt-BR">Português (Brasil)</option>
-              <option value="en">English</option>
-              <option value="es">Español</option>
-              <option value="ar">العربية</option>
-              <option value="id">Bahasa Indonesia</option>
-              <option value="tr">Türkçe</option>
-            </select>
-          </label>
-          <div class="row">
-            <span class="row-text"><span class="row-title">Ícone do aplicativo</span>
-              <span class="row-subtitle" id="icon_subtitle">Padrão</span></span>
+          <div class="row" data-needs="blur_hotkey_enabled">
+            <span class="row-text"><span class="row-title">Atalho</span></span>
             <div class="hotkey-row">
-              <button type="button" id="choose_icon" class="secondary">Escolher PNG…</button>
-              <button type="button" id="reset_icon" class="secondary">Restaurar padrão</button>
-            </div>
-          </div>
-          <p class="group-note" id="icon_note">Imagem PNG quadrada, de 32 a 1024 px e até 5 MB. Vale para o aplicativo todo; a bandeja não muda. No Linux com Wayland, o ícone da janela vem do arquivo .desktop e não muda.</p>
-          <div class="row">
-            <span class="row-text"><span class="row-title">Pasta de downloads</span>
-              <span class="row-subtitle" id="download_dir_subtitle">Pasta Downloads do sistema</span></span>
-            <div class="hotkey-row">
-              <button type="button" id="choose_download_dir" class="secondary">Escolher pasta…</button>
-              <button type="button" id="reset_download_dir" class="secondary">Restaurar Downloads</button>
-            </div>
-          </div>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Extrair ZIPs automaticamente</span>
-              <span class="row-subtitle">Quando o WhatsApp baixar uma pasta ZIP de mídia, extrai os arquivos na pasta de downloads e apaga o ZIP.</span></span>
-            <input type="checkbox" class="switch" id="auto_extract_zips" />
-          </label>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Suspender contas sem uso</span>
-              <span class="row-subtitle">Libera memória de contas em segundo plano. Uma conta suspensa não recebe avisos até ser aberta de novo.</span></span>
-            <select id="sleep_idle_hours">
-              <option value="0">Nunca</option>
-              <option value="1">Após 1 hora</option>
-              <option value="4">Após 4 horas</option>
-              <option value="8">Após 8 horas</option>
-              <option value="24">Após 24 horas</option>
-            </select>
-          </label>
-          <div class="row">
-            <span class="row-text"><span class="row-title">Backup das configurações</span>
-              <span class="row-subtitle">Salva as preferências e a lista de contas. Não inclui logins, conversas nem a senha de bloqueio.</span></span>
-            <div class="hotkey-row">
-              <button type="button" id="export_backup" class="secondary">Salvar backup…</button>
-              <button type="button" id="import_backup" class="secondary">Restaurar backup…</button>
+              <input type="text" id="blur_hotkey" placeholder="Cmd/Ctrl+Shift+B" aria-label="Atalho" />
+              <button type="button" id="record_blur_hotkey" class="secondary">Gravar</button>
             </div>
           </div>
         </div>
-      </section>
-
-      <section class="group" id="sec-rede">
-        <h2 class="group-title">Rede</h2>
+        <p id="hotkey_hint" class="hotkey-hint" hidden></p>
+        <p class="group-note">No Linux/Wayland, configure <code>wastaw --toggle</code> nos atalhos do sistema.</p>
+      </div>
+      <div class="subgroup" id="sec-rede">
+        <h3>Rede</h3>
         <div class="boxed-list">
           <label class="row">
             <span class="row-text"><span class="row-title">Proxy</span>
@@ -349,123 +559,61 @@
               <option value="http">HTTP</option>
             </select>
           </label>
-          <label class="row entry-row proxy-field">
+          <label class="row entry-row proxy-field" data-follows="proxy_mode">
             <span class="row-title">Servidor</span>
             <input type="text" id="proxy_host" autocomplete="off" spellcheck="false" placeholder="127.0.0.1" />
           </label>
-          <label class="row entry-row proxy-field">
+          <label class="row entry-row proxy-field" data-follows="proxy_mode">
             <span class="row-title">Porta</span>
             <input type="text" id="proxy_port" inputmode="numeric" autocomplete="off" placeholder="1080" />
           </label>
         </div>
-        <p class="group-note">Proxy com usuário e senha não é suportado: os navegadores embutidos não aceitam credenciais por esse caminho. A alteração vale após reiniciar o Wastaw.</p>
-        <p id="proxy_restart" class="hotkey-hint" hidden><span>Reinicie o Wastaw para aplicar o proxy.</span> <button type="button" id="proxy_restart_btn" class="secondary">Reiniciar agora</button></p>
-      </section>
-
-      <section class="group" id="sec-atalhos">
-        <h2 class="group-title">Atalhos</h2>
+        <p id="proxy_incomplete" class="hotkey-hint" role="alert" hidden>Para salvar o proxy, informe o servidor e uma porta de 1 a 65535.</p>
+        <p class="group-note">Proxy com usuário e senha não é suportado.</p>
+      </div>
+      <div class="subgroup">
+        <h3>Compatibilidade</h3>
+        <div class="boxed-list">
+          <label class="row linux-only" id="rendering_row" hidden>
+            <span class="row-text"><span class="row-title">Renderização</span>
+              <span class="row-subtitle" id="rendering_subtitle">Use o modo compatível se a janela ficar em branco em placas de vídeo antigas.</span></span>
+            <select id="rendering">
+              <option value="auto">Automático</option>
+              <option value="software">Compatível (sem GPU)</option>
+            </select>
+          </label>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Ocultar anúncios do app do WhatsApp</span></span>
+            <input type="checkbox" class="switch" id="hide_app_banner" />
+          </label>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Silenciar som interno do WhatsApp Web</span>
+              <span class="row-subtitle">Os sons de notificação do sistema não mudam.</span></span>
+            <input type="checkbox" class="switch" id="suppress_web_notification_sounds" />
+          </label>
+        </div>
+      </div>
+      <div class="subgroup" id="sec-diagnostico">
+        <h3>Atividade desta sessão</h3>
+        <p class="group-note">Somente horário, conta e resultado. Não armazena o texto das mensagens.</p>
+        <div id="route-status" class="boxed-list"></div>
         <div class="boxed-list">
           <label class="row">
-            <span class="row-text"><span class="row-title">Atalho para mostrar ou ocultar</span>
-              <span class="row-subtitle">Uma combinação de teclas para mostrar ou ocultar o aplicativo</span></span>
-            <input type="checkbox" class="switch" id="hotkey_enabled" />
+            <span class="row-text"><span class="row-title">Registrar atividade</span>
+              <span class="row-subtitle">Desative para pausar: novos eventos não aparecem aqui. O registro volta a vazio ao reiniciar o Wastaw.</span></span>
+            <input type="checkbox" class="switch" id="activity-recording" checked />
           </label>
           <div class="row">
-            <span class="row-text"><span class="row-title">Atalho</span></span>
-            <div class="hotkey-row">
-              <input type="text" id="hotkey" placeholder="Cmd/Ctrl+Shift+W" aria-label="Atalho" />
-              <button type="button" id="record_hotkey" class="secondary">Gravar</button>
-            </div>
-          </div>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Atalho para desfocar</span>
-              <span class="row-subtitle">Liga ou desliga o desfoque de privacidade em todas as contas. Para escolher o que é desfocado, pressione Ctrl+Shift+P (⌘+Shift+P no Mac) numa janela do WhatsApp.</span></span>
-            <input type="checkbox" class="switch" id="blur_hotkey_enabled" />
-          </label>
-          <div class="row">
-            <span class="row-text"><span class="row-title">Atalho</span></span>
-            <div class="hotkey-row">
-              <input type="text" id="blur_hotkey" placeholder="Cmd/Ctrl+Shift+B" aria-label="Atalho" />
-              <button type="button" id="record_blur_hotkey" class="secondary">Gravar</button>
-            </div>
+            <span class="row-text"><span class="row-title">Apagar o registro atual</span></span>
+            <button id="clear-activity" class="secondary" type="button">Limpar</button>
           </div>
         </div>
-        <p id="hotkey_hint" class="hotkey-hint" hidden></p>
-        <p class="group-note">No Linux/Wayland, configure <code>wastaw --toggle</code> nos atalhos do sistema.</p>
-      </section>
-
-      <section class="group" id="sec-seguranca">
-        <h2 class="group-title">Segurança</h2>
-
-        <div id="lock-disabled">
-          <div class="boxed-list">
-            <label class="row entry-row">
-              <span class="row-title">Senha</span>
-              <input type="password" id="lock_pw1" autocomplete="new-password" placeholder="Pelo menos 6 caracteres" />
-            </label>
-            <label class="row entry-row">
-              <span class="row-title">Confirmar</span>
-              <input type="password" id="lock_pw2" autocomplete="new-password" />
-            </label>
-          </div>
-          <div class="group-actions">
-            <button id="enable_lock">Ativar bloqueio</button>
-          </div>
-        </div>
-
-        <div id="lock-enabled" hidden>
-          <div class="boxed-list">
-            <label class="row" id="biometric_row" hidden>
-              <span class="row-text"><span class="row-title" id="biometric_label">Usar biometria</span></span>
-              <input type="checkbox" class="switch" id="biometric_enabled" />
-            </label>
-            <label class="row">
-              <span class="row-text"><span class="row-title">Bloquear ao iniciar</span></span>
-              <input type="checkbox" class="switch" id="lock_on_launch" />
-            </label>
-            <label class="row">
-              <span class="row-text"><span class="row-title">Bloquear ao ocultar</span></span>
-              <input type="checkbox" class="switch" id="lock_on_hide" />
-            </label>
-            <label class="row">
-              <span class="row-text"><span class="row-title">Bloquear por inatividade</span>
-                <span class="row-subtitle">Minutos; 0 desativa</span></span>
-              <input type="number" id="idle_min" min="0" step="1" value="0" />
-            </label>
-          </div>
-          <div class="group-actions">
-            <button id="lock_now">Bloquear agora</button>
-            <button id="change_pw" class="secondary">Alterar senha…</button>
-            <button id="disable_lock" class="secondary">Desativar…</button>
-          </div>
-        </div>
-
-        <p class="group-note">O bloqueio protege o acesso às janelas do Wastaw. Ele
-          <strong>não</strong> criptografa os dados no disco.</p>
-
-        <div class="boxed-list">
-          <label class="row">
-            <span class="row-text"><span class="row-title">Bloquear capturas de tela</span>
-              <span class="row-subtitle">As janelas do Wastaw ficam fora de capturas, gravações e compartilhamento de tela, ou aparecem em branco. As notificações continuam visíveis. Não funciona no Linux, e versões recentes do macOS podem não respeitar.</span></span>
-            <input type="checkbox" class="switch" id="block_capture" />
-          </label>
-          <label class="row">
-            <span class="row-text"><span class="row-title">Avisar antes de enviar dados sensíveis</span>
-              <span class="row-subtitle">Segura o primeiro envio quando o texto parece um NIK, NPWP, número de cartão ou de conta bancária. É só um aviso, não uma proteção: o segundo envio passa.</span></span>
-            <input type="checkbox" class="switch" id="warn_sensitive" />
-          </label>
-        </div>
-      </section>
-      <section class="group" id="sec-diagnostico"><h2 class="group-title">Diagnóstico de notificações</h2>
-      <div class="boxed-list"><div class="row"><span class="row-text"><span class="row-title">Verificar avisos do Windows</span><span class="row-subtitle">O teste confirma o envio; confira se o Windows exibe o banner.</span></span><button id="test-notification" type="button">Testar</button></div><div class="row"><span class="row-text">Permissões e Não perturbe</span><button id="windows-notifications" class="secondary" type="button">Abrir no Windows</button></div></div>
-      <p id="diagnostic-note" class="group-note" role="status"></p><div id="route-status" class="boxed-list"></div>
-      <h3>Atividade desta sessão</h3><p class="group-note">Somente horário, conta e resultado. Não armazena o texto das mensagens.</p>
-      <div class="boxed-list"><label class="row"><span class="row-text"><span class="row-title">Registrar atividade</span><span class="row-subtitle">Desative para pausar: novos eventos não aparecem aqui. O registro volta a vazio ao reiniciar o Wastaw.</span></span><input type="checkbox" class="switch" id="activity-recording" checked></label><div class="row"><span class="row-text">Apagar o registro atual</span><button id="clear-activity" class="secondary" type="button">Limpar</button></div></div><div id="notification-history" class="boxed-list"></div>
-      </section>
-      <section class="group" id="sec-problemas">
+        <div id="notification-history" class="boxed-list"></div>
+      </div>
+      <div class="subgroup issues" id="sec-problemas" data-search>
         <div class="issues-head">
+          <h3>Problemas</h3>
           <button type="button" id="issues_refresh" class="secondary">Atualizar</button>
-          <h2 class="group-title">Problemas</h2>
         </div>
         <div class="issues-tabs" role="tablist" aria-label="Problemas">
           <button type="button" id="issues_tab_open" role="tab" aria-selected="true">Abertas</button>
@@ -494,9 +642,13 @@
             <button type="button" id="issue_cancel" class="secondary">Cancelar</button>
           </div>
         </form>
+      </div>
       </section>
+
       <section class="group" id="sec-atualizacoes">
-        <h2 class="group-title">Sobre o Wastaw</h2>
+        <h2 class="group-title">Sobre</h2>
+        <p class="group-lead">Não oficial, sem vínculo com WhatsApp ou Meta.</p>
+      <div class="subgroup">
         <h3>Atualizações</h3>
         <div class="boxed-list">
           <label class="row">
@@ -525,7 +677,7 @@
               <span class="row-subtitle" id="upd_last"></span></span>
           </div>
         </div>
-        <div id="upd_panel" class="upd-panel" hidden>
+        <div id="upd_panel" class="upd-panel" data-search hidden>
           <h3 id="upd_title"></h3>
           <progress id="upd_progress" max="100" hidden></progress>
           <p id="upd_message" class="group-note" role="status" aria-live="polite"></p>
@@ -541,27 +693,32 @@
             <button type="button" id="upd_copy" class="secondary">Copiar</button>
           </div>
         </div>
-        <div id="upd_notes_box" hidden>
+        <div id="upd_notes_box" data-search hidden>
           <h3>Novidades</h3>
           <div id="upd_notes" class="notes"></div>
         </div>
         <p class="group-note">Versões 0.6.10 e anteriores não atualizam sozinhas: instale esta versão manualmente uma vez. Cada arquivo baixado é conferido com a soma de verificação (SHA-256) publicada na versão antes de ser instalado.</p>
+      </div>
+      <div class="subgroup" data-search>
         <h3>Contribuidores</h3>
         <p class="group-note">Obrigado a todas as pessoas que contribuíram com código para o whatRust.</p>
         <ul id="contributors" class="contributors"></ul>
+      </div>
       </section>
-    </main></div>
 
-    <footer class="footer">
-      <button id="relaunch" type="button" class="secondary" title="Fecha e abre o Wastaw de novo">Reiniciar o app</button>
-      <span id="note" class="note" role="status" aria-live="polite"></span>
-      <button id="save">Salvar</button>
-    </footer>
+      <p id="search_empty" class="search-empty" role="status" hidden>Nenhuma configuração encontrada.</p>
+    </main>
+    <div id="restart_bar" class="restart-bar" role="status" hidden>
+      <span>Esta mudança vale depois de reabrir o Wastaw.</span>
+      <button type="button" id="relaunch">Reabrir agora</button>
+    </div>
+    </div></div>
 
     <script src="dialog.js"></script>
     <script src="hotkey.js"></script>
     <script src="main.js"></script>
     <script src="scenes.js"></script>
+    <script src="search.js"></script>
     <script src="panel.js"></script>
     <script src="notes.js"></script>
     <script src="updates.js"></script>

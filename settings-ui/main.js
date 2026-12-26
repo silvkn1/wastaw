@@ -3,7 +3,10 @@ const LANGS = ["pt-BR", "en", "es", "ar", "id", "tr"];
 const TINTS = ["green", "blue", "purple", "pink", "orange", "slate"];
 const BOOLS = ["close_to_tray", "start_minimized", "autostart", "notifications", "notification_sound", "suppress_web_notification_sounds", "hotkey_enabled", "blur_hotkey_enabled", "menu_bar_icon", "menubar_only", "hide_dock_icon", "notify_when_focused", "notify_active_chat", "respect_muted", "quiet_hours", "single_window", "auto_update_check", "auto_update_install", "hide_app_banner", "page_overlays", "sidebar_resize", "send_animation", "show_unread_counts", "show_profile_picker", "auto_extract_zips", "notify_when_locked", "block_capture", "warn_sensitive", "account_tabs"];
 const ZOOM_DEFAULT = 1;
-const SINGLE_WINDOW_SUBTITLE = "Uma janela com um seletor de contas; as contas ocultas continuam conectadas. Requer reiniciar o Wastaw.";
+const SINGLE_WINDOW_SUBTITLE = "As contas ocultas continuam conectadas.";
+// The controls a change to which is saved. Accounts, scenes, replies, the lock
+// and the activity log have their own commands.
+const SETTING_IDS = [...BOOLS, "hotkey", "blur_hotkey", "zoom", "theme", "glass", "title_bar", "rendering", "language", "notification_volume", "call_volume", "sleep_idle_hours", "quiet_start", "quiet_end", "proxy_mode", "proxy_host", "proxy_port"];
 
 // The glass style of the local pages (glass.css).
 function showGlass(on) {
@@ -57,7 +60,7 @@ function selectNearestZoom(value) {
 }
 
 // The chosen download folder (null = the system Downloads folder). Kept here
-// because save() rebuilds the whole settings object from the page.
+// because no control of the page holds it.
 let downloadDir = null;
 
 function showDownloadDir() {
@@ -91,20 +94,16 @@ async function chooseNotificationSound() {
   try {
     const file = await invoke("pick_notification_sound");
     if (!file) return;
-    const previous = notificationSoundFile;
     notificationSoundFile = file;
     showNotificationSound();
-    if (!(await save())) {
-      notificationSoundFile = previous;
-      showNotificationSound();
-    }
+    await save("notification_sound_file");
   } catch (e) { flash(String(e)); }
 }
 
 async function resetNotificationSound() {
   notificationSoundFile = null;
   showNotificationSound();
-  await save();
+  await save("notification_sound_file");
 }
 
 function showIcon(custom) {
@@ -112,36 +111,34 @@ function showIcon(custom) {
   document.getElementById("reset_icon").disabled = !custom;
 }
 
+// Counted, not compared: i18n.js may translate the text in place.
+let flashes = 0;
 function flash(message, ms = 4000) {
   const note = document.getElementById("note");
+  const mine = ++flashes;
   note.textContent = message;
-  setTimeout(() => { if (note.textContent === message) note.textContent = ""; }, ms);
+  setTimeout(() => { if (mine === flashes) note.textContent = ""; }, ms);
 }
 
 async function chooseDownloadDir() {
   try {
     const dir = await invoke("pick_download_dir");
     if (!dir) return;
-    const previous = downloadDir;
     downloadDir = dir;
     showDownloadDir();
-    // save() shows a refusal in the note; then go back to what is stored.
-    if (!(await save())) {
-      downloadDir = previous;
-      showDownloadDir();
-    }
+    await save("download_dir");
   } catch (e) { flash(String(e)); }
 }
 
 async function resetDownloadDir() {
   downloadDir = null;
   showDownloadDir();
-  await save();
+  await save("download_dir");
 }
 
 async function chooseIcon() {
   try {
-    if (await invoke("choose_app_icon")) { showIcon(true); flash("Alterações salvas ✓", 1500); }
+    if (await invoke("choose_app_icon")) { showIcon(true); flash("Salvo ✓", 1500); }
   } catch (e) { flash(String(e), 6000); }
 }
 
@@ -149,8 +146,29 @@ async function resetIcon() {
   try {
     await invoke("reset_app_icon");
     showIcon(false);
-    flash("Alterações salvas ✓", 1500);
+    flash("Salvo ✓", 1500);
   } catch (e) { flash(String(e), 6000); }
+}
+
+// A row that depends on switches (data-needs) is hidden while one of them is
+// off. Not the `hidden` attribute: that one is for the platform.
+function syncDependents() {
+  for (const el of document.querySelectorAll("[data-needs]")) {
+    const on = el.dataset.needs.split(" ").every((id) => document.getElementById(id).checked);
+    if (on) delete el.dataset.off;
+    else el.dataset.off = "1";
+  }
+}
+
+// The theme and style cards show what their hidden <select> holds.
+function syncCards() {
+  for (const card of document.querySelectorAll("button[data-for]")) {
+    card.setAttribute("aria-pressed", String(document.getElementById(card.dataset.for).value === card.dataset.value));
+  }
+}
+
+function showRestart(s) {
+  document.getElementById("restart_bar").hidden = !s.restart_needed;
 }
 
 function syncQuietRow() {
@@ -167,6 +185,8 @@ async function importBackup() {
   try {
     const result = await invoke("import_backup");
     if (result === null || result === undefined) return;
+    await queue;
+    proxyError = "";
     await load();
     await loadAccounts();
     window.dispatchEvent(new Event("whatrust:restored"));
@@ -182,8 +202,48 @@ async function importBackup() {
   } catch (e) { flash(String(e), 6000); }
 }
 
-async function load() {
+// Shows a value of collect() in its control again.
+function put(key, value) {
+  if (key === "tint") {
+    document.querySelector(`input[name="tint"][value="${value}"]`).checked = true;
+    document.documentElement.dataset.tint = value;
+  } else if (key === "download_dir") {
+    downloadDir = value;
+    showDownloadDir();
+  } else if (key === "notification_sound_file") {
+    notificationSoundFile = value;
+    showNotificationSound();
+  } else {
+    const el = document.getElementById(key);
+    if (BOOLS.includes(key)) el.checked = value;
+    else if (key === "glass") el.value = value ? "on" : "off";
+    else if (key === "hotkey" || key === "blur_hotkey") el.value = window.HotkeyFmt.toDisplay(value);
+    else el.value = String(value);
+    if (key === "glass") showGlass(value);
+    if (key === "language") I18n.setLang(value);
+    if (key === "menu_bar_icon") menuBarIconChecked = value;
+  }
+}
+
+// What the page holds that a reload must not lose: edits not yet saved (not
+// those of a save that `failed`) and a proxy still being typed or refused.
+function edits(failed = {}) {
+  const now = collect();
+  // Before the first load only what was touched is known to be an edit.
+  const edited = (key) => (shown ? key in now && now[key] !== shown[key] && now[key] !== failed[key] : touched.has(key));
+  const kept = Object.keys(now).filter((key) => !PROXY.includes(key) && edited(key)).map((key) => [key, now[key]]);
+  // The proxy is kept as typed, all of it: it may not be complete.
+  const proxy = !shown ? PROXY.filter(edited)
+    : proxyIncomplete() || proxyError || PROXY.some(edited) ? PROXY : [];
+  return kept.concat(proxy.map((key) => [key, document.getElementById(key).value]));
+}
+
+// `skip` is asked once the settings are in: they may no longer be wanted.
+// `keep` then names what goes back on the page over them.
+async function load({ skip, keep } = {}) {
   const s = await invoke("get_settings");
+  if (skip && skip()) return;
+  const kept = keep ? keep() : [];
   setMacRows(s.platform === "macos");
   // Extra accounts need WKWebView's isolated data stores (macOS 14+). On older
   // Macs the backend refuses the add, so say why up front and disable the row.
@@ -210,7 +270,7 @@ async function load() {
   document.getElementById("rendering").value = s.rendering === "software" ? "software" : "auto";
   document.getElementById("rendering_subtitle").textContent = s.legacy_gpu
     ? t("Placa de vídeo antiga detectada: o modo automático já renderiza sem GPU.")
-    : "Use o modo compatível se a janela ficar em branco em placas de vídeo antigas. Vale ao reiniciar o Wastaw.";
+    : "Use o modo compatível se a janela ficar em branco em placas de vídeo antigas.";
   if (/Win/.test(navigator.platform || navigator.userAgent)) {
     const startupRow = document.getElementById("start_minimized").closest("label");
     startupRow.querySelector(".row-title").textContent = "Iniciar minimizado com o Windows";
@@ -235,18 +295,14 @@ async function load() {
     document.getElementById("menubar_only_subtitle").textContent =
       "Requer macOS 14 (Sonoma) ou superior — este Mac não consegue manter um painel oculto conectado";
   }
-  // Single-window mode (Linux/macOS): applies after a restart; menu-bar-only wins.
+  // Single-window mode (Linux/macOS): menu-bar-only wins.
   document.getElementById("account_tabs_row").hidden = s.single_window_active === false;
   const swRow = document.getElementById("single_window_row");
   swRow.hidden = !s.single_window_supported;
   const swNote = document.getElementById("single_window_subtitle");
-  if (s.single_window_supported && !!s.single_window !== !!s.single_window_active) {
-    swNote.textContent = s.single_window && s.menubar_only
-      ? "Reinicie o Wastaw para aplicar. O modo somente barra de menus tem prioridade sobre esta opção."
-      : "Reinicie o Wastaw para aplicar a mudança.";
-  } else {
-    swNote.textContent = SINGLE_WINDOW_SUBTITLE;
-  }
+  swNote.textContent = s.single_window && s.menubar_only
+    ? "O modo somente barra de menus tem prioridade sobre esta opção."
+    : SINGLE_WINDOW_SUBTITLE;
   document.getElementById("hotkey").value = window.HotkeyFmt.toDisplay(s.hotkey || "CmdOrCtrl+Shift+W");
   document.getElementById("blur_hotkey").value = window.HotkeyFmt.toDisplay(s.blur_hotkey || "CmdOrCtrl+Shift+B");
   selectNearestZoom(Number.isFinite(s.zoom) ? s.zoom : ZOOM_DEFAULT);
@@ -264,98 +320,186 @@ async function load() {
   showVolumes();
   showIcon(!!s.custom_icon);
   loadProxy(s);
+  showRestart(s);
+  shown = collect();
+  touched.clear();
+  for (const [key, value] of kept) put(key, value);
+  syncProxyRows();
+  syncQuietRow();
+  syncMenuBarIconRow();
+  showVolumes();
+  showProxyProblem();
+  syncDependents();
+  syncCards();
 }
 
 // --- Proxy (issue #52) ---
-let proxyInUse = "";
+const PROXY = ["proxy_mode", "proxy_host", "proxy_port"];
+const PROXY_HINT = "Para salvar o proxy, informe o servidor e uma porta de 1 a 65535.";
 let proxySupported = true;
-let proxySaved = { proxy_mode: "off", proxy_host: "", proxy_port: 0 };
-
-function proxyUrl(mode, host, port) {
-  if (mode === "off") return "";
-  const h = host.includes(":") && !host.startsWith("[") ? "[" + host + "]" : host;
-  return mode + "://" + h.toLowerCase() + ":" + port;
-}
+// Why the backend refused the proxy on the page; "" once it is changed.
+let proxyError = "";
 
 function syncProxyRows() {
   const off = document.getElementById("proxy_mode").value === "off";
   document.querySelectorAll(".proxy-field").forEach((el) => (el.hidden = off));
 }
 
-// The restart hint shows while the saved proxy differs from the one the open
-// webviews were created with.
-function syncProxyRestart() {
-  const saved = proxyUrl(proxySaved.proxy_mode, proxySaved.proxy_host || "", proxySaved.proxy_port || 0);
-  const running = proxyInUse.replace(/\/$/, "");
-  document.getElementById("proxy_restart").hidden = saved.replace(/\/$/, "") === running;
+// Anything but plain digits is 0, which is not a port.
+function proxyPort() {
+  const port = document.getElementById("proxy_port").value.trim();
+  return /^[0-9]{1,5}$/.test(port) ? parseInt(port, 10) : 0;
+}
+
+// On, but not yet with a server and a port: not saved until it has both.
+function proxyIncomplete() {
+  const mode = document.getElementById("proxy_mode").value;
+  if (!proxySupported || (mode !== "socks5" && mode !== "http")) return false;
+  const port = proxyPort();
+  return !document.getElementById("proxy_host").value.trim() || port < 1 || port > 65535;
+}
+
+// Next to the fields: why the proxy on the page is not the one saved.
+function showProxyProblem() {
+  const note = document.getElementById("proxy_incomplete");
+  note.hidden = !proxyError && !proxyIncomplete();
+  if (!note.hidden) note.textContent = proxyError || PROXY_HINT;
 }
 
 function loadProxy(s) {
-  proxyInUse = s.proxy_in_use || "";
   proxySupported = s.proxy_supported !== false;
-  proxySaved = { proxy_mode: s.proxy_mode || "off", proxy_host: s.proxy_host || "", proxy_port: s.proxy_port || 0 };
   const mode = document.getElementById("proxy_mode");
-  mode.value = proxySaved.proxy_mode;
+  mode.value = s.proxy_mode || "off";
   if (!proxySupported) {
     mode.disabled = true;
     mode.value = "off";
   }
-  document.getElementById("proxy_host").value = proxySaved.proxy_host;
-  document.getElementById("proxy_port").value = proxySaved.proxy_port ? String(proxySaved.proxy_port) : "";
+  document.getElementById("proxy_host").value = s.proxy_host || "";
+  document.getElementById("proxy_port").value = s.proxy_port ? String(s.proxy_port) : "";
   syncProxyRows();
-  syncProxyRestart();
 }
 
-async function save() {
-  const s = await invoke("get_settings");
+// --- Saving ---
+// There is no Save button. Only what differs from `shown` is written, on top of
+// what is stored now, so this page never undoes what the tray, a shortcut or
+// another window changed meanwhile.
+let shown = null;
+let queue = Promise.resolve();
+let saving = 0;
+let saveError = "";
+// Controls changed while nothing is loaded yet.
+const touched = new Set();
+
+function collect() {
+  const byId = (id) => document.getElementById(id);
+  const s = {};
   for (const f of BOOLS) {
-    const el = document.getElementById(f);
+    const el = byId(f);
     if (el) s[f] = el.checked;
   }
-  const hk = window.HotkeyFmt.fromDisplay(document.getElementById("hotkey").value.trim());
-  s.hotkey = hk || "CmdOrCtrl+Shift+W";
-  s.blur_hotkey = window.HotkeyFmt.fromDisplay(document.getElementById("blur_hotkey").value.trim()) || "CmdOrCtrl+Shift+B";
-  s.zoom = parseFloat(document.getElementById("zoom").value) || ZOOM_DEFAULT;
-  s.theme = document.getElementById("theme").value || "system";
-  s.tint = document.querySelector('input[name="tint"]:checked')?.value || s.tint;
-  const glass = document.getElementById("glass").value;
+  s.hotkey = window.HotkeyFmt.fromDisplay(byId("hotkey").value.trim()) || "CmdOrCtrl+Shift+W";
+  s.blur_hotkey = window.HotkeyFmt.fromDisplay(byId("blur_hotkey").value.trim()) || "CmdOrCtrl+Shift+B";
+  s.zoom = parseFloat(byId("zoom").value) || ZOOM_DEFAULT;
+  s.theme = byId("theme").value || "system";
+  const tint = document.querySelector('input[name="tint"]:checked')?.value;
+  if (tint) s.tint = tint;
+  const glass = byId("glass").value;
   if (glass) s.glass = glass === "on";
-  s.title_bar = document.getElementById("title_bar").value || "auto";
-  s.rendering = document.getElementById("rendering").value || "auto";
-  s.language = document.getElementById("language").value;
+  s.title_bar = byId("title_bar").value || "auto";
+  s.rendering = byId("rendering").value || "auto";
+  s.language = byId("language").value;
   s.download_dir = downloadDir;
   s.notification_sound_file = notificationSoundFile;
-  for (const id of VOLUMES) s[id] = Number(document.getElementById(id).value);
-  s.sleep_idle_hours = parseInt(document.getElementById("sleep_idle_hours").value, 10) || 0;
-  s.quiet_start = document.getElementById("quiet_start").value || "22:00";
-  s.quiet_end = document.getElementById("quiet_end").value || "08:00";
-  if (proxySupported) {
-    s.proxy_mode = document.getElementById("proxy_mode").value;
-    s.proxy_host = document.getElementById("proxy_host").value.trim();
-    const port = document.getElementById("proxy_port").value.trim();
-    // Anything but plain digits becomes 0, which the backend rejects.
-    s.proxy_port = /^[0-9]{1,5}$/.test(port) ? parseInt(port, 10) : 0;
+  for (const id of VOLUMES) s[id] = Number(byId(id).value);
+  s.sleep_idle_hours = parseInt(byId("sleep_idle_hours").value, 10) || 0;
+  // A cleared time is not a new time.
+  for (const id of ["quiet_start", "quiet_end"]) if (byId(id).value) s[id] = byId(id).value;
+  if (proxySupported && !proxyIncomplete()) {
+    s.proxy_mode = byId("proxy_mode").value;
+    s.proxy_host = byId("proxy_host").value.trim();
+    s.proxy_port = proxyPort();
   }
-  const note = document.getElementById("note");
-  try {
-    const warn = await invoke("set_settings", { settings: s });
-    const saved = await invoke("get_settings");
-    proxySaved = { proxy_mode: saved.proxy_mode, proxy_host: saved.proxy_host, proxy_port: saved.proxy_port };
-    document.getElementById("proxy_host").value = saved.proxy_host;
-    syncProxyRestart();
-    if (warn) {
-      note.textContent = t("Salvo com observação: {0}", [warn]);
-      setTimeout(() => (note.textContent = ""), 6000);
-    } else {
-      note.textContent = "Alterações salvas ✓";
-      setTimeout(() => (note.textContent = ""), 1500);
+  return s;
+}
+
+async function writeChanges() {
+  if (!shown) {
+    try {
+      await load({ keep: edits });
+      saveError = "";
+    } catch (e) {
+      saveError = String(e);
+      flash(saveError, 6000);
+      return false;
     }
-    window.dispatchEvent(new Event("whatrust:settings-saved"));
+  }
+  const changes = {};
+  for (const [key, value] of Object.entries(collect())) {
+    if (value !== shown[key] && !(proxyError && PROXY.includes(key))) changes[key] = value;
+  }
+  if (!Object.keys(changes).length) return true;
+  // Only the backend's answer to the write can refuse the proxy.
+  let writing = false;
+  try {
+    const stored = await invoke("get_settings");
+    writing = true;
+    const warn = await invoke("set_settings", { settings: { ...stored, ...changes } });
+    writing = false;
+    Object.assign(shown, changes);
+    const saved = await invoke("get_settings");
+    showRestart(saved);
+    // The backend may rewrite the host (an IPv6 address gets brackets).
+    const host = document.getElementById("proxy_host");
+    if ("proxy_host" in changes && host.value.trim() === changes.proxy_host) {
+      host.value = shown.proxy_host = saved.proxy_host;
+    }
+    saveError = "";
+    if (warn) flash(t("Salvo com observação: {0}", [warn]), 6000);
+    else flash("Salvo ✓", 1500);
     return true;
   } catch (e) {
-    note.textContent = String(e);
+    // commands.rs marks a refused proxy, so no other failure is taken for one.
+    if (writing && String(e).startsWith("proxy: ")) {
+      const now = collect();
+      if (PROXY.every((key) => !(key in changes) || now[key] === changes[key])) {
+        // It stays as typed until it is changed; the rest goes without it.
+        proxyError = String(e).slice(7);
+        showProxyProblem();
+        flash(proxyError, 6000);
+      }
+      return writeChanges();
+    }
+    saveError = String(e);
+    flash(saveError, 6000);
+    await load({ keep: () => edits(changes) }).catch(() => {});
     return false;
   }
+}
+
+// One save after another. `keys` are the controls that changed.
+function save(...keys) {
+  for (const key of keys) touched.add(key);
+  saving++;
+  queue = queue.then(writeChanges).finally(() => saving--);
+  return queue;
+}
+
+// Before leaving: wait for the saves. A failure holds the page once; it already
+// shows what is stored.
+async function settle() {
+  await queue;
+  const error = saveError;
+  saveError = "";
+  if (error) flash(error, 6000);
+  return !error;
+}
+
+// A reload would lose what is being typed. A switch, a slider or a list holds
+// nothing half-typed.
+function editing() {
+  const el = document.activeElement;
+  return !!el && ["INPUT", "TEXTAREA"].includes(el.tagName)
+    && !["checkbox", "radio", "range"].includes(el.type) && !!el.closest(".prefs");
 }
 
 // --- Accounts ---
@@ -505,7 +649,7 @@ function renderAccounts(accounts) {
     row.append(avatar,colorPicker(a),open);
     if(a.unread){const badge=document.createElement("span");badge.className="acct-unread";badge.textContent=a.unread;badge.title=t("{0} conversas não lidas",[a.unread]);row.appendChild(badge);}
     if(a.notifications===false){const off=document.createElement("span");off.className="acct-muted";off.textContent="🔕";off.title=t("Notificações desativadas para esta conta");off.setAttribute("role","img");off.setAttribute("aria-label",off.title);row.appendChild(off);}
-    const more=document.createElement("button");more.type="button";more.className="account-more";more.textContent="⋮";more.setAttribute("aria-label",t("Opções de {0}",[a.name]));more.setAttribute("aria-haspopup","menu");more.onclick=()=>accountMenu(a,accounts,more);row.appendChild(more);list.appendChild(row);
+    const more=document.createElement("button");more.type="button";more.className="account-more secondary";more.textContent="Opções";more.setAttribute("aria-label",t("Opções de {0}",[a.name]));more.setAttribute("aria-haspopup","menu");more.onclick=()=>accountMenu(a,accounts,more);row.appendChild(more);list.appendChild(row);
   }
 }
 
@@ -673,26 +817,42 @@ window.addEventListener("DOMContentLoaded", () => {
   // The macOS rows stay hidden until load() knows the platform.
   document.getElementById("menubar_only").addEventListener("change", syncMenuBarIconRow);
   document.getElementById("hide_dock_icon").addEventListener("change", syncMenuBarIconRow);
-  load();
+  load({ keep: edits }).catch((e) => flash(String(e), 6000));
   loadAccounts();
   loadLock();
   wireLock();
-  document.getElementById("save").addEventListener("click", save);
   document.getElementById("relaunch").addEventListener("click", async () => {
+    await queue;
     try { await invoke("restart_app"); } catch (e) { flash(String(e), 6000); }
   });
-  // The update switches apply at once, like zoom and language.
-  for (const id of ["auto_update_check", "auto_update_install"]) {
-    document.getElementById(id).addEventListener("change", save);
-  }
-  document.getElementById("proxy_mode").addEventListener("change", syncProxyRows);
-  document.getElementById("proxy_restart_btn").addEventListener("click", async () => {
-    try {
-      await invoke("restart_app");
-    } catch (e) {
-      document.getElementById("note").textContent = String(e);
-    }
+  // Every setting saves through here; a change to one control has already done
+  // its own work by the time it bubbles up.
+  document.querySelector(".prefs").addEventListener("change", (event) => {
+    const el = event.target;
+    if (el.name !== "tint" && !SETTING_IDS.includes(el.id)) return;
+    // These show at once on this page; saving passes them to the others.
+    if (el.name === "tint") document.documentElement.dataset.tint = el.value;
+    if (el.id === "glass") showGlass(el.value === "on");
+    if (el.id === "language") I18n.setLang(el.value);
+    if (PROXY.includes(el.id)) proxyError = "";
+    syncDependents();
+    syncCards();
+    showProxyProblem();
+    save(el.name === "tint" ? "tint" : el.id);
   });
+  for (const id of ["quiet_start", "quiet_end"]) {
+    const field = document.getElementById(id);
+    field.addEventListener("blur", () => { if (!field.value && shown) field.value = shown[id]; });
+  }
+  for (const card of document.querySelectorAll("button[data-for]")) {
+    card.addEventListener("click", () => {
+      const select = document.getElementById(card.dataset.for);
+      select.value = card.dataset.value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+  document.getElementById("menu_bar_icon").addEventListener("change", (e) => { menuBarIconChecked = e.target.checked; });
+  document.getElementById("proxy_mode").addEventListener("change", syncProxyRows);
   document.getElementById("add_account").addEventListener("click", addAccount);
   renderContributors();
   document.getElementById("issues_refresh").addEventListener("click", () => loadIssues(true));
@@ -715,6 +875,7 @@ window.addEventListener("DOMContentLoaded", () => {
         labels: document.getElementById("issue_labels").value,
       });
       document.getElementById("issues_form").hidden = true;
+      delete document.getElementById("issues_form").dataset.edited;
       flash(t("O GitHub foi aberto. Envie a issue por lá e clique em Atualizar."), 6000);
     } catch (err) {
       flash(String(err), 6000);
@@ -735,53 +896,19 @@ window.addEventListener("DOMContentLoaded", () => {
   document.getElementById("choose_notification_sound").addEventListener("click", chooseNotificationSound);
   document.getElementById("reset_notification_sound").addEventListener("click", resetNotificationSound);
   document.getElementById("notification_sound").addEventListener("change", showVolumes);
-  // Like zoom, a volume applies at once: on release, not while dragging.
-  for (const id of VOLUMES) {
-    document.getElementById(id).addEventListener("input", showVolumes);
-    document.getElementById(id).addEventListener("change", save);
-  }
+  // The value shows while dragging; it is saved on release.
+  for (const id of VOLUMES) document.getElementById(id).addEventListener("input", showVolumes);
   document.getElementById("choose_icon").addEventListener("click", chooseIcon);
   document.getElementById("reset_icon").addEventListener("click", resetIcon);
-  // Zoom saves on change rather than on Save: picking a size you cannot see the
-  // effect of is guesswork, and the webview applies it immediately.
-  document.getElementById("zoom").addEventListener("change", save);
-  document.getElementById("theme").addEventListener("change", save);
-  // The colour shows here at once; saving passes it to the other pages.
-  for (const swatch of document.querySelectorAll('input[name="tint"]')) {
-    swatch.addEventListener("change", async () => {
-      document.documentElement.dataset.tint = swatch.value;
-      if (await save()) return;
-      // Not saved (say, an incomplete proxy): show the colour still in effect.
-      const saved = (await invoke("get_settings")).tint;
-      const back = document.querySelector(`input[name="tint"][value="${TINTS.includes(saved) ? saved : "green"}"]`);
-      back.checked = true;
-      document.documentElement.dataset.tint = back.value;
-    });
-  }
-  // The same for the glass style.
-  const glass = document.getElementById("glass");
-  glass.addEventListener("change", async () => {
-    showGlass(glass.value === "on");
-    if (await save()) return;
-    const saved = !!(await invoke("get_settings")).glass;
-    glass.value = saved ? "on" : "off";
-    showGlass(saved);
-  });
-  document.getElementById("title_bar").addEventListener("change", save);
-  document.getElementById("rendering").addEventListener("change", save);
   document.getElementById("quiet_hours").addEventListener("change", syncQuietRow);
   document.getElementById("export_backup").addEventListener("click", exportBackup);
   document.getElementById("import_backup").addEventListener("click", importBackup);
-  // The zoom shortcuts change it from the WhatsApp window; catch up on return.
+  // The tray, a shortcut or another window may have changed things meanwhile.
   window.addEventListener("focus", () => {
-    invoke("get_settings").then((s) => {
-      if (Number.isFinite(s.zoom)) selectNearestZoom(s.zoom);
-    }).catch(() => {});
-  });
-  // Language applies at once, like zoom.
-  document.getElementById("language").addEventListener("change", async () => {
-    I18n.setLang(document.getElementById("language").value);
-    await save();
+    const busy = () => saving > 0 || editing();
+    // Nothing loaded yet: try again, keeping what was changed meanwhile.
+    if (shown) load({ skip: busy, keep: edits }).then(() => { if (!busy()) save(); }).catch(() => {});
+    else if (!busy()) save();
   });
 });
 
@@ -927,9 +1054,11 @@ function onRecordKeydown(e) {
     setHotkeyHint("Inclua Ctrl, Alt ou Shift.");
     return;
   }
-  document.getElementById(recordInputId).value = window.HotkeyFmt.toDisplay(accel);
+  const recorded = recordInputId;
+  document.getElementById(recorded).value = window.HotkeyFmt.toDisplay(accel);
   setHotkeyHint("");
   stopRecording(false);
+  save(recorded);
 }
 
 function toggleRecording(inputId, btnId) {

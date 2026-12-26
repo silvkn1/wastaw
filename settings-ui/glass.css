@@ -34,12 +34,13 @@
 :root[data-glass=on] body > header { background: var(--glass-bar); box-shadow: var(--glass-shine); border-color: var(--glass-line); }
 /* Only Settings floats its bars: the picker's header is the strip above a chat. */
 :root[data-glass=on] .app-header { margin: var(--glass-gap) var(--glass-gap) 0; border-radius: var(--glass-radius); }
-:root[data-glass=on] .settings-nav { margin: var(--glass-gap) 0 var(--glass-gap) var(--glass-gap); background: var(--glass-bar); box-shadow: var(--glass-shine); border-color: var(--glass-line); border-radius: var(--glass-radius); }
+:root[data-glass=on] .settings-layout { background: transparent; }
+:root[data-glass=on] .settings-nav { margin-block: var(--glass-gap); margin-inline: var(--glass-gap) 0; background: var(--glass-bar); box-shadow: var(--glass-shine); border-color: var(--glass-line); border-radius: var(--glass-radius); }
 /* The account picker; its dim text needs a panel behind it too. */
 :root[data-glass=on] body > main { margin: var(--glass-gap); background: var(--glass-panel); box-shadow: var(--glass-shine); border-radius: var(--glass-radius); }
 :root[data-glass=on] .prefs { margin: var(--glass-gap); background: var(--glass-panel); box-shadow: var(--glass-shine); border-radius: var(--glass-radius); }
-:root[data-glass=on] .footer { margin: 0 var(--glass-gap) var(--glass-gap); background: var(--glass-panel); box-shadow: var(--glass-shine); border-color: var(--glass-line); border-radius: var(--glass-radius); }
-:root[data-glass=on] :is(.upd-panel, .issues-form, .issue, .card:not(:hover)) { background: var(--glass-card); box-shadow: var(--glass-shine); }
+:root[data-glass=on] .search { background: var(--glass-card); }
+:root[data-glass=on] :is(.prefs .boxed-list:not(.boxed-list .boxed-list), .search-empty, .upd-panel, .issues-form, .issue, .card:not(:hover)) { background: var(--glass-card); box-shadow: var(--glass-shine); }
 :root[data-glass=on] .account-actions { background: var(--glass-menu); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 
 /* The normal look. */

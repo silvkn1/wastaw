@@ -56,7 +56,7 @@ check("every static string in the HTML pages has an English entry", () => {
 
 check("every t(\"…\") literal in the scripts has an English entry", () => {
   const missing = [];
-  for (const f of ["main.js", "panel.js", "scenes.js", "lock.js", "shell.js", "dialog.js", "hotkey.js", "updates.js"]) {
+  for (const f of ["main.js", "search.js", "panel.js", "scenes.js", "lock.js", "shell.js", "dialog.js", "hotkey.js", "updates.js"]) {
     for (const m of read(f).matchAll(/\bt\(\s*(["'])((?:\\.|(?!\1).)*)\1/g)) {
       const s = norm(m[2].replace(/\\(.)/g, "$1"));
       if (!(s in EN)) missing.push(`${f}: ${s}`);
@@ -69,7 +69,7 @@ check("strings assigned to the page by the scripts have an English entry", () =>
   // textContent = "…" / Dlg.*("…", {title: "…", okLabel: "…"}) literals.
   const missing = [];
   const re = /(?:textContent\s*=\s*|title\s*:\s*|okLabel\s*:\s*|requiredMessage\s*:\s*|Dlg\.(?:alert|confirm|prompt)\(\s*)(["'])((?:\\.|(?!\1).)*[A-Za-zÀ-ú](?:\\.|(?!\1).)*)\1/g;
-  for (const f of ["main.js", "lock.js", "panel.js", "scenes.js", "updates.js"]) {
+  for (const f of ["main.js", "search.js", "lock.js", "panel.js", "scenes.js", "updates.js"]) {
     for (const m of read(f).matchAll(re)) {
       const s = norm(m[2].replace(/\\(.)/g, "$1"));
       if (!/[À-ú]|\s/.test(s) && !(s in EN)) {
@@ -118,7 +118,10 @@ check("Arabic, Indonesian and Turkish are present, translate and fall back to En
 });
 
 check("scenes and quick palette strings exist in every language", () => {
-  const names = { "Ambientes": ["Scenes", "Ambientes", "الأوضاع", "Suasana", "Ortamlar"], "Paleta rápida": ["Quick palette", "Paleta rápida", "اللوحة السريعة", "Palet cepat", "Hızlı palet"] };
+  const names = {
+    "Ambientes": ["Scenes", "Ambientes", "الأوضاع", "Suasana", "Ortamlar"],
+    "Ambientes e respostas": ["Scenes and replies", "Ambientes y respuestas", "الأوضاع والردود", "Suasana dan balasan", "Ortamlar ve yanıtlar"],
+  };
   for (const [pt, expected] of Object.entries(names)) {
     assert.deepEqual([I18n.EN, I18n.ES, I18n.AR, I18n.ID, I18n.TR].map((table) => table[pt]), expected);
   }
@@ -155,6 +158,14 @@ check("privacy switches, reminders and the account folder exist in every languag
     for (const s of ["Bloquear capturas de tela", "Avisar antes de enviar dados sensíveis", "Lembretes", "Responder à conversa", "Excluir o lembrete?", "Pasta de downloads…", "Usar a pasta padrão", ...[...used].filter((u) => /capturas|primeiro envio|lembrete/i.test(u))]) {
       if (!(s in table)) missing.push(`${name}: ${s}`);
     }
+  }
+  assert.deepEqual(missing, []);
+});
+
+check("every static string of the settings page exists in every language", () => {
+  const missing = [];
+  for (const [name, table] of [["es", I18n.ES], ["ar", I18n.AR], ["id", I18n.ID], ["tr", I18n.TR]]) {
+    for (const s of visibleTexts(read("index.html"))) if (s in EN && !SAME.has(s) && !(s in table)) missing.push(`${name}: ${s}`);
   }
   assert.deepEqual(missing, []);
 });

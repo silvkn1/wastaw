@@ -12,7 +12,7 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
 
 class El {
   constructor(tag, id = "") {
-    this.tagName = tag; this.id = id; this.children = []; this.listeners = {}; this.style = {}; this.attrs = {};
+    this.tagName = tag; this.id = id; this.children = []; this.listeners = {}; this.style = {}; this.attrs = {}; this.dataset = {};
     this.hidden = false; this.disabled = false; this.checked = false; this.value = ""; this.className = ""; this._text = "";
   }
   set textContent(v) { this.children = []; this._text = String(v); }
@@ -187,11 +187,13 @@ test("replies can be added, edited and deleted", async () => {
   assert.deepEqual(h.settings().replies, []);
 });
 
-test("the editors never mark the page dirty, and Escape only closes the editor", async () => {
+test("an opened editor starts unedited, and Escape only closes the editor", async () => {
   const h = await harness();
-  for (const id of ["mode_editor", "reply_editor"]) {
-    assert.ok((await h.$(id).fire("input")).stopped, id);
-    h.$(id).hidden = false;
+  for (const [id, add] of [["mode_editor", "mode_add"], ["reply_editor", "reply_add"]]) {
+    // panel.js marks a form that was typed in; opening it again starts over.
+    h.$(id).dataset.edited = "1";
+    await h.$(add).fire("click");
+    assert.equal(h.$(id).dataset.edited, undefined, id);
     const escape = await h.$(id).fire("keydown", { key: "Escape" });
     assert.ok(escape.defaultPrevented);
     assert.equal(h.$(id).hidden, true);

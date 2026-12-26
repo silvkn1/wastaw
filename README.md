@@ -36,7 +36,7 @@ Di Windows, installer mendaftarkan Wastaw sebagai pembuka tautan `whatsapp://`, 
 
 ## Yang berbeda dari whatRust
 
-- **Animasi kirim ala iOS.** Teks yang dikirim melayang dari kolom ketik, menyusut menjadi balon, lalu mendarat di posisi pesan yang sebenarnya. Efeknya hanya visual: isi pesan tidak disimpan dan tidak dikirim ke mana pun. Saat blur privasi aktif, teks yang melayang ikut buram. Animasi dilewati jika efek animasi dimatikan di sistem operasi. Matikan lewat **Pengaturan → Tampilan → Animasi kirim ala iOS**, lalu mulai ulang Wastaw.
+- **Animasi kirim ala iOS.** Teks yang dikirim melayang dari kolom ketik, menyusut menjadi balon, lalu mendarat di posisi pesan yang sebenarnya. Efeknya hanya visual: isi pesan tidak disimpan dan tidak dikirim ke mana pun. Saat blur privasi aktif, teks yang melayang ikut buram. Animasi dilewati jika efek animasi dimatikan di sistem operasi. Matikan lewat **Pengaturan → Tampilan → Animasi kirim gaya iOS**, lalu mulai ulang Wastaw.
 - **Warna akun dan suasana.** Beri warna bebas pada setiap akun, lalu buat suasana seperti "Kerja" atau "Malam" yang menentukan akun mana yang boleh memberi notifikasi, kapan layar diblur, dan kapan aplikasi dikunci. Suasana bisa berganti sendiri menurut hari dan jam.
 - **Palet cepat.** `Ctrl+Shift+K` membuka satu kotak cari untuk balasan tersimpan, akun, dan suasana. Balasan hanya diisikan ke kolom ketik; Anda sendiri yang mengirimnya. Dari kotak yang sama Anda bisa membuat pengingat untuk membalas nanti.
 - **Peringatan data sensitif.** Jika dinyalakan, teks yang mirip NIK, NPWP, nomor kartu, atau nomor rekening ditahan sekali sebelum terkirim. Ini pengingat, bukan pencegahan: Anda tetap bisa mengirimnya, dan tidak semua bentuk nomor dikenali.
@@ -47,7 +47,7 @@ Di Windows, installer mendaftarkan Wastaw sebagai pembuka tautan `whatsapp://`, 
 
 **Akun dan jendela**
 - Beberapa akun WhatsApp sekaligus, masing-masing dengan login terpisah. `Ctrl+1` sampai `Ctrl+9` untuk berpindah akun. Di macOS perlu versi 14 atau lebih baru.
-- Tab akun: jika ada dua akun atau lebih, semuanya tampil di bagian atas jendela beserta jumlah chat yang belum dibaca. Bisa dimatikan di **Pengaturan → Tampilan**. Di Linux dan macOS perlu mode satu jendela.
+- Tab akun: jika ada dua akun atau lebih, semuanya tampil di bagian atas jendela beserta jumlah chat yang belum dibaca. Bisa dimatikan di **Pengaturan → Akun**. Di Linux dan macOS perlu mode satu jendela.
 - Akun yang lama tidak dibuka bisa ditidurkan untuk menghemat memori. Selama tidur, akun itu tidak menerima notifikasi.
 - Login tersimpan, jadi kode QR cukup dipindai sekali.
 - Ikon tray dengan penanda pesan belum dibaca. Menutup jendela tidak menghentikan aplikasi, kecuali diubah di Pengaturan.
@@ -106,7 +106,7 @@ Installer hasil build sendiri juga tidak ditandatangani.
 ## Privasi dan keamanan
 
 - **Tidak ada telemetri.** Wastaw tidak mengumpulkan data. Obrolan berjalan antara halaman WhatsApp Web dan server WhatsApp.
-- **Permintaan ke GitHub.** Wastaw menanyakan versi terbaru ke `api.github.com` sekitar satu menit setelah dibuka dan setiap enam jam. Matikan lewat **Pengaturan → Tentang Wastaw → Periksa pembaruan secara otomatis**. Pembaruan diunduh dari `github.com`. Tab **Pengaturan → Masalah** mengambil daftar issue, hanya setelah Anda memuat ulang daftarnya di sana. Selain itu Wastaw tidak menghubungi server lain atas kemauannya sendiri.
+- **Permintaan ke GitHub.** Wastaw menanyakan versi terbaru ke `api.github.com` sekitar satu menit setelah dibuka dan setiap enam jam. Matikan lewat **Pengaturan → Tentang → Cek pembaruan otomatis**. Pembaruan diunduh dari `github.com`. Bagian **Pengaturan → Lanjutan → Masalah** mengambil daftar issue, hanya setelah Anda memuat ulang daftarnya di sana. Selain itu Wastaw tidak menghubungi server lain atas kemauannya sendiri.
 - **Penyimpanan.** Pengaturan, log, dan sesi login disimpan di komputer Anda. Log tidak memuat isi pesan.
 - **Balasan tersimpan** ada di `settings.json` dan berkas cadangan, tanpa enkripsi. Jangan simpan kata sandi atau data pribadi di sana. Halaman WhatsApp Web menerima balasan saat Anda membuka palet cepat.
 - **Pengingat** menyimpan catatan yang Anda tulis di `reminders.json`, tanpa enkripsi, sampai sehari setelah pengingatnya muncul. Wastaw tidak membaca nama atau isi obrolan untuk membuatnya.

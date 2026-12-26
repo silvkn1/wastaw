@@ -336,6 +336,7 @@ pub fn run() {
                 s.start_minimized = true;
                 settings::save(handle, &s)?;
             }
+            settings::note_startup(&s);
             // Window model for this run (Linux/macOS opt-in; Windows always single).
             sessions::init_mode(&s);
             unread::set_show(s.show_unread_counts);

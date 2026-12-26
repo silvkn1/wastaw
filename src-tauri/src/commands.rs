@@ -225,6 +225,8 @@ pub struct SettingsView {
     pub proxy_in_use: String,
     /// Whether the webview engine can proxy (false on macOS < 14).
     pub proxy_supported: bool,
+    /// A stored setting that is only read at startup differs from this run's.
+    pub restart_needed: bool,
     /// Whether this run actually hosts all accounts in one window (the saved
     /// `single_window` only applies after a restart).
     pub single_window_active: bool,
@@ -242,8 +244,22 @@ pub fn get_settings(window: tauri::Webview, app: tauri::AppHandle) -> Result<Set
         return Err("forbidden".into());
     }
     lock::require_unlocked(&app)?;
+    let settings = crate::settings::load(&app);
+    let single_window_supported =
+        !cfg!(windows) && crate::window::ensure_isolation_supported().is_ok();
+    let restart_needed = crate::settings::startup().is_some_and(|start| {
+        crate::settings::restart_needed(
+            start,
+            &settings,
+            &crate::proxy::in_use(),
+            cfg!(target_os = "linux"),
+            single_window_supported.then(crate::sessions::enabled),
+            cfg!(target_os = "macos") && crate::menubar::supported(),
+        )
+    });
     Ok(SettingsView {
-        settings: crate::settings::load(&app),
+        settings,
+        restart_needed,
         platform: std::env::consts::OS,
         menubar_supported: crate::menubar::supported(),
         tiling_wm: crate::decorations::tiling_wm(),
@@ -258,8 +274,7 @@ pub fn get_settings(window: tauri::Webview, app: tauri::AppHandle) -> Result<Set
         proxy_in_use: crate::proxy::in_use(),
         proxy_supported: crate::proxy::engine_supported(),
         single_window_active: crate::sessions::enabled(),
-        single_window_supported: !cfg!(windows)
-            && crate::window::ensure_isolation_supported().is_ok(),
+        single_window_supported,
         accounts_supported: crate::window::ensure_isolation_supported().is_ok(),
     })
 }
@@ -293,7 +308,8 @@ pub fn set_settings(
     }
     // The icon is only switched through choose_app_icon / reset_app_icon.
     settings.custom_icon = stored.custom_icon;
-    crate::proxy::validate(&mut settings)?;
+    // main.js tells a refused proxy from other failures by this prefix.
+    crate::proxy::validate(&mut settings).map_err(|e| format!("proxy: {e}"))?;
     crate::settings::save(&app, &settings).map_err(|e| e.to_string())?;
     Ok(crate::settings::apply(&app, &settings))
 }

@@ -18,6 +18,10 @@ class El {
   setAttribute(k, v) { this.attrs[k] = String(v); }
   addEventListener() {}
   querySelector() { return this.children[0] || null; }
+  // What load() needs besides the above: the Windows wording and the zoom list.
+  get options() { return this.children; }
+  insertBefore(c) { this.children.push(c); return c; }
+  closest() { const row = new El("label"); row.querySelector = () => new El("span"); return row; }
   getBoundingClientRect() { return { top: 0, bottom: 10, left: 0, right: 10, width: 10, height: 10 }; }
   focus() {}
   contains() { return false; }
@@ -36,7 +40,7 @@ function load(invoke = () => null) {
       __TAURI__: { core: { invoke: async (cmd, args) => { calls.push([cmd, args && JSON.parse(JSON.stringify(args))]); return invoke(cmd, args); } } },
     },
     document: {
-      body, documentElement: { dir: "ltr" },
+      body, documentElement: { dir: "ltr", dataset: {} },
       getElementById: (id) => (id === "account-actions" ? null : element(id)),
       createElement: (tag) => new El(tag),
       querySelector: () => new El("main"),
@@ -44,6 +48,7 @@ function load(invoke = () => null) {
       addEventListener() {},
     },
     navigator: { platform: "Win32", userAgent: "" },
+    I18n: { lang: () => "en", setLang() {} },
     innerHeight: 800, innerWidth: 600, AbortController, Event: class {}, setTimeout: () => 0,
     t: (s) => s,
   };
@@ -81,6 +86,7 @@ test("the two privacy switches are saved like the other switches", async () => {
   for (const id of ["block_capture", "warn_sensitive"]) {
     assert.match(security.slice(0, security.indexOf("</section>")), new RegExp(`class="switch" id="${id}"`));
     const page = load((cmd) => (cmd === "get_settings" ? { block_capture: false, warn_sensitive: false } : null));
+    await page.context.load();
     page.element(id).checked = true;
     await page.context.save();
     assert.equal(page.calls.find((c) => c[0] === "set_settings")[1].settings[id], true, id);

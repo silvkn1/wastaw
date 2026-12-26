@@ -147,6 +147,7 @@ function createHarness(opts = {}) {
   const tints = ["green", "blue", "purple", "pink", "orange", "slate"].map((name) => {
     const el = new FakeEl("tint-" + name, "INPUT");
     el.value = name;
+    el.name = "tint";
     el.parent = prefsEl;
     return el;
   });
@@ -158,9 +159,7 @@ function createHarness(opts = {}) {
   const getEl = (id) => {
     if (!elements.has(id)) {
       const el = new FakeEl(id);
-      if (["close_to_tray", "language", "zoom", "theme", "glass", "title_bar", "rendering", "sleep_idle_hours", "quiet_hours", "quiet_start", "quiet_end", "proxy_mode", "proxy_host", "proxy_port", "hotkey", "blur_hotkey", "notification_sound", "notification_volume", "call_volume", "auto_update_check", "auto_update_install", "accounts-list"].includes(id)) {
-        el.parent = prefsEl;
-      }
+      if (id !== "back-to-chat") el.parent = prefsEl;
       if (id === "zoom") {
         const opt = new FakeEl("", "OPTION");
         opt.value = "1";
@@ -278,13 +277,6 @@ function createHarness(opts = {}) {
       el.dispatchEvent(new ctx.Event("change", { bubbles: true }));
       await flush();
     },
-    async clickSave() {
-      const btn = getEl("save");
-      btn.dispatchEvent(new ctx.Event("click"));
-      await flush();
-      // Give the legacy 400ms timer a chance to run if present.
-      await new Promise((r) => setTimeout(r, 420));
-    },
     async clickBack() {
       await getEl("back-to-chat").onclick();
     },
@@ -303,14 +295,15 @@ async function check(name, fn) {
 }
 
 for (const lang of ["id", "es", "ar", "tr", "en", "pt-BR"]) {
-  await check(`saving after switching language to ${lang} clears dirty so Back does not prompt`, async () => {
+  await check(`switching language to ${lang} saves it, so Back does not prompt`, async () => {
     const h = createHarness({ initialLang: "en" });
     try {
       await flush();
       await h.changeControl("language", lang);
-      await h.clickSave();
       await h.clickBack();
       assert.equal(h.confirmCalls.length, 0, "expected no 'Leave without saving?' prompt");
+      const saved = h.invokeCalls.filter((c) => c.cmd === "set_settings");
+      assert.equal(saved.length, lang === "en" ? 0 : 1, "saved without a Save button");
       assert.ok(h.invokeCalls.some((c) => c.cmd === "close_app_panel"), "expected panel to close");
     } finally {
       h.cleanup();
@@ -318,7 +311,7 @@ for (const lang of ["id", "es", "ar", "tr", "en", "pt-BR"]) {
   });
 }
 
-await check("instant-save control (language) clears dirty without clicking Save button", async () => {
+await check("a change (language) is saved at once, so Back does not prompt", async () => {
   const h = createHarness({ initialLang: "en" });
   try {
     await flush();
@@ -331,12 +324,12 @@ await check("instant-save control (language) clears dirty without clicking Save 
   }
 });
 
-await check("save returning a warning still clears dirty", async () => {
+await check("a save returning a warning shows it and does not block Back", async () => {
   const h = createHarness({ initialLang: "id", saveWarning: "restart needed" });
   try {
     await flush();
-    await h.fireInput("close_to_tray");
-    await h.clickSave();
+    await h.changeControl("close_to_tray", false);
+    assert.match(h.getEl("note").textContent, /restart needed/);
     await h.clickBack();
     assert.equal(h.confirmCalls.length, 0);
     assert.ok(h.invokeCalls.some((c) => c.cmd === "close_app_panel"));
@@ -376,17 +369,17 @@ await check("the volume slider shows its value, saves on release and follows the
   }
 });
 
-await check("failed save keeps dirty true and prompts before leaving", async () => {
+await check("a failed save shows the error and keeps the page open", async () => {
   const h = createHarness({
     initialLang: "id",
     onSetSettings: async () => { throw new Error("invalid proxy"); },
   });
   try {
     await flush();
-    await h.fireInput("proxy_port", "bad");
-    await h.clickSave();
+    await h.changeControl("close_to_tray", false);
+    assert.match(h.getEl("note").textContent, /invalid proxy/);
+    assert.equal(h.getEl("close_to_tray").checked, true, "reloaded from what is stored");
     await h.clickBack();
-    assert.equal(h.confirmCalls.length, 1, "expected confirm prompt when save failed");
     assert.ok(!h.invokeCalls.some((c) => c.cmd === "close_app_panel"));
   } finally {
     h.cleanup();
@@ -487,11 +480,11 @@ await check("an account colour saves at once and does not mark the page dirty", 
   }
 });
 
-await check("unsaved edit prompts before closing panel", async () => {
+await check("an incomplete proxy prompts before closing panel", async () => {
   const h = createHarness({ initialLang: "id" });
   try {
     await flush();
-    await h.fireInput("close_to_tray");
+    await h.changeControl("proxy_mode", "socks5");
     await h.clickBack();
     assert.equal(h.confirmCalls.length, 1, "expected confirm prompt for unsaved edit");
     assert.ok(!h.invokeCalls.some((c) => c.cmd === "close_app_panel"));
@@ -510,7 +503,7 @@ if (failures) process.exit(1);
   const nav = html.slice(html.indexOf('class="settings-nav"'), html.indexOf("</nav>"));
   const icons = js.slice(js.indexOf("const paths={"), js.indexOf("function showSection"));
   const keys = [...nav.matchAll(/href="#sec-([a-z]+)"/g)].map((m) => m[1]);
-  if (keys.length < 9) throw new Error("sidebar links not found");
+  if (keys.length !== 8) throw new Error("sidebar links not found");
   for (const key of keys) if (!icons.includes(`${key}:'M`)) throw new Error(`no sidebar icon for ${key}`);
   console.log("ok - every settings section has an icon");
 }

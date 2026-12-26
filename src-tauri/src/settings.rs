@@ -220,6 +220,42 @@ pub fn sanitize_rendering(value: &str) -> String {
     }
 }
 
+/// The settings this run started with: some are only read at startup.
+static STARTUP: std::sync::OnceLock<Settings> = std::sync::OnceLock::new();
+
+pub fn note_startup(s: &Settings) {
+    let _ = STARTUP.set(s.clone());
+}
+
+pub fn startup() -> Option<&'static Settings> {
+    STARTUP.get()
+}
+
+/// Does a setting that is only read at startup differ from what this run is
+/// using? `proxy_in_use` is `proxy::in_use()`; `linux` is where `rendering`
+/// counts. `single_window` is whether this run hosts all accounts in one window,
+/// None where that cannot be chosen; `menubar_only_applies` is where the
+/// menu-bar-only mode exists and so wins over it (`sessions::init_mode`).
+pub fn restart_needed(
+    start: &Settings,
+    now: &Settings,
+    proxy_in_use: &str,
+    linux: bool,
+    single_window: Option<bool>,
+    menubar_only_applies: bool,
+) -> bool {
+    let wanted = now.single_window && !(menubar_only_applies && now.menubar_only);
+    start.suppress_web_notification_sounds != now.suppress_web_notification_sounds
+        || start.hide_app_banner != now.hide_app_banner
+        || start.page_overlays != now.page_overlays
+        || start.sidebar_resize != now.sidebar_resize
+        || start.send_animation != now.send_animation
+        || start.show_profile_picker != now.show_profile_picker
+        || (linux && start.rendering != now.rendering)
+        || single_window.is_some_and(|running| running != wanted)
+        || crate::proxy::summary(now) != proxy_in_use
+}
+
 /// Do two accelerator strings name the same key combination? Compared after
 /// parsing, so "CmdOrCtrl+Shift+B" and "Shift+CmdOrCtrl+B" match. Unparseable
 /// strings never match (registration reports those separately).
@@ -637,6 +673,7 @@ pub fn apply(app: &AppHandle, s: &Settings) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use super::{restart_needed, RENDERING_SOFTWARE};
     use super::{sanitize_zoom, step_zoom, Settings, ZoomAction, ZOOM_MAX, ZOOM_MIN, ZOOM_STEPS};
 
     #[cfg(target_os = "linux")]
@@ -903,6 +940,92 @@ mod tests {
             true,
             &["--autostart".into(), "--show".into()]
         ));
+    }
+
+    #[test]
+    fn a_restart_is_needed_only_for_startup_settings_that_changed() {
+        let start = Settings::default();
+        let needed = |now: &Settings| restart_needed(&start, now, "", false, None, false);
+        assert!(!needed(&start));
+        let changes: [fn(&mut Settings); 6] = [
+            |s| s.suppress_web_notification_sounds = true,
+            |s| s.hide_app_banner = false,
+            |s| s.page_overlays = false,
+            |s| s.sidebar_resize = true,
+            |s| s.send_animation = false,
+            |s| s.show_profile_picker = true,
+        ];
+        for change in changes {
+            let mut now = start.clone();
+            change(&mut now);
+            assert!(needed(&now));
+            // Turned back before restarting: nothing to do.
+            assert!(!needed(&start));
+        }
+        // These apply at once.
+        let mut live = start.clone();
+        live.close_to_tray = false;
+        live.zoom = 1.5;
+        live.theme = "dark".into();
+        assert!(!needed(&live));
+    }
+
+    #[test]
+    fn rendering_counts_on_linux_only() {
+        let start = Settings::default();
+        let now = Settings {
+            rendering: RENDERING_SOFTWARE.into(),
+            ..Settings::default()
+        };
+        assert!(restart_needed(&start, &now, "", true, None, false));
+        assert!(!restart_needed(&start, &now, "", false, None, false));
+    }
+
+    #[test]
+    fn single_window_is_compared_with_the_mode_that_is_running() {
+        let off = Settings::default();
+        let single = Settings {
+            single_window: true,
+            ..Settings::default()
+        };
+        let under_menubar = Settings {
+            single_window: true,
+            menubar_only: true,
+            ..Settings::default()
+        };
+        let needed = |now: &Settings, running, menubar| {
+            restart_needed(&off, now, "", false, Some(running), menubar)
+        };
+        assert!(needed(&single, false, true), "turned on");
+        assert!(!needed(&single, true, true), "already running");
+        assert!(needed(&off, true, true), "turned off");
+        // Menu-bar-only wins, so these two follow it and not the saved switch.
+        assert!(!needed(&under_menubar, false, true));
+        assert!(
+            needed(&under_menubar, true, true),
+            "menu-bar-only turned on"
+        );
+        assert!(needed(&single, false, true), "menu-bar-only turned off");
+        // Where there is no menu-bar-only mode it overrides nothing.
+        assert!(needed(&under_menubar, false, false));
+        assert!(!restart_needed(&off, &single, "", false, None, false));
+    }
+
+    #[test]
+    fn the_proxy_is_compared_with_the_one_in_use() {
+        let start = Settings::default();
+        let proxied = Settings {
+            proxy_mode: crate::proxy::MODE_SOCKS5.into(),
+            proxy_host: "127.0.0.1".into(),
+            proxy_port: 1080,
+            ..start.clone()
+        };
+        let in_use = crate::proxy::summary(&proxied);
+        assert!(restart_needed(&start, &proxied, "", false, None, false));
+        assert!(!restart_needed(
+            &start, &proxied, &in_use, false, None, false
+        ));
+        assert!(restart_needed(&start, &start, &in_use, false, None, false));
     }
 }
 

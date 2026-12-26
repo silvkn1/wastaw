@@ -76,6 +76,9 @@ jobs:
       - name: settings-ui panel dirty-state tests
         run: node settings-ui/panel.test.mjs
 
+      - name: settings page layout, saving, search and restart bar tests
+        run: node --test settings-ui/settings.test.mjs
+
       - name: settings-ui account tabs tests
         run: node --test settings-ui/shell.test.mjs
 

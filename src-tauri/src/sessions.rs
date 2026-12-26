@@ -558,8 +558,7 @@ fn activate_on_main(app: &AppHandle, label: &str) {
     }
     if let Some(panel) = app.get_webview("settings") {
         if panel.window().label() == parent.label() {
-            set_view_visible(app, &panel, false);
-            *crate::lock::guard(&state(app).panel_parent) = None;
+            hide_panel(app, &panel);
         }
     }
     for (other, v) in app.webviews() {
@@ -1109,11 +1108,21 @@ pub fn open_panel(app: &AppHandle, parent: Option<&str>) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Hide Settings and let it drop a typed lock password (panel.js).
+fn hide_panel(app: &AppHandle, panel: &tauri::Webview) {
+    let open = crate::lock::guard(&state(app).panel_parent)
+        .take()
+        .is_some();
+    set_view_visible(app, panel, false);
+    if open {
+        let _ = panel.eval("window.dispatchEvent(new Event('wastaw:panel-hidden'))");
+    }
+}
+
 pub fn close_panel(app: &AppHandle) {
-    *crate::lock::guard(&state(app).panel_parent) = None;
     if let Some(v) = app.get_webview("settings") {
         let parent = v.window();
-        set_view_visible(app, &v, false);
+        hide_panel(app, &v);
         if let Some(label) = selected(app, parent.label()) {
             activate(app, &label);
         }

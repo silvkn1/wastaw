@@ -247,6 +247,15 @@ fn glass_reaches_both(app: &AppHandle, page: &str) -> Result<bool, String> {
     let gone = wait_until(|| {
         eval(app, page, "window.__wastawGlass?.on===false&&!document.querySelector('[data-wastaw-glass],[data-wastaw=glass]')").is_ok_and(|v| v == "true")
     });
+    if !gone {
+        // Which step lost it: the panel, the stored setting or the page.
+        let shown = eval(app, "settings", "[document.querySelector('#glass').value,document.querySelector('#note').textContent,saving,saveError,shown&&shown.glass].join('|')");
+        let left = eval(app, page, "[window.__wastawGlass?.on,document.querySelectorAll('[data-wastaw-glass]').length,document.querySelectorAll('[data-wastaw=glass]').length].join('|')");
+        crate::dlog::log(&format!(
+            "smoke: glass stayed: panel={shown:?} stored={} page={left:?}",
+            crate::settings::load(app).glass
+        ));
+    }
     pick(before.trim_matches('"'))?;
     crate::dlog::log(&format!(
         "smoke: glass panel={panel} live={live} gone={gone}"

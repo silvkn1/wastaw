@@ -6,7 +6,7 @@ Thanks for helping. Bug reports, fixes and translations are all welcome. This pa
 
 Open an [issue](https://github.com/silvkn1/wastaw/issues) with:
 
-- the Wastaw version (Settings → About Wastaw) and how you installed it (AppImage, `.deb`/`.rpm`, `.exe`/`.msi`, `.dmg`, or built from source);
+- the Wastaw version (Settings → About) and how you installed it (AppImage, `.deb`/`.rpm`, `.exe`/`.msi`, `.dmg`, or built from source);
 - your OS and desktop (for example Ubuntu 24.04 GNOME on Wayland, Windows 11 24H2);
 - the steps that show the problem;
 - the relevant lines of the log. The log never contains message text or file names:
