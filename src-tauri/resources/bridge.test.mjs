@@ -231,7 +231,7 @@ function makeHarness(options = {}) {
     __whatrustCallVolume: options.callVolume,
     Audio: FakeAudio,
     HTMLMediaElement: FakeMediaElement,
-    addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
+    addEventListener(type, fn, options) { (listeners[type] ||= []).push(fn); fn.options = options; },
     __TAURI__: {
       core: {
         invoke(cmd, args) {
@@ -1084,6 +1084,29 @@ async function testZoomWheelCoalesces() {
   assert(zooms(h).length === 2, "tiny deltas below the threshold do not step");
 }
 
+// A listener that may cancel the wheel makes every scroll wait for the page.
+async function testWheelNeverHoldsScrolling() {
+  const h = makeHarness({ windows: true, navigator: { platform: "Win32" } });
+  assert(h.listeners.wheel.length === 1 && h.listeners.wheel[0].options.passive === true, "the wheel listener is passive on Windows");
+  let cancelled = 0;
+  const wheel = (o) => h.listeners.wheel[0]({ ...keyEvent({ deltaY: 0, deltaMode: 0, ...o }), preventDefault() { cancelled++; } });
+  wheel({ deltaY: -100, ctrlKey: true });
+  assert(cancelled === 0 && zooms(h).join() === "in", "Ctrl+wheel still zooms there, without cancelling");
+}
+
+async function testScrolledListsGetTheirOwnLayer() {
+  const element = (inside, clientHeight) => ({ nodeType: 1, clientHeight, style: {}, closest: (q) => (q.split(",").some((s) => s.trim() === inside) ? {} : null) });
+  const h = makeHarness({ windows: true, navigator: { platform: "Win32" } });
+  const scroll = (target, on = h) => (on.listeners.scroll || []).forEach((fn) => fn({ target }));
+  const chat = element("#main", 700), list = element("#side", 700), box = element("#main", 60), other = element("body", 700);
+  [chat, list, box, other, { nodeType: 9 }].forEach((e) => scroll(e));
+  assert(chat.style.willChange === "transform" && list.style.willChange === "transform", "the chat and the chat list");
+  assert(!box.style.willChange && !other.style.willChange, "not the message box, nor anything elsewhere");
+  const mac = makeHarness({ navigator: { platform: "MacIntel" } }), there = element("#main", 700);
+  scroll(there, mac);
+  assert(!there.style.willChange, "only WebView2 needs it");
+}
+
 async function testNativeBranchSendsNotificationIcon() {
   console.log("native Notification: blob/https picture goes to notification_icon, never to notify");
   let built = 0;
@@ -1259,6 +1282,8 @@ const tests = [
   testZoomShortcuts,
   testAccountNumberKeys,
   testZoomWheelCoalesces,
+  testWheelNeverHoldsScrolling,
+  testScrolledListsGetTheirOwnLayer,
   testWindowsNativePreferenceAndFallback,
   testNativePermissionAndAsyncErrorFallback,
   testNativeBranchSendsNotificationIcon,

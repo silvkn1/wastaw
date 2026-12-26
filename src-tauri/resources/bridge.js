@@ -120,10 +120,12 @@
   // A wheel notch, or a trackpad pinch (a burst of ctrl+wheel events), moves one
   // level: deltas accumulate to a threshold, then a short cooldown swallows the
   // rest of the burst.
-  var wheelAcc = 0, wheelBusy = false;
+  // Passive on Windows: otherwise every plain scroll waits until WhatsApp's own
+  // code is done. WebView2's own zoom is off (window.rs), so nothing to cancel.
+  var wheelAcc = 0, wheelBusy = false, wheelPassive = !!window.__WHATRUST_WINDOWS__;
   window.addEventListener("wheel", function (e) {
     if (!(IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) || e.altKey) return;
-    e.preventDefault();
+    if (!wheelPassive) e.preventDefault();
     if (wheelBusy) return;
     wheelAcc += e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
     if (Math.abs(wheelAcc) < 40) return;
@@ -132,7 +134,16 @@
     wheelBusy = true;
     setTimeout(function () { wheelBusy = false; wheelAcc = 0; }, 150);
     invoke("zoom_step", { action: action });
-  }, { capture: true, passive: false });
+  }, { capture: true, passive: wheelPassive });
+
+  // The messages have no background of their own, so at 100% scaling WebView2
+  // paints them again for every step of a scroll. On a layer of their own they
+  // are only moved. The mark comes with the first scroll: opening a chat is one.
+  if (window.__WHATRUST_WINDOWS__) window.addEventListener("scroll", function (e) {
+    var el = e.target;
+    if (!el || el.nodeType !== 1 || el.style.willChange || el.clientHeight < 200 || !el.closest("#main, #side")) return;
+    el.style.willChange = "transform";
+  }, { capture: true, passive: true });
 
   // A small, keyboard-accessible account switcher owned by whatRust. It exposes
   // only account names/unread counts and a request to focus an existing account.
