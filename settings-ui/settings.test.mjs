@@ -1061,6 +1061,15 @@ test("six cards: next, back and the last button", async () => {
   assert.ok(p.closed(), "a new user lands on the chat");
 });
 
+test("with separate windows, leaving the automatic tutorial asks to close Settings", async () => {
+  for (const button of ["tour_skip", "tour_start"]) {
+    const p = await page({ tutorial: true, platform: "Linux x86_64", view: { single_window_supported: true, single_window_active: false } });
+    await p.click(button);
+    assert.deepEqual(p.calls.find((c) => c[0] === "tutorial_done")[1], { close: true }, button);
+    assert.equal(asked(p, "close_app_panel"), 0, "there is no chat panel to go back to");
+  }
+});
+
 test("skipping the automatic tutorial marks it done once", async () => {
   const p = await page({ tutorial: true });
   await p.click("tour_skip");

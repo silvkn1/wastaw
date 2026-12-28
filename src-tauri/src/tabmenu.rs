@@ -9,6 +9,29 @@ use tauri::{AppHandle, Manager, Webview};
 
 /// The last menu shown: its event may arrive after `popup_menu_at` returns.
 static SHOWN: Mutex<Option<tauri::menu::Menu<tauri::Wry>>> = Mutex::new(None);
+/// The window that owns the open menu (0: none).
+#[cfg(windows)]
+static OWNER: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+/// Close an open tab menu, from any thread. On Windows it holds the event loop,
+/// so the idle lock would wait until it is dismissed.
+pub fn close_open() {
+    #[cfg(windows)]
+    {
+        use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CANCELMODE};
+        let owner = OWNER.load(std::sync::atomic::Ordering::SeqCst);
+        if owner != 0 {
+            let owner = HWND(owner as *mut _);
+            // SAFETY: posting is allowed from any thread, and fails harmlessly
+            // for a window that is gone.
+            let posted = unsafe { PostMessageW(Some(owner), WM_CANCELMODE, WPARAM(0), LPARAM(0)) };
+            if let Err(e) = posted {
+                crate::dlog::log(&format!("tab menu: {e}"));
+            }
+        }
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
@@ -201,10 +224,17 @@ pub async fn account_tab_menu(
     )
     .map_err(|e| e.to_string())?;
     *crate::lock::guard(&SHOWN) = Some(built.clone());
-    window
+    #[cfg(windows)]
+    if let Ok(owner) = window.window().hwnd() {
+        OWNER.store(owner.0 as isize, std::sync::atomic::Ordering::SeqCst);
+    }
+    // Returns once the menu is closed.
+    let shown = window
         .window()
-        .popup_menu_at(&built, tauri::LogicalPosition::new(x, y))
-        .map_err(|e| e.to_string())
+        .popup_menu_at(&built, tauri::LogicalPosition::new(x, y));
+    #[cfg(windows)]
+    OWNER.store(0, std::sync::atomic::Ordering::SeqCst);
+    shown.map_err(|e| e.to_string())
 }
 
 /// A choice from the menu (the tray's listener receives every menu event, and

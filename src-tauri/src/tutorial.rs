@@ -53,9 +53,15 @@ pub fn tutorial_pending(window: Webview, app: AppHandle) -> Result<bool, String>
     Ok(pending(&config_dir(&window, &app)?))
 }
 
+/// `close`: the tutorial had opened Settings by itself. With separate windows
+/// there is no chat panel to go back to, so that window closes.
 #[tauri::command]
-pub fn tutorial_done(window: Webview, app: AppHandle) -> Result<(), String> {
-    done(&config_dir(&window, &app)?).map_err(|e| e.to_string())
+pub fn tutorial_done(window: Webview, app: AppHandle, close: bool) -> Result<(), String> {
+    done(&config_dir(&window, &app)?).map_err(|e| e.to_string())?;
+    if close && !crate::sessions::enabled() {
+        window.window().close().map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

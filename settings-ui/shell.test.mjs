@@ -179,7 +179,7 @@ test("the tabs show only while the window says so, and replace the switcher", ()
 // Three tabs, 100px each, from x=0.
 function placed(s) { s.tabs.children.forEach((b, i) => { b.rect = { left: i * 100, width: 100, bottom: 39 }; }); }
 function drag(s, id, from, to) {
-  const e = (clientX) => ({ target: s.tab(id), button: 0, pointerId: 1, clientX, preventDefault() {} });
+  const e = (clientX) => ({ target: s.tab(id), button: 0, buttons: 1, pointerId: 1, clientX, preventDefault() {} });
   s.tabs.handlers.pointerdown(e(from));
   s.tabs.handlers.pointermove(e(to));
   s.tabs.handlers.pointerup(e(to));
@@ -246,4 +246,38 @@ test("a shaky click is still a click, and a drag back to the start saves nothing
   assert.deepEqual(s.calls.at(-1), ["open_account", { id: "b" }]);
   drag(s, "b", 150, 130);
   assert.ok(!s.calls.some((c) => c[0] === "reorder_accounts"));
+});
+
+// Pressed on the first tab and released outside the bar: no capture yet, so the
+// bar never hears of the release.
+function pressed(s, extra = {}) {
+  s.tabs.handlers.pointerdown({ target: s.tab("a"), button: 0, buttons: 1, pointerId: 1, clientX: 50, ...extra });
+}
+
+test("a drag whose release was never seen does not reorder later", async () => {
+  const s = await shell();
+  await s.window.refresh("a");
+  placed(s);
+  pressed(s);
+  const e = (buttons) => ({ target: s.tab("c"), button: 0, buttons, pointerId: 1, clientX: 280 });
+  s.tabs.handlers.pointermove(e(0));
+  s.tabs.handlers.pointermove(e(1));
+  s.tabs.handlers.pointerup(e(0));
+  assert.equal(s.tab("a").dataset.dragging, undefined);
+  assert.ok(!s.calls.some((c) => c[0] === "reorder_accounts"));
+});
+
+test("a new press or a lost capture clears a drag left behind", async () => {
+  for (const end of ["pointerdown", "lostpointercapture"]) {
+    const s = await shell();
+    await s.window.refresh("a");
+    placed(s);
+    pressed(s);
+    s.tabs.handlers.pointermove({ target: s.tab("a"), buttons: 1, pointerId: 1, clientX: 180 });
+    assert.equal(s.tab("a").dataset.dragging, "", end);
+    s.tabs.handlers[end]({ target: s.tabs, button: 0, buttons: 1, pointerId: 1, clientX: 280 });
+    assert.equal(s.tab("a").dataset.dragging, undefined, end);
+    s.tabs.handlers.pointerup({ target: s.tab("c"), button: 0, buttons: 0, pointerId: 1, clientX: 280 });
+    assert.ok(!s.calls.some((c) => c[0] === "reorder_accounts"), end);
+  }
 });

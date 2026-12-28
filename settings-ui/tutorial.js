@@ -56,9 +56,11 @@
   tour.addEventListener("close", async () => {
     if (!automatic) return;
     automatic = false;
-    try { await invoke("tutorial_done"); } catch (e) { return; }
+    // Choices made on the last card are saved first: the window may close.
+    const saved = await settle();
+    try { await invoke("tutorial_done", { close: saved }); } catch (e) { return; }
     // It opened Settings by itself, so it leads back to the chat.
-    if ((await settle()) && !$("back-to-chat").hidden) await invoke("close_app_panel");
+    if (saved && !$("back-to-chat").hidden) await invoke("close_app_panel");
   });
 
   function openShortcuts() {

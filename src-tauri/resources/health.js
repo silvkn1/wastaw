@@ -35,7 +35,10 @@
     return r.width >= 200 && r.height >= 200 && pane.querySelectorAll('[role="row"],[role="listitem"]').length >= 3;
   }
   function missing() {
+    var pane = document.getElementById("pane-side");
     return Object.keys(PROBES).filter(function (name) {
+      // The switcher needs a header this wide (integration.js).
+      if (name === "controls" && !(pane && pane.getBoundingClientRect().width >= 260)) return false;
       try { return window[PROBES[name]].broken() === true; } catch (e) { return false; }
     });
   }

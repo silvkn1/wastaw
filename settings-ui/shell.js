@@ -64,16 +64,21 @@ tabs.addEventListener("contextmenu",e=>{const b=tabOf(e.target);if(!b)return;e.p
 // Drag a tab to reorder. Pointer events: the webview's own drag and drop is taken
 // by the file drop handler on Windows.
 let drag=null,dragged=false;
+function dropDrag(){if(drag)delete drag.b.dataset.dragging;drag=null;}
 tabs.addEventListener("pointerdown",e=>{
-  dragged=false;
+  dragged=false;dropDrag();
   const b=tabOf(e.target);drag=b&&e.button===0?{b,x:e.clientX,moving:false}:null;
 });
 tabs.addEventListener("pointermove",e=>{
-  if(!drag||drag.moving||Math.abs(e.clientX-drag.x)<8)return;
+  if(!drag)return;
+  // Released outside the bar before the capture: no pointerup came.
+  if(!(e.buttons&1)){dropDrag();return;}
+  if(drag.moving||Math.abs(e.clientX-drag.x)<8)return;
   // Captured only now, so that a plain click stays a click.
   drag.moving=true;drag.b.setPointerCapture(e.pointerId);drag.b.dataset.dragging="";
 });
-tabs.addEventListener("pointercancel",()=>{if(drag)delete drag.b.dataset.dragging;drag=null;});
+tabs.addEventListener("pointercancel",dropDrag);
+tabs.addEventListener("lostpointercapture",dropDrag);
 tabs.addEventListener("pointerup",e=>{
   const done=drag;drag=null;
   if(!done||!done.moving)return;

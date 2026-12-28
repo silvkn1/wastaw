@@ -1040,18 +1040,24 @@ pub fn apply_zoom_all(app: &AppHandle, zoom: f64) {
 }
 
 /// Whether WhatsApp's alert tones may play in this account's page: the global
-/// Notification sound setting, the account's own Notifications switch and the
-/// active scene.
+/// Notification sound setting, the account's own Notifications switch, the
+/// active scene and a pause from the tray (not the quiet hours).
 fn sound_on(app: &AppHandle, label: &str) -> bool {
+    let settings = crate::settings::load(app);
     page_sound(
-        crate::settings::load(app).notification_sound,
+        settings.notification_sound,
         accounts::notifications_on(&accounts::load(app), label),
         crate::modes::muted(app, label),
+        paused(&settings),
     )
 }
 
-fn page_sound(setting: bool, account_on: bool, mode_muted: bool) -> bool {
-    setting && account_on && !mode_muted
+fn paused(settings: &crate::settings::Settings) -> bool {
+    crate::pause::paused(settings.notify_paused_until, crate::pause::now())
+}
+
+fn page_sound(setting: bool, account_on: bool, mode_muted: bool, paused: bool) -> bool {
+    setting && account_on && !mode_muted && !paused
 }
 
 /// A volume in percent as the page's media elements take it: 0 to 1.
@@ -1072,6 +1078,7 @@ pub fn apply_notification_sound(app: &AppHandle, settings: &crate::settings::Set
             settings.notification_sound,
             a.notifications,
             mode.as_ref().is_some_and(|m| m.mutes(&label)),
+            paused(settings),
         );
         if let Some(v) = app.get_webview(&label) {
             let _ = v.eval(sound_script(on, settings));
@@ -2895,10 +2902,11 @@ mod tests {
     #[test]
     fn a_scene_mute_also_silences_the_page_tones() {
         use super::page_sound;
-        assert!(page_sound(true, true, false));
-        assert!(!page_sound(true, true, true));
-        assert!(!page_sound(false, true, false));
-        assert!(!page_sound(true, false, false));
+        assert!(page_sound(true, true, false, false));
+        assert!(!page_sound(true, true, true, false));
+        assert!(!page_sound(false, true, false, false));
+        assert!(!page_sound(true, false, false, false));
+        assert!(!page_sound(true, true, false, true), "paused from the tray");
     }
 
     /// Account A, then B, then A again: each time the folder asked for.

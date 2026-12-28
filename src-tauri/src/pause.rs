@@ -1,6 +1,7 @@
 //! "Pause notifications" from the tray: kept in the settings as the time it
 //! ends, and treated like quiet hours (see `settings::quiet_now`).
 
+use crate::i18n::{trf_in, Lang};
 use chrono::{DateTime, Duration, TimeZone};
 
 /// The longest pause the menu offers is 32 hours; a time further off than this
@@ -46,6 +47,37 @@ pub fn paused(until: i64, now: i64) -> bool {
     until > now && until.saturating_sub(now) <= LONGEST
 }
 
+/// `until` while it pauses at `now`, else 0.
+pub fn in_force(until: i64, now: i64) -> i64 {
+    if paused(until, now) {
+        until
+    } else {
+        0
+    }
+}
+
+/// The menu title of a pause ending at `until`: the time, with the day when
+/// that is not today.
+pub fn title<Tz: TimeZone>(lang: Lang, now: DateTime<Tz>, until: i64) -> String {
+    let Some(end) = now.timezone().timestamp_opt(until, 0).single() else {
+        return String::new();
+    };
+    let (today, day) = (now.date_naive(), end.date_naive());
+    let time = end.time().format("%H:%M");
+    if day == today {
+        trf_in(lang, "Notificações pausadas até {0}", &[&time])
+    } else if Some(day) == today.succ_opt() {
+        trf_in(lang, "Notificações pausadas até amanhã às {0}", &[&time])
+    } else {
+        let date = day.format("%d/%m");
+        trf_in(
+            lang,
+            "Notificações pausadas até {0} às {1}",
+            &[&date, &time],
+        )
+    }
+}
+
 /// Unix seconds.
 pub fn now() -> i64 {
     chrono::Utc::now().timestamp()
@@ -59,6 +91,7 @@ pub fn menu_stale(shown: i64, now: i64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::i18n::Lang;
     use chrono::{FixedOffset, NaiveDate};
 
     fn at(day: u32, h: u32, m: u32) -> DateTime<FixedOffset> {
@@ -103,6 +136,46 @@ mod tests {
         assert!(!menu_stale(0, 999));
         assert!(!menu_stale(1_000, 999));
         assert!(menu_stale(1_000, 1_000));
+    }
+
+    #[test]
+    fn the_title_says_the_day_when_the_pause_does_not_end_today() {
+        let title = |now, end: DateTime<FixedOffset>| title(Lang::Id, now, end.timestamp());
+        assert_eq!(
+            title(at(29, 7, 0), at(29, 7, 30)),
+            "Notifikasi dijeda sampai 07:30"
+        );
+        assert_eq!(
+            title(at(29, 23, 45), at(30, 0, 15)),
+            "Notifikasi dijeda sampai besok pukul 00:15"
+        );
+        assert_eq!(
+            title(at(29, 7, 0), at(30, 8, 0)),
+            "Notifikasi dijeda sampai besok pukul 08:00"
+        );
+        assert_eq!(
+            title(at(29, 7, 0), at(31, 6, 0)),
+            "Notifikasi dijeda sampai 31/12 pukul 06:00"
+        );
+    }
+
+    #[test]
+    fn every_language_has_the_titles_for_another_day() {
+        for lang in [Lang::En, Lang::Tr, Lang::Id, Lang::Es, Lang::Ar] {
+            for key in [
+                "Notificações pausadas até amanhã às {0}",
+                "Notificações pausadas até {0} às {1}",
+            ] {
+                assert_ne!(crate::i18n::tr_in(lang, key), key, "{lang:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_end_of_a_pause_in_force() {
+        assert_eq!(in_force(1_000, 999), 1_000);
+        assert_eq!(in_force(1_000, 1_000), 0);
+        assert_eq!(in_force(0, 999), 0);
     }
 
     #[test]

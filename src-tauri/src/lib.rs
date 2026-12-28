@@ -523,6 +523,7 @@ pub fn run() {
                         .unwrap_or(false);
                     if idle_ok {
                         let h = idle_handle.clone();
+                        tabmenu::close_open();
                         let _ = idle_handle.run_on_main_thread(move || lock::lock_now(&h));
                     }
                 });

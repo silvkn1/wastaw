@@ -7,7 +7,7 @@ import { test } from 'node:test';
 const source = readFileSync(new URL('./health.js', import.meta.url), 'utf8');
 
 function harness({ lang = 'id', rows = 5, pane = true, width = 1200, height = 800, hidden = false,
-  broken = { controls: false, sidebar: false, blur: false }, origin = 'https://web.whatsapp.com', shown = false } = {}) {
+  broken = { controls: false, sidebar: false, blur: false }, origin = 'https://web.whatsapp.com', shown = false, paneWidth = 400 } = {}) {
   const h = { rows, pane, hidden, broken, logs: [], timers: [], listeners: {}, stored: new Map(shown ? [['wastaw.health.shown', '1']] : []) };
   const node = tag => ({
     tag, children: [], attrs: {}, style: {}, textContent: '', listeners: {}, parentNode: null,
@@ -19,7 +19,7 @@ function harness({ lang = 'id', rows = 5, pane = true, width = 1200, height = 80
     remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(x => x !== this); this.parentNode = null; },
   });
   const html = node('html');
-  const paneNode = { getBoundingClientRect: () => ({ width: 400, height: 700 }), querySelectorAll: () => Array(h.rows).fill({}) };
+  const paneNode = { getBoundingClientRect: () => ({ width: paneWidth, height: 700 }), querySelectorAll: () => Array(h.rows).fill({}) };
   const document = {
     documentElement: html, body: node('body'),
     get visibilityState() { return h.hidden ? 'hidden' : 'visible'; },
@@ -57,6 +57,19 @@ test('one miss says nothing; two spaced misses name the feature once, with a clo
   assert.equal(close.attrs['aria-label'], 'Tutup pemberitahuan');
   close.listeners.click();
   assert.equal(h.banner(), undefined);
+});
+
+test('a chat list too narrow for the account switcher is not reported for it', () => {
+  // integration.js only mounts in a header at least 260px wide.
+  const narrow = harness({ paneWidth: 240, broken: { controls: true, sidebar: false, blur: false } });
+  narrow.run();
+  assert.equal(narrow.banner(), undefined);
+  const other = harness({ paneWidth: 240, broken: all(true) });
+  other.run();
+  assert.doesNotMatch(other.text(), /pemilih akun/);
+  const wide = harness({ paneWidth: 260, broken: { controls: true, sidebar: false, blur: false } });
+  wide.run();
+  assert.match(wide.text(), /pemilih akun/);
 });
 
 test('only what is missing at both checks is named', () => {

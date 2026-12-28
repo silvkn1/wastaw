@@ -109,6 +109,18 @@ fn app_scale(app: &AppHandle) -> f64 {
 
 /// The end of the pause the menu shows (0: none).
 static SHOWN_PAUSE: AtomicI64 = AtomicI64::new(0);
+/// The pause last applied to the page sounds (-1: not yet looked at).
+static SOUND_PAUSE: AtomicI64 = AtomicI64::new(-1);
+
+/// Silence the page tones while paused, and bring them back afterwards. Apart
+/// from the menu: any rebuild of that may notice the end of a pause first.
+fn sync_sound(app: &AppHandle) {
+    let settings = crate::settings::load(app);
+    let until = pause::in_force(settings.notify_paused_until, pause::now());
+    if SOUND_PAUSE.swap(until, Ordering::Relaxed) != until {
+        crate::window::apply_notification_sound(app, &settings);
+    }
+}
 
 /// A choice from the "Pause notifications" submenu.
 fn pause_notifications(app: &AppHandle, choice: &str) {
@@ -120,6 +132,7 @@ fn pause_notifications(app: &AppHandle, choice: &str) {
     if let Err(e) = crate::settings::save(app, &s) {
         crate::dlog::log(&format!("pause: {e}"));
     }
+    sync_sound(app);
     rebuild_menu(app);
 }
 
@@ -128,22 +141,18 @@ pub fn tick_pause(app: &AppHandle) {
     if pause::menu_stale(SHOWN_PAUSE.load(Ordering::Relaxed), pause::now()) {
         rebuild_menu(app);
     }
+    sync_sound(app);
 }
 
 /// "Pause notifications"; while paused, the title says until when.
 fn pause_menu(app: &AppHandle) -> tauri::Result<Submenu<Wry>> {
-    use chrono::TimeZone;
     let until = crate::settings::load(app).notify_paused_until;
-    let shown = if pause::paused(until, pause::now()) {
-        until
-    } else {
-        0
-    };
+    let shown = pause::in_force(until, pause::now());
     SHOWN_PAUSE.store(shown, Ordering::Relaxed);
-    let clock = chrono::Local.timestamp_opt(shown, 0).single();
-    let title = match clock.filter(|_| shown != 0) {
-        Some(end) => trf("Notificações pausadas até {0}", &[&end.format("%H:%M")]),
-        None => tr("Pausar notificações").into_owned(),
+    let title = if shown != 0 {
+        pause::title(crate::i18n::current(), chrono::Local::now(), shown)
+    } else {
+        tr("Pausar notificações").into_owned()
     };
     let mut menu = SubmenuBuilder::new(app, title)
         .text("pause:30m", tr("Por 30 minutos"))
