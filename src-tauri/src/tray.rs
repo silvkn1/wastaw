@@ -15,11 +15,13 @@ pub fn badge_state(count: u32) -> BadgeState {
 
 use crate::accounts::{self, UnreadMap};
 use crate::i18n::{tr, trf};
+use crate::pause;
+use std::sync::atomic::{AtomicI64, Ordering};
 use tauri::{
     image::Image,
-    menu::{MenuBuilder, MenuItemBuilder},
+    menu::{MenuBuilder, MenuItemBuilder, Submenu, SubmenuBuilder},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager,
+    AppHandle, Manager, Wry,
 };
 
 // macOS menu-bar items are expected to be *template* images: a monochrome
@@ -105,6 +107,56 @@ fn app_scale(app: &AppHandle) -> f64 {
         .unwrap_or(1.0)
 }
 
+/// The end of the pause the menu shows (0: none).
+static SHOWN_PAUSE: AtomicI64 = AtomicI64::new(0);
+
+/// A choice from the "Pause notifications" submenu.
+fn pause_notifications(app: &AppHandle, choice: &str) {
+    let Some(choice) = pause::parse(choice) else {
+        return;
+    };
+    let mut s = crate::settings::load(app);
+    s.notify_paused_until = choice.map_or(0, |p| pause::end(chrono::Local::now(), p));
+    if let Err(e) = crate::settings::save(app, &s) {
+        crate::dlog::log(&format!("pause: {e}"));
+    }
+    rebuild_menu(app);
+}
+
+/// Redraw the menu once the pause it shows is over (lib.rs calls this on a timer).
+pub fn tick_pause(app: &AppHandle) {
+    if pause::menu_stale(SHOWN_PAUSE.load(Ordering::Relaxed), pause::now()) {
+        rebuild_menu(app);
+    }
+}
+
+/// "Pause notifications"; while paused, the title says until when.
+fn pause_menu(app: &AppHandle) -> tauri::Result<Submenu<Wry>> {
+    use chrono::TimeZone;
+    let until = crate::settings::load(app).notify_paused_until;
+    let shown = if pause::paused(until, pause::now()) {
+        until
+    } else {
+        0
+    };
+    SHOWN_PAUSE.store(shown, Ordering::Relaxed);
+    let clock = chrono::Local.timestamp_opt(shown, 0).single();
+    let title = match clock.filter(|_| shown != 0) {
+        Some(end) => trf("Notificações pausadas até {0}", &[&end.format("%H:%M")]),
+        None => tr("Pausar notificações").into_owned(),
+    };
+    let mut menu = SubmenuBuilder::new(app, title)
+        .text("pause:30m", tr("Por 30 minutos"))
+        .text("pause:1h", tr("Por 1 hora"))
+        .text("pause:tomorrow", tr("Até amanhã às 08:00"));
+    if shown != 0 {
+        menu = menu
+            .separator()
+            .text("pause:resume", tr("Retomar notificações"));
+    }
+    menu.build()
+}
+
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     // Placeholder menu; rebuild_menu fills in the per-account items at startup.
     let menu = MenuBuilder::new(app).build()?;
@@ -120,6 +172,14 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
             // While locked, every menu action except Quit just (re)shows the lock screen.
             if !crate::lock::is_unlocked(app) && id != "quit" {
                 crate::lock::show_lock_window(app);
+                return;
+            }
+            if let Some(event) = id.strip_prefix("tabmenu:") {
+                crate::tabmenu::on_event(app, event);
+                return;
+            }
+            if let Some(choice) = id.strip_prefix("pause:") {
+                pause_notifications(app, choice);
                 return;
             }
             if let Some(acct_id) = id.strip_prefix("acct:") {
@@ -240,10 +300,15 @@ fn rebuild_menu_now(app: &AppHandle) {
         return;
     };
 
+    let Ok(pause_item) = pause_menu(app) else {
+        return;
+    };
+
     let mut tail = builder
         .separator()
         .item(&accounts_item)
         .item(&settings)
+        .item(&pause_item)
         .item(&reload);
     if let Some(version) = crate::update_service::available_version() {
         let Ok(update_item) =

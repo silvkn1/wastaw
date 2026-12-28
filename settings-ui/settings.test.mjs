@@ -1139,9 +1139,10 @@ test("the listed shortcuts are the ones the code takes", async () => {
   assert.match(code("privacy.js"), /e\.code === "KeyP"/);
   assert.match(code("bridge.js"), /function accountKeyIndex/);
   assert.match(code("bridge.js"), /function zoomKeyAction/);
+  assert.match(readFileSync(new URL("./shell.js", import.meta.url), "utf8"), /e\.key==="F10"&&e\.shiftKey/);
   const p = await page();
   const listed = p.doc.querySelectorAll("#shortcuts code").map((k) => k.textContent);
-  for (const keys of ["Ctrl+Shift+K", "Ctrl+Shift+P", "Ctrl + +", "Ctrl+-", "Ctrl+0", "Ctrl+1…9", "Ctrl+F", "Esc"]) {
+  for (const keys of ["Ctrl+Shift+K", "Ctrl+Shift+P", "Ctrl + +", "Ctrl+-", "Ctrl+0", "Ctrl+1…9", "Shift+F10", "Ctrl+F", "Esc"]) {
     assert.ok(listed.includes(keys), keys);
   }
   assert.equal(p.$("shortcut_settings_row").hidden, true, "Cmd+, is macOS only");

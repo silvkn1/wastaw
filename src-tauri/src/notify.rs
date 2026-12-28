@@ -1616,6 +1616,21 @@ mod tests {
     }
 
     #[test]
+    fn a_pause_holds_notifications_like_quiet_hours_until_it_ends() {
+        let mut s = crate::settings::Settings {
+            notify_paused_until: crate::pause::now() + 600,
+            ..Default::default()
+        };
+        let held = |s: &crate::settings::Settings, source| {
+            suppression(s, true, false, false, source, None)
+        };
+        assert_eq!(held(&s, Source::Visual), Some("quiet_hours"));
+        assert_eq!(held(&s, Source::Test), None);
+        s.notify_paused_until = crate::pause::now() - 1;
+        assert_ne!(held(&s, Source::Visual), Some("quiet_hours"));
+    }
+
+    #[test]
     fn quiet_hours_hold_the_locked_notice() {
         use chrono::Timelike;
         let hour = chrono::Local::now().hour();

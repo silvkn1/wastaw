@@ -30,6 +30,7 @@ mod native_icon;
 mod notif_icon;
 mod notify;
 mod opener;
+mod pause;
 mod preview;
 mod proxy;
 mod reminders;
@@ -39,6 +40,7 @@ mod settings;
 #[cfg(all(windows, debug_assertions))]
 mod smoke;
 mod sound;
+mod tabmenu;
 mod theme;
 mod tint;
 mod tray;
@@ -235,6 +237,7 @@ pub fn run() {
             integration::detach_account,
             integration::attach_account,
             integration::reorder_accounts,
+            tabmenu::account_tab_menu,
             integration::notification_diagnostics,
             integration::test_notification,
             integration::set_activity_recording,
@@ -458,6 +461,7 @@ pub fn run() {
                 let _ = scenes.run_on_main_thread(move || {
                     modes::tick(&ui);
                     reminders::tick(&ui);
+                    tray::tick_pause(&ui);
                 });
             });
             // tao's content view must not re-interpret keys the webview left

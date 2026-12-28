@@ -252,14 +252,19 @@ pub async fn open_app_panel(
     } else {
         local(&window, &app)?;
     }
-    if crate::sessions::enabled() {
-        crate::sessions::open_panel(&app, Some(window.window().label()))
-            .map_err(|e| e.to_string())?;
-    } else {
-        crate::window::open_settings_window(&app);
-    }
     // The only section a page may ask for: where accounts are added.
-    if section.as_deref() == Some("accounts") {
+    let accounts = section.as_deref() == Some("accounts");
+    open_panel(&app, window.window().label(), accounts)
+}
+/// Settings over `parent`, or in its own window; `accounts` goes to that section.
+pub(crate) fn open_panel(app: &AppHandle, parent: &str, accounts: bool) -> Result<(), String> {
+    if crate::sessions::enabled() {
+        crate::sessions::open_panel(app, Some(parent)).map_err(|e| e.to_string())?;
+    } else {
+        crate::window::open_settings_window(app);
+    }
+    if accounts {
+        let app = app.clone();
         std::thread::spawn(move || show_accounts_section(&app));
     }
     Ok(())
@@ -320,11 +325,15 @@ pub async fn attach_account(window: Webview, app: AppHandle, id: String) -> Resu
 pub fn reorder_accounts(window: Webview, app: AppHandle, ids: Vec<String>) -> Result<(), String> {
     local(&window, &app)?;
     let _g = accounts::lock_mutations();
-    let mut f = accounts::load(&app);
-    accounts::reorder(&mut f, &ids)?;
-    accounts::save(&app, &f).map_err(|e| e.to_string())?;
-    broadcast(&app);
-    crate::tray::rebuild_menu(&app);
+    save_order(&app, &ids)
+}
+/// The caller holds `accounts::lock_mutations` and has checked the lock.
+pub(crate) fn save_order(app: &AppHandle, ids: &[String]) -> Result<(), String> {
+    let mut f = accounts::load(app);
+    accounts::reorder(&mut f, ids)?;
+    accounts::save(app, &f).map_err(|e| e.to_string())?;
+    broadcast(app);
+    crate::tray::rebuild_menu(app);
     Ok(())
 }
 #[derive(Serialize)]

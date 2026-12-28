@@ -21,6 +21,8 @@ class El {
   addEventListener(type, fn) { this.handlers[type] = fn; }
   focus() { this.doc.activeElement = this; }
   scrollIntoView() { this.doc.scrolledTo = this; }
+  getBoundingClientRect() { return this.rect || { left: 0, width: 0, bottom: 0 }; }
+  setPointerCapture(id) { this.captured = id; }
 }
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -37,11 +39,11 @@ async function shell({ list = LIST, open = async () => {} } = {}) {
   document.getElementById = (id) => (ids[id] ||= new El(document, id));
   const box = { document, console, list, lists: 0 };
   const invoke = (cmd, args) => {
-    calls.push(args === undefined ? [cmd] : [cmd, { ...args }]);
+    calls.push(args === undefined ? [cmd] : [cmd, JSON.parse(JSON.stringify(args))]);
     if (cmd === "list_accounts") { box.lists++; return Promise.resolve(box.list); }
     return cmd === "open_account" ? open() : Promise.resolve(null);
   };
-  Object.assign(box, { addEventListener() {}, window: box, __TAURI__: { core: { invoke } }, t: (s) => s });
+  Object.assign(box, { setTimeout, addEventListener() {}, window: box, __TAURI__: { core: { invoke } }, t: (s) => s });
   runInNewContext(read("./profiles.js"), box);
   runInNewContext(read("./shell.js"), box);
   await flush();
@@ -172,4 +174,76 @@ test("the tabs show only while the window says so, and replace the switcher", ()
   // The bar is as tall as the space sessions.rs keeps free for it.
   const height = +/const TOP_BAR: f64 = (\d+)\./.exec(read("../src-tauri/src/sessions.rs"))[1];
   assert.match(html, new RegExp(`header\\{height:${height}px;min-height:${height}px`));
+});
+
+// Three tabs, 100px each, from x=0.
+function placed(s) { s.tabs.children.forEach((b, i) => { b.rect = { left: i * 100, width: 100, bottom: 39 }; }); }
+function drag(s, id, from, to) {
+  const e = (clientX) => ({ target: s.tab(id), button: 0, pointerId: 1, clientX, preventDefault() {} });
+  s.tabs.handlers.pointerdown(e(from));
+  s.tabs.handlers.pointermove(e(to));
+  s.tabs.handlers.pointerup(e(to));
+}
+
+test("a right click on a tab asks for its menu there, and not for the page's", async () => {
+  const s = await shell();
+  await s.window.refresh("a");
+  let stopped = false;
+  s.tabs.handlers.contextmenu({ target: s.tab("b"), clientX: 120, clientY: 20, preventDefault() { stopped = true; } });
+  assert.ok(stopped);
+  assert.deepEqual(s.calls.at(-1), ["account_tab_menu", { id: "b", x: 120, y: 20 }]);
+  const before = s.calls.length;
+  s.tabs.handlers.contextmenu({ target: s.tabs, clientX: 1, clientY: 1, preventDefault() {} });
+  assert.equal(s.calls.length, before, "nothing between the tabs");
+});
+
+test("Shift+F10 and the menu key open the menu under the focused tab", async () => {
+  const s = await shell();
+  await s.window.refresh("a");
+  placed(s);
+  s.tab("b").focus();
+  for (const key of [{ key: "F10", shiftKey: true }, { key: "ContextMenu" }]) {
+    let stopped = false;
+    s.tabs.onkeydown({ ...key, preventDefault() { stopped = true; } });
+    assert.ok(stopped);
+    assert.deepEqual(s.calls.at(-1), ["account_tab_menu", { id: "b", x: 100, y: 39 }]);
+  }
+  const before = s.calls.length;
+  // Windows also sends the key's own contextmenu event: one menu, not two.
+  s.tabs.handlers.contextmenu({ target: s.tab("b"), clientX: 150, clientY: 20, preventDefault() {} });
+  s.tabs.onkeydown({ key: "F10", preventDefault() {} });
+  assert.equal(s.calls.length, before);
+});
+
+test("dragging a tab past another saves the new order and opens nothing", async () => {
+  const s = await shell();
+  await s.window.refresh("a");
+  placed(s);
+  drag(s, "a", 50, 180);
+  assert.deepEqual(s.calls.at(-1), ["reorder_accounts", { ids: ["b", "a", "c"] }]);
+  s.tab("a").onclick();
+  assert.equal(s.calls.at(-1)[0], "reorder_accounts", "the click that ends a drag is not a choice");
+  await flush();
+  s.tab("b").onclick();
+  assert.deepEqual(s.calls.at(-1), ["open_account", { id: "b" }]);
+});
+
+test("right to left, a drag counts from the right", async () => {
+  const s = await shell();
+  await s.window.refresh("a");
+  s.document.documentElement.dir = "rtl";
+  s.tabs.children.forEach((b, i) => { b.rect = { left: (2 - i) * 100, width: 100, bottom: 39 }; });
+  drag(s, "a", 250, 20);
+  assert.deepEqual(s.calls.at(-1), ["reorder_accounts", { ids: ["b", "c", "a"] }]);
+});
+
+test("a shaky click is still a click, and a drag back to the start saves nothing", async () => {
+  const s = await shell();
+  await s.window.refresh("a");
+  placed(s);
+  drag(s, "b", 150, 153);
+  s.tab("b").onclick();
+  assert.deepEqual(s.calls.at(-1), ["open_account", { id: "b" }]);
+  drag(s, "b", 150, 130);
+  assert.ok(!s.calls.some((c) => c[0] === "reorder_accounts"));
 });

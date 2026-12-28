@@ -132,6 +132,8 @@ pub struct Settings {
     pub quiet_hours: bool,
     pub quiet_start: String,
     pub quiet_end: String,
+    /// "Pause notifications" from the tray: the Unix time it ends (0: not paused).
+    pub notify_paused_until: i64,
     /// While locked, say that a message arrived without saying anything about
     /// it. Off by default.
     pub notify_when_locked: bool,
@@ -199,6 +201,7 @@ impl Default for Settings {
             quiet_hours: false,
             quiet_start: "22:00".to_string(),
             quiet_end: "08:00".to_string(),
+            notify_paused_until: 0,
             notify_when_locked: false,
             block_capture: false,
             warn_sensitive: false,
@@ -367,9 +370,13 @@ pub fn in_quiet_window(start: u32, end: u32, now: u32) -> bool {
     }
 }
 
-/// True while Do Not Disturb is on and the local time is inside its window.
+/// True while notifications are paused from the tray, or while Do Not Disturb
+/// is on and the local time is inside its window.
 pub fn quiet_now(s: &Settings) -> bool {
     use chrono::Timelike;
+    if crate::pause::paused(s.notify_paused_until, crate::pause::now()) {
+        return true;
+    }
     let (Some(start), Some(end)) = (parse_hhmm(&s.quiet_start), parse_hhmm(&s.quiet_end)) else {
         return false;
     };

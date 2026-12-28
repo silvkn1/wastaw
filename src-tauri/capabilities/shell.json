@@ -1,6 +1,6 @@
 {
   "identifier": "shell-local",
-  "description": "Local recovery controls only; no password or account mutation permissions.",
+  "description": "Local recovery controls, the tab order and the native tab menu; no password permissions.",
   "webviews": [
     "shell-*"
   ],
@@ -8,6 +8,8 @@
     "allow-list-accounts",
     "allow-open-account",
     "allow-open-app-panel",
-    "allow-close-app-panel"
+    "allow-close-app-panel",
+    "allow-account-tab-menu",
+    "allow-reorder-accounts"
   ]
 }

@@ -240,6 +240,44 @@ fn bridge_commands_are_refused_from_any_other_site() {
 }
 
 #[test]
+fn the_tab_bar_reaches_its_menu_and_order_but_no_account_changes() {
+    let app = app();
+    let local = "tauri://localhost/";
+    for cmd in [
+        "list_accounts",
+        "open_account",
+        "open_app_panel",
+        "close_app_panel",
+        "account_tab_menu",
+        "reorder_accounts",
+    ] {
+        assert!(
+            allowed(&app, "shell-main", local, cmd),
+            "the tab bar must be allowed {cmd}"
+        );
+    }
+    for cmd in [
+        "remove_account",
+        "rename_account",
+        "set_account_color",
+        "set_account_notifications",
+        "detach_account",
+        "set_settings",
+    ] {
+        assert!(
+            !allowed(&app, "shell-main", local, cmd),
+            "the tab bar must not reach {cmd}"
+        );
+    }
+    for cmd in ["account_tab_menu", "reorder_accounts"] {
+        assert!(
+            !allowed(&app, "wa-default", PAGE, cmd),
+            "the page must not reach {cmd}"
+        );
+    }
+}
+
+#[test]
 fn local_windows_keep_exactly_their_own_commands() {
     let app = app();
     let local = "tauri://localhost/";

@@ -21,7 +21,7 @@ function fillTab(b,a,reachable){
   if(a.detached)b.dataset.detached="";else delete b.dataset.detached;
   b.title=a.name+(where?" · "+where:"");
   b.setAttribute("aria-label",a.name+(a.count?" · "+a.unread+" "+t("conversas não lidas"):"")+(where?" · "+where:""));
-  b.onclick=()=>choose(a);
+  b.onclick=()=>{if(dragged){dragged=false;return;}choose(a);};
   return b;
 }
 function newTab(id){
@@ -54,8 +54,43 @@ function choose(a){
   if(!a.detached&&a.id!==activeId){activeId=a.id;drawTabs();}
   invoke("open_account",{id:a.id}).catch(()=>{if(activeId===a.id)activeId=before;drawTabs();refresh();});
 }
+// The tab menu is a native one (see tabmenu.rs): the bar is too low for one here.
+const tabOf=node=>[...tabs.children].find(b=>b===node||b.contains(node));
+function tabMenu(b,x,y){invoke("account_tab_menu",{id:b.dataset.id,x,y}).catch(()=>{});}
+// The menu keys are handled on keydown (not every system has them); Windows may
+// send a contextmenu event for the same press, which must not open a second menu.
+let keyed=0;
+tabs.addEventListener("contextmenu",e=>{const b=tabOf(e.target);if(!b)return;e.preventDefault();if(Date.now()-keyed>500)tabMenu(b,e.clientX,e.clientY);});
+// Drag a tab to reorder. Pointer events: the webview's own drag and drop is taken
+// by the file drop handler on Windows.
+let drag=null,dragged=false;
+tabs.addEventListener("pointerdown",e=>{
+  dragged=false;
+  const b=tabOf(e.target);drag=b&&e.button===0?{b,x:e.clientX,moving:false}:null;
+});
+tabs.addEventListener("pointermove",e=>{
+  if(!drag||drag.moving||Math.abs(e.clientX-drag.x)<8)return;
+  // Captured only now, so that a plain click stays a click.
+  drag.moving=true;drag.b.setPointerCapture(e.pointerId);drag.b.dataset.dragging="";
+});
+tabs.addEventListener("pointercancel",()=>{if(drag)delete drag.b.dataset.dragging;drag=null;});
+tabs.addEventListener("pointerup",e=>{
+  const done=drag;drag=null;
+  if(!done||!done.moving)return;
+  delete done.b.dataset.dragging;
+  // The click that may follow this release chooses nothing.
+  dragged=true;setTimeout(()=>{dragged=false;},0);
+  const all=[...tabs.children],others=all.filter(b=>b!==done.b),rtl=document.documentElement.dir==="rtl";
+  const at=others.filter(b=>{const r=b.getBoundingClientRect(),mid=r.left+r.width/2;return rtl?mid>e.clientX:mid<e.clientX;}).length;
+  const ids=others.map(b=>b.dataset.id);ids.splice(at,0,done.b.dataset.id);
+  if(ids.some((id,i)=>id!==all[i].dataset.id))invoke("reorder_accounts",{ids}).catch(()=>refresh());
+});
 tabs.onkeydown=e=>{
   const all=[...tabs.children],at=all.indexOf(document.activeElement);if(at<0)return;
+  if(e.key==="ContextMenu"||e.key==="F10"&&e.shiftKey){
+    e.preventDefault();keyed=Date.now();
+    const r=all[at].getBoundingClientRect();tabMenu(all[at],r.left,r.bottom);return;
+  }
   const step=document.dir==="rtl"||document.documentElement.dir==="rtl"?-1:1;
   const to={ArrowRight:at+step,ArrowLeft:at-step,Home:0,End:all.length-1}[e.key];if(to===undefined)return;
   e.preventDefault();

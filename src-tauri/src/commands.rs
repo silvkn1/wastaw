@@ -306,8 +306,10 @@ pub fn set_settings(
             }
         }
     }
-    // The icon is only switched through choose_app_icon / reset_app_icon.
+    // The icon is only switched through choose_app_icon / reset_app_icon, and
+    // the pause only from the tray.
     settings.custom_icon = stored.custom_icon;
+    settings.notify_paused_until = stored.notify_paused_until;
     // main.js tells a refused proxy from other failures by this prefix.
     crate::proxy::validate(&mut settings).map_err(|e| format!("proxy: {e}"))?;
     crate::settings::save(&app, &settings).map_err(|e| e.to_string())?;
@@ -471,8 +473,9 @@ fn merge_backup(
         );
     }
     let mut settings = sanitize_backup_settings(backup.settings, &mut warnings).sanitized();
-    // Machine-specific: keep this computer's icon and download folder.
+    // Machine-specific: keep this computer's icon, download folder and pause.
     settings.custom_icon = stored.custom_icon;
+    settings.notify_paused_until = stored.notify_paused_until;
     settings.download_dir = stored.download_dir.clone();
     settings.notification_sound_file = stored.notification_sound_file.clone();
     let mut list = backup.accounts;
@@ -1225,13 +1228,22 @@ pub async fn set_account_color(
         return Err("forbidden".into());
     }
     lock::require_unlocked(&app)?;
+    change_account_color(&app, &id, color.as_deref())
+}
+
+/// Shared by Settings and the tab menu; the caller has checked the lock.
+pub(crate) fn change_account_color(
+    app: &tauri::AppHandle,
+    id: &str,
+    color: Option<&str>,
+) -> Result<(), String> {
     let _guard = accounts::lock_mutations();
-    let mut f = accounts::load(&app);
-    accounts::set_color(&mut f, &id, color.as_deref())?;
-    accounts::save(&app, &f).map_err(|e| e.to_string())?;
+    let mut f = accounts::load(app);
+    accounts::set_color(&mut f, id, color)?;
+    accounts::save(app, &f).map_err(|e| e.to_string())?;
     let ui = app.clone();
     let _ = app.run_on_main_thread(move || crate::sessions::refresh_titles(&ui));
-    crate::integration::broadcast(&app);
+    crate::integration::broadcast(app);
     Ok(())
 }
 
@@ -1456,12 +1468,21 @@ pub async fn set_account_notifications(
         return Err("forbidden".into());
     }
     lock::require_unlocked(&app)?;
+    change_account_notifications(&app, &id, on)
+}
+
+/// Shared by Settings and the tab menu; the caller has checked the lock.
+pub(crate) fn change_account_notifications(
+    app: &tauri::AppHandle,
+    id: &str,
+    on: bool,
+) -> Result<(), String> {
     let _guard = accounts::lock_mutations();
-    let mut f = accounts::load(&app);
-    accounts::set_notifications(&mut f, &id, on)?;
-    accounts::save(&app, &f).map_err(|e| e.to_string())?;
-    crate::window::apply_notification_sound(&app, &crate::settings::load(&app));
-    crate::integration::broadcast(&app);
+    let mut f = accounts::load(app);
+    accounts::set_notifications(&mut f, id, on)?;
+    accounts::save(app, &f).map_err(|e| e.to_string())?;
+    crate::window::apply_notification_sound(app, &crate::settings::load(app));
+    crate::integration::broadcast(app);
     Ok(())
 }
 
