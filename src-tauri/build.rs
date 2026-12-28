@@ -76,6 +76,8 @@ fn main() {
             "get_issues",
             "open_issue",
             "open_new_issue",
+            "tutorial_pending",
+            "tutorial_done",
             // settings window and lock screen
             "get_lock_status",
             // lock screen

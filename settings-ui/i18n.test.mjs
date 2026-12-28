@@ -56,7 +56,7 @@ check("every static string in the HTML pages has an English entry", () => {
 
 check("every t(\"…\") literal in the scripts has an English entry", () => {
   const missing = [];
-  for (const f of ["main.js", "search.js", "panel.js", "scenes.js", "lock.js", "shell.js", "dialog.js", "hotkey.js", "updates.js"]) {
+  for (const f of ["main.js", "search.js", "panel.js", "scenes.js", "lock.js", "shell.js", "dialog.js", "hotkey.js", "updates.js", "tutorial.js"]) {
     for (const m of read(f).matchAll(/\bt\(\s*(["'])((?:\\.|(?!\1).)*)\1/g)) {
       const s = norm(m[2].replace(/\\(.)/g, "$1"));
       if (!(s in EN)) missing.push(`${f}: ${s}`);
@@ -69,7 +69,7 @@ check("strings assigned to the page by the scripts have an English entry", () =>
   // textContent = "…" / Dlg.*("…", {title: "…", okLabel: "…"}) literals.
   const missing = [];
   const re = /(?:textContent\s*=\s*|title\s*:\s*|okLabel\s*:\s*|requiredMessage\s*:\s*|Dlg\.(?:alert|confirm|prompt)\(\s*)(["'])((?:\\.|(?!\1).)*[A-Za-zÀ-ú](?:\\.|(?!\1).)*)\1/g;
-  for (const f of ["main.js", "search.js", "lock.js", "panel.js", "scenes.js", "updates.js"]) {
+  for (const f of ["main.js", "search.js", "lock.js", "panel.js", "scenes.js", "updates.js", "tutorial.js"]) {
     for (const m of read(f).matchAll(re)) {
       const s = norm(m[2].replace(/\\(.)/g, "$1"));
       if (!/[À-ú]|\s/.test(s) && !(s in EN)) {
@@ -168,6 +168,32 @@ check("every static string of the settings page exists in every language", () =>
     for (const s of visibleTexts(read("index.html"))) if (s in EN && !SAME.has(s) && !(s in table)) missing.push(`${name}: ${s}`);
   }
   assert.deepEqual(missing, []);
+});
+
+check("the tutorial, what is new and the shortcut list exist in every language", () => {
+  const html = read("index.html");
+  const used = new Set(["{0} de {1}"]);
+  for (const id of ["tutorial", "news", "shortcuts"]) {
+    const start = html.indexOf(`<dialog class="sheet" id="${id}"`);
+    assert.ok(start > 0, id);
+    visibleTexts(html.slice(start, html.indexOf("</dialog>", start))).forEach((s) => used.add(s));
+  }
+  assert.ok(used.size > 40, String(used.size));
+  const missing = [];
+  for (const [name, table] of [["en", EN], ["es", I18n.ES], ["ar", I18n.AR], ["id", I18n.ID], ["tr", I18n.TR]]) {
+    for (const s of used) if (!SAME.has(s) && !/^[\d\s+…←→-]*$/.test(s) && !(s in table)) missing.push(`${name}: ${s}`);
+  }
+  assert.deepEqual(missing, []);
+});
+
+check("the animation card says what the plan promises in Indonesian", () => {
+  const card = "A animação é só um efeito visual. O Wastaw não guarda nem envia o conteúdo das mensagens para lugar nenhum. Dá para desligar em Configurações → Aparência e depois reabrir o app. Sem vínculo com a Apple.";
+  assert.equal(I18n.ID[card], "Animasi ini hanya efek tampilan. Isi pesan tidak disimpan atau dikirim ke mana pun oleh Wastaw. Bisa dimatikan di Pengaturan → Tampilan, lalu mulai ulang. Tidak berafiliasi dengan Apple.");
+  assert.equal(I18n.ID["Envie mensagens com animação no estilo do iOS"], "Kirim pesan dengan animasi ala iOS");
+  assert.equal(I18n.ID["Começar a usar"], "Mulai pakai");
+  assert.equal(I18n.ID["Ver tutorial"], "Lihat tutorial");
+  assert.equal(I18n.ID["O que há de novo"], "Yang baru");
+  assert.equal(I18n.ID["Atalhos do teclado"], "Pintasan keyboard");
 });
 
 check("only Arabic is right to left", () => {

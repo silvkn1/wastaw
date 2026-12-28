@@ -263,3 +263,31 @@ input[type=time] { border: 1px solid var(--border); border-radius: 8px; padding:
 .account-color::-webkit-color-swatch { border: 0; border-radius: 50%; }
 .account-color.unset { border: 2px dashed var(--switch-off); }
 .account-color.unset::-webkit-color-swatch { opacity: 0; }
+
+/* Tutorial, what is new and the shortcut list (tutorial.js). */
+.sheet { width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; overflow-wrap: anywhere; padding: 24px; border: 1px solid var(--border); border-radius: 18px; background: var(--card); color: var(--fg); line-height: 1.5; }
+.sheet::backdrop { background: #000a; }
+.sheet h2 { font-size: 20px; margin: 0 0 12px; }
+.sheet h3 { font-size: 13px; margin: 16px 0 6px; color: var(--dim); }
+.sheet p { margin: 0 0 10px; }
+.sheet ul { margin: 0; padding-inline-start: 20px; }
+.sheet code { font: 13px ui-monospace, Menlo, Consolas, monospace; background: var(--hover); padding: 2px 6px; border-radius: 6px; direction: ltr; unicode-bidi: isolate; }
+.sheet dl { margin: 0; }
+.key-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.key-row dd { margin: 0; }
+.keys { text-align: center; }
+.sheet-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 18px; }
+.tour-step { margin-inline-start: auto; margin-inline-end: auto; font-size: 13px; color: var(--dim); }
+.sheet .tints { margin-bottom: 14px; }
+/* A made-up chat: the sent bubble rises from the composer, again and again. */
+.tour-demo { display: flex; flex-direction: column; gap: 8px; height: 150px; justify-content: flex-end; margin-bottom: 12px; padding: 12px; border-radius: 12px; background: var(--panel); overflow: hidden; }
+.tour-bubble { max-width: 80%; padding: 8px 12px; border-radius: 16px; }
+.tour-bubble.theirs { align-self: flex-start; background: var(--card); }
+.tour-bubble.mine { align-self: flex-end; background: var(--green); color: var(--on-green); animation: tour-send 3s cubic-bezier(.2, .9, .3, 1.2) infinite; }
+.tour-composer { height: 28px; flex: none; border-radius: 14px; background: var(--card); border: 1px solid var(--border); }
+@keyframes tour-send {
+  0% { opacity: 0; transform: translateY(40px) scale(.6); }
+  25%, 85% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .tour-demo * { animation: none; } }

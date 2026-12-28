@@ -77,6 +77,8 @@ const SETTINGS_COMMANDS: &[&str] = &[
     "clear_account_download_dir",
     "list_reminders",
     "delete_reminder",
+    "tutorial_pending",
+    "tutorial_done",
 ];
 /// Commands only the lock screen may use.
 const LOCK_COMMANDS: &[&str] = &[

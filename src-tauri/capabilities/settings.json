@@ -45,6 +45,8 @@
     "allow-get-issues",
     "allow-open-issue",
     "allow-open-new-issue",
+    "allow-tutorial-pending",
+    "allow-tutorial-done",
     "allow-open-app-panel",
     "allow-close-app-panel",
     "allow-detach-account",

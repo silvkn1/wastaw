@@ -42,6 +42,7 @@ mod sound;
 mod theme;
 mod tint;
 mod tray;
+mod tutorial;
 mod ui_health;
 mod unread;
 mod update_service;
@@ -229,6 +230,8 @@ pub fn run() {
             integration::report_message_signal,
             integration::open_app_panel,
             integration::close_app_panel,
+            tutorial::tutorial_pending,
+            tutorial::tutorial_done,
             integration::detach_account,
             integration::attach_account,
             integration::reorder_accounts,
@@ -331,6 +334,18 @@ pub fn run() {
             // A reset only runs while no WebViews hold the session stores open.
             // Failure aborts startup before reading accounts or creating a view.
             applock::complete_pending_reset(handle).map_err(std::io::Error::other)?;
+            // New users get the tutorial. Before anything is saved or any
+            // webview exists, which is what an earlier run leaves behind.
+            if !smoke_mode {
+                if let (Ok(config), Ok(local)) = (
+                    handle.path().app_config_dir(),
+                    handle.path().app_local_data_dir(),
+                ) {
+                    if tutorial::note_first_run(&config, &local).is_err() {
+                        dlog::log("startup: tutorial marker not written");
+                    }
+                }
+            }
             i18n::set(i18n::Lang::from_code(&s.language));
             if smoke_mode {
                 s.start_minimized = true;
@@ -457,7 +472,14 @@ pub fn run() {
             // Let setup return before accessing tray/window APIs again. This
             // avoids waiting on the Windows UI loop while it is being created.
             let startup_handle = handle.clone();
-            let open_settings = !start_hidden && args.iter().any(|a| a == "--settings");
+            // The tutorial is a dialog of Settings. A hidden or locked start
+            // leaves it for the next time Settings is shown.
+            let tutorial = handle
+                .path()
+                .app_config_dir()
+                .is_ok_and(|dir| tutorial::pending(&dir));
+            let open_settings =
+                !start_hidden && (tutorial || args.iter().any(|a| a == "--settings"));
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_millis(100));
                 let ui_handle = startup_handle.clone();

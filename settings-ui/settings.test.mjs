@@ -180,6 +180,14 @@ class Element {
   }
   focus() { this.doc.activeElement = this; }
   select() {}
+  // <dialog>, as far as the page uses it.
+  get open() { return this.hasAttribute("open"); }
+  showModal() { this.setAttribute("open", ""); }
+  close() {
+    if (!this.open) return;
+    this.removeAttribute("open");
+    this.dispatchEvent(new Ev("close"));
+  }
   // Like a browser: leaving a field whose value was typed fires `change`.
   blur() {
     if (this.doc.activeElement !== this) return;
@@ -251,7 +259,7 @@ const STORED = {
 };
 const VIEW = { platform: "windows", menubar_supported: false, proxy_supported: true, single_window_supported: false, single_window_active: true, accounts_supported: true, restart_needed: false };
 
-async function page({ stored = {}, view = {}, fail, gate, hash = "", translate, locked = false, answer = false, failLoad, refuseProxy } = {}) {
+async function page({ stored = {}, view = {}, fail, gate, hash = "", translate, locked = false, answer = false, failLoad, refuseProxy, tutorial = false, platform = "Win32" } = {}) {
   const doc = parse(html);
   const state = { stored: { ...plain(STORED), ...stored }, view: { ...VIEW, ...view }, fail, gate, failLoad, refuseProxy };
   const calls = [], timers = [], confirms = [], observers = [], winListeners = {};
@@ -274,13 +282,14 @@ async function page({ stored = {}, view = {}, fail, gate, hash = "", translate, 
     if (cmd === "list_accounts") return [];
     if (cmd === "get_lock_status") return { enabled: locked, biometric_available: false, biometric_label: "", idle_secs: 0 };
     if (cmd === "list_reminders") return [];
+    if (cmd === "tutorial_pending") return tutorial;
     if (cmd === "notification_diagnostics") return { accounts: [], adapters: {}, recent: [], native: {}, recording: true };
     return null;
   };
   let lang = "pt-BR";
   const ctx = {
     document: doc, Event: Ev, AbortController,
-    navigator: { platform: "Win32", userAgent: "Windows" },
+    navigator: { platform, userAgent: platform },
     location: { hash }, history: { replaceState() {} },
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
     clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
@@ -295,7 +304,7 @@ async function page({ stored = {}, view = {}, fail, gate, hash = "", translate, 
   };
   ctx.window = ctx;
   vm.createContext(ctx);
-  for (const file of ["hotkey.js", "main.js", "scenes.js", "search.js", "panel.js"]) vm.runInContext(read("./" + file), ctx);
+  for (const file of ["hotkey.js", "main.js", "scenes.js", "search.js", "panel.js", "tutorial.js"]) vm.runInContext(read("./" + file), ctx);
   if (translate) {
     // What i18n.js does to the text nodes of the real page.
     const walk = (el) => el.childNodes.forEach((n) => {
@@ -1011,4 +1020,152 @@ test("the new style rules keep their promises", () => {
   assert.match(css, /\[data-off\][^{]*\{[^}]*display:\s*none !important/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
   assert.match(css, /\.restart-bar[^{]*\{[^}]*background:\s*var\(--fg\)/);
+});
+
+// --- Tutorial, what is new and the shortcut list ------------------------------
+const cardsOf = (p) => p.doc.querySelectorAll("#tutorial .tour-card");
+const shownCard = (p) => cardsOf(p).findIndex((card) => !card.hidden) + 1;
+const asked = (p, cmd) => p.calls.filter((c) => c[0] === cmd).length;
+
+test("the tutorial opens by itself only while it is pending", async () => {
+  const old = await page();
+  assert.equal(old.$("tutorial").open, false);
+  assert.equal(asked(old, "tutorial_done"), 0);
+  const fresh = await page({ tutorial: true });
+  assert.equal(fresh.$("tutorial").open, true);
+  assert.equal(cardsOf(fresh).length, 6);
+  assert.equal(shownCard(fresh), 1);
+  assert.equal(asked(fresh, "tutorial_done"), 0, "not marked before it is closed");
+});
+
+test("six cards: next, back and the last button", async () => {
+  const p = await page({ tutorial: true });
+  assert.equal(p.$("tour_prev").hidden, true);
+  assert.equal(p.$("tour_start").hidden, true);
+  assert.equal(p.doc.activeElement, p.$("tour_next"));
+  await p.click("tour_next");
+  assert.equal(shownCard(p), 2);
+  assert.equal(p.$("tour_step").textContent, "2 de 6");
+  assert.equal(p.$("tutorial").getAttribute("aria-labelledby"), "tour_title_2");
+  await p.click("tour_prev");
+  assert.equal(shownCard(p), 1);
+  for (let i = 0; i < 5; i++) await p.click("tour_next");
+  assert.equal(shownCard(p), 6);
+  assert.equal(p.$("tour_next").hidden, true);
+  assert.equal(p.$("tour_skip").hidden, true);
+  assert.equal(p.$("tour_start").hidden, false);
+  assert.equal(p.doc.activeElement, p.$("tour_start"));
+  await p.click("tour_start");
+  assert.equal(p.$("tutorial").open, false);
+  assert.equal(asked(p, "tutorial_done"), 1);
+  assert.ok(p.closed(), "a new user lands on the chat");
+});
+
+test("skipping the automatic tutorial marks it done once", async () => {
+  const p = await page({ tutorial: true });
+  await p.click("tour_skip");
+  assert.equal(p.$("tutorial").open, false);
+  assert.equal(asked(p, "tutorial_done"), 1);
+  assert.ok(p.closed());
+});
+
+test("opened again from About it starts at the first card and stays in Settings", async () => {
+  const p = await page();
+  await p.click("show_tutorial");
+  assert.equal(p.$("tutorial").open, true);
+  assert.equal(shownCard(p), 1);
+  await p.click("tour_next");
+  await p.click("tour_skip");
+  assert.equal(asked(p, "tutorial_done"), 0);
+  assert.ok(!p.closed());
+  await p.click("show_tutorial");
+  assert.equal(shownCard(p), 1);
+});
+
+test("Escape on the tutorial does not also leave Settings", async () => {
+  const p = await page();
+  await p.click("show_tutorial");
+  await p.key("Escape");
+  assert.ok(!p.closed());
+});
+
+test("the last card changes the colour and style through the settings controls", async () => {
+  const p = await page({ stored: { tint: "purple" }, tutorial: true });
+  for (let i = 0; i < 5; i++) await p.click("tour_next");
+  const dot = (name, value) => p.doc.querySelector(`input[name="${name}"][value="${value}"]`);
+  assert.equal(dot("tour_tint", "purple").checked, true);
+  assert.equal(p.sent().length, 0, "showing the card saves nothing");
+  dot("tour_tint", "blue").checked = true;
+  dot("tour_tint", "blue").dispatchEvent(new Ev("change", { bubbles: true }));
+  await flush();
+  assert.equal(dot("tint", "blue").checked, true);
+  assert.equal(p.sent().at(-1).tint, "blue");
+  const glass = p.doc.querySelector('button[data-tour-glass="on"]');
+  glass.click();
+  await flush();
+  assert.equal(p.sent().at(-1).glass, true);
+  assert.equal(glass.getAttribute("aria-pressed"), "true");
+});
+
+test("About offers the tutorial, what is new and the shortcuts", async () => {
+  const p = await page();
+  for (const id of ["show_tutorial", "show_news", "show_shortcuts"]) {
+    assert.ok(p.$("sec-atualizacoes").contains(p.$(id)), id);
+  }
+  assert.equal(p.$("news").open, false, "what is new never opens by itself");
+  await p.click("show_news");
+  assert.equal(p.$("news").open, true);
+  await p.click("news_close");
+  assert.equal(p.$("news").open, false);
+});
+
+test("the shortcut list shows the user's own global shortcuts", async () => {
+  const p = await page({ stored: { hotkey: "CmdOrCtrl+Alt+J", blur_hotkey_enabled: false } });
+  await p.click("show_shortcuts");
+  assert.equal(p.$("shortcuts").open, true);
+  assert.equal(p.$("key_toggle").textContent, "Ctrl+Alt+J");
+  assert.equal(p.$("key_toggle_row").hidden, false);
+  assert.equal(p.$("key_blur_row").hidden, true, "switched off, so not listed");
+  await p.click("shortcuts_close");
+  const none = await page({ stored: { hotkey_enabled: false } });
+  await none.click("show_shortcuts");
+  assert.equal(none.$("key_global").hidden, true);
+});
+
+// The keys as the page code takes them, so the list cannot drift from it.
+test("the listed shortcuts are the ones the code takes", async () => {
+  const code = (f) => read("../src-tauri/resources/" + f);
+  assert.match(code("palette.js"), /\(e\.ctrlKey \|\| e\.metaKey\) && e\.shiftKey && !e\.altKey && e\.code === "KeyK"/);
+  assert.match(code("privacy.js"), /e\.code === "KeyP"/);
+  assert.match(code("bridge.js"), /function accountKeyIndex/);
+  assert.match(code("bridge.js"), /function zoomKeyAction/);
+  const p = await page();
+  const listed = p.doc.querySelectorAll("#shortcuts code").map((k) => k.textContent);
+  for (const keys of ["Ctrl+Shift+K", "Ctrl+Shift+P", "Ctrl + +", "Ctrl+-", "Ctrl+0", "Ctrl+1…9", "Ctrl+F", "Esc"]) {
+    assert.ok(listed.includes(keys), keys);
+  }
+  assert.equal(p.$("shortcut_settings_row").hidden, true, "Cmd+, is macOS only");
+});
+
+test("on macOS the keys say Command", async () => {
+  const p = await page({ platform: "MacIntel", view: { platform: "macos" }, stored: { hotkey: "CmdOrCtrl+Shift+W" } });
+  await p.click("show_shortcuts");
+  assert.equal(p.$("key_toggle").textContent, "⌘+Shift+W");
+  assert.ok(p.doc.querySelectorAll("#shortcuts code").some((k) => k.textContent === "⌘+Shift+K"));
+  assert.ok(p.doc.querySelectorAll("#tutorial code").some((k) => k.textContent === "⌘+Shift+K"));
+  assert.equal(p.$("shortcut_settings_row").hidden, false);
+});
+
+test("the example animation moves only transform and opacity, and rests for reduced motion", () => {
+  const css = read("./style.css");
+  const frames = [...css.matchAll(/@keyframes tour-[\w-]+\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/g)];
+  assert.ok(frames.length > 0);
+  for (const [, body] of frames) {
+    for (const [, declarations] of body.matchAll(/\{([^{}]*)\}/g)) {
+      for (const property of declarations.split(";").map((d) => d.split(":")[0].trim()).filter(Boolean)) {
+        assert.ok(["transform", "opacity"].includes(property), property);
+      }
+    }
+  }
+  assert.match(css, /prefers-reduced-motion:\s*reduce\)\s*\{[^}]*\.tour-demo \*\s*\{\s*animation:\s*none/);
 });

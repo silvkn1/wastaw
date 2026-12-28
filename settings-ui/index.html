@@ -649,6 +649,24 @@
         <h2 class="group-title">Sobre</h2>
         <p class="group-lead">Não oficial, sem vínculo com WhatsApp ou Meta.</p>
       <div class="subgroup">
+        <h3>Ajuda</h3>
+        <div class="boxed-list">
+          <div class="row">
+            <span class="row-text"><span class="row-title">Tutorial</span>
+              <span class="row-subtitle">Seis cartões sobre o que o Wastaw faz.</span></span>
+            <button type="button" id="show_tutorial" class="secondary">Ver tutorial</button>
+          </div>
+          <div class="row">
+            <span class="row-text"><span class="row-title">O que há de novo</span></span>
+            <button type="button" id="show_news" class="secondary" aria-label="O que há de novo">Abrir</button>
+          </div>
+          <div class="row">
+            <span class="row-text"><span class="row-title">Atalhos do teclado</span></span>
+            <button type="button" id="show_shortcuts" class="secondary" aria-label="Atalhos do teclado">Abrir</button>
+          </div>
+        </div>
+      </div>
+      <div class="subgroup">
         <h3>Atualizações</h3>
         <div class="boxed-list">
           <label class="row">
@@ -714,6 +732,114 @@
     </div>
     </div></div>
 
+    <dialog class="sheet" id="tutorial" aria-labelledby="tour_title_1">
+      <section class="tour-card">
+        <h2 id="tour_title_1">Boas-vindas ao Wastaw</h2>
+        <p>Não oficial, sem vínculo com WhatsApp ou Meta.</p>
+        <p>Para conectar sua conta, leia o QR code do WhatsApp Web com o celular, em Aparelhos conectados.</p>
+      </section>
+      <section class="tour-card" hidden>
+        <h2 id="tour_title_2">Envie mensagens com animação no estilo do iOS</h2>
+        <div class="tour-demo" aria-hidden="true">
+          <span class="tour-bubble theirs">Vamos amanhã?</span>
+          <span class="tour-bubble mine">Combinado!</span>
+          <span class="tour-composer"></span>
+        </div>
+        <p>A animação é só um efeito visual. O Wastaw não guarda nem envia o conteúdo das mensagens para lugar nenhum. Dá para desligar em Configurações → Aparência e depois reabrir o app. Sem vínculo com a Apple.</p>
+      </section>
+      <section class="tour-card" hidden>
+        <h2 id="tour_title_3">Contas e abas</h2>
+        <p>Adicione outras contas em Configurações → Contas. Com duas ou mais, elas aparecem como abas no topo da janela.</p>
+        <p>Para trocar de conta pelo teclado, numa janela do WhatsApp:</p>
+        <p class="keys"><code>Ctrl+1…9</code></p>
+        <p class="group-note">No Linux e no macOS, as abas precisam do modo de uma só janela.</p>
+      </section>
+      <section class="tour-card" hidden>
+        <h2 id="tour_title_4">Privacidade: desfoque e bloqueio</h2>
+        <p>Para escolher o que fica desfocado, pressione numa janela do WhatsApp:</p>
+        <p class="keys"><code>Ctrl+Shift+P</code></p>
+        <p>Para proteger o app com senha, ative o bloqueio em Configurações → Privacidade e bloqueio.</p>
+      </section>
+      <section class="tour-card" hidden>
+        <h2 id="tour_title_5">Paleta rápida</h2>
+        <p>Numa janela do WhatsApp, pressione:</p>
+        <p class="keys"><code>Ctrl+Shift+K</code></p>
+        <p>Busque respostas salvas, troque de conta ou de ambiente e crie lembretes. O Wastaw nunca envia a mensagem por você.</p>
+      </section>
+      <section class="tour-card" hidden>
+        <h2 id="tour_title_6">Deixe com a sua cara</h2>
+        <p>Cor do tema</p>
+        <div class="tints" role="radiogroup" aria-label="Cor do tema">
+          <input type="radio" name="tour_tint" class="tint-dot" value="green" aria-label="Verde" title="Verde">
+          <input type="radio" name="tour_tint" class="tint-dot" value="blue" aria-label="Azul" title="Azul">
+          <input type="radio" name="tour_tint" class="tint-dot" value="purple" aria-label="Roxo" title="Roxo">
+          <input type="radio" name="tour_tint" class="tint-dot" value="pink" aria-label="Rosa" title="Rosa">
+          <input type="radio" name="tour_tint" class="tint-dot" value="orange" aria-label="Laranja" title="Laranja">
+          <input type="radio" name="tour_tint" class="tint-dot" value="slate" aria-label="Cinza" title="Cinza">
+        </div>
+        <p>Estilo</p>
+        <div class="choices choices-2" role="group" aria-label="Estilo">
+          <button type="button" class="choice choice-text" data-tour-glass="off" aria-pressed="false"><span class="choice-name">Normal</span><span class="choice-note">O mais leve</span></button>
+          <button type="button" class="choice choice-text" data-tour-glass="on" aria-pressed="false"><span class="choice-name">Vidro</span><span class="choice-note">Translúcido, com desfoque</span></button>
+        </div>
+      </section>
+      <div class="sheet-actions">
+        <button type="button" id="tour_skip" class="secondary">Pular</button>
+        <span id="tour_step" class="tour-step" aria-live="polite"></span>
+        <button type="button" id="tour_prev" class="secondary">Voltar</button>
+        <button type="button" id="tour_next">Próximo</button>
+        <button type="button" id="tour_start">Começar a usar</button>
+      </div>
+    </dialog>
+    <dialog class="sheet" id="news" aria-labelledby="news_title">
+      <h2 id="news_title">O que há de novo</h2>
+      <h3>Nesta atualização</h3>
+      <ul>
+        <li>Tutorial de boas-vindas, que pode ser visto de novo em Sobre.</li>
+        <li>Lista dos atalhos do teclado em Sobre.</li>
+      </ul>
+      <h3>Na versão 0.8.1</h3>
+      <ul>
+        <li>Contas em abas, com a contagem de conversas não lidas.</li>
+        <li>Configurações reorganizadas, com busca e salvamento automático.</li>
+        <li>Rolagem mais suave.</li>
+        <li>Cor para cada conta e cor do tema.</li>
+        <li>Ambientes, paleta rápida e lembretes de resposta.</li>
+        <li>Aviso de dados sensíveis e bloqueio de capturas de tela.</li>
+        <li>Estilo de vidro inspirado no Liquid Glass da Apple, sem vínculo com a Apple.</li>
+        <li>Pré-visualização de downloads (Windows e macOS) e pasta de downloads por conta.</li>
+      </ul>
+      <div class="sheet-actions"><button type="button" id="news_close">Fechar</button></div>
+    </dialog>
+    <dialog class="sheet" id="shortcuts" aria-labelledby="shortcuts_title">
+      <h2 id="shortcuts_title">Atalhos do teclado</h2>
+      <h3>Numa janela do WhatsApp</h3>
+      <dl>
+        <div class="key-row"><dt>Paleta rápida</dt><dd><code>Ctrl+Shift+K</code></dd></div>
+        <div class="key-row"><dt>Escolher o que é desfocado</dt><dd><code>Ctrl+Shift+P</code></dd></div>
+        <div class="key-row"><dt>Aumentar o zoom</dt><dd><code>Ctrl + +</code></dd></div>
+        <div class="key-row"><dt>Diminuir o zoom</dt><dd><code>Ctrl+-</code></dd></div>
+        <div class="key-row"><dt>Zoom padrão</dt><dd><code>Ctrl+0</code></dd></div>
+        <div class="key-row"><dt>Zoom com o mouse</dt><dd><code>Ctrl</code> <span>+ roda do mouse</span></dd></div>
+        <div class="key-row"><dt>Abrir a conta de 1 a 9 (com duas ou mais contas)</dt><dd><code>Ctrl+1…9</code></dd></div>
+        <div class="key-row"><dt>Nas abas de contas</dt><dd><code>←</code> <code>→</code> <code>Home</code> <code>End</code></dd></div>
+      </dl>
+      <h3>Em Configurações</h3>
+      <dl>
+        <div class="key-row"><dt>Buscar configurações</dt><dd><code>Ctrl+F</code></dd></div>
+        <div class="key-row"><dt>Limpar a busca ou voltar</dt><dd><code>Esc</code></dd></div>
+        <div class="key-row mac-only" id="shortcut_settings_row" hidden><dt>Abrir as Configurações</dt><dd><code>Ctrl+,</code></dd></div>
+      </dl>
+      <div id="key_global">
+      <h3>Em qualquer lugar</h3>
+      <dl>
+        <div class="key-row" id="key_toggle_row"><dt>Mostrar ou ocultar o Wastaw</dt><dd><code id="key_toggle"></code></dd></div>
+        <div class="key-row" id="key_blur_row"><dt>Ligar ou desligar o desfoque</dt><dd><code id="key_blur"></code></dd></div>
+      </dl>
+      </div>
+      <div class="sheet-actions"><button type="button" id="shortcuts_close">Fechar</button></div>
+    </dialog>
+
     <script src="dialog.js"></script>
     <script src="hotkey.js"></script>
     <script src="main.js"></script>
@@ -722,5 +848,6 @@
     <script src="panel.js"></script>
     <script src="notes.js"></script>
     <script src="updates.js"></script>
+    <script src="tutorial.js"></script>
   </body>
 </html>
