@@ -158,8 +158,8 @@
     trigger.id = "__whatrust_accounts";
     trigger.type = "button";
     trigger.textContent = "⇄";
-    trigger.title = L("Trocar conta do WhatsApp", "Switch WhatsApp account", "WhatsApp hesabını değiştir");
-    trigger.setAttribute("aria-label", L("Trocar conta do WhatsApp", "Switch WhatsApp account", "WhatsApp hesabını değiştir"));
+    trigger.title = L("Trocar conta do WhatsApp", "Switch WhatsApp account", "WhatsApp hesabını değiştir", "Ganti akun WhatsApp", "Cambiar de cuenta de WhatsApp", "تبديل حساب WhatsApp");
+    trigger.setAttribute("aria-label", L("Trocar conta do WhatsApp", "Switch WhatsApp account", "WhatsApp hesabını değiştir", "Ganti akun WhatsApp", "Cambiar de cuenta de WhatsApp", "تبديل حساب WhatsApp"));
     trigger.setAttribute("aria-haspopup", "dialog");
     trigger.setAttribute("aria-expanded", "false");
     trigger.style.cssText = "position:static;display:inline-flex;align-items:center;justify-content:center;flex:0 0 36px;align-self:center;width:36px;height:36px;margin-inline-start:8px;padding:0;border:1px solid #00806966;border-color:color-mix(in srgb,var(--wastaw-accent-light,#008069) 40%,transparent);border-radius:50%;background:#00806922;background:color-mix(in srgb,var(--wastaw-accent-light,#008069) 13.33%,transparent);color:inherit;font:600 24px system-ui;line-height:1;cursor:pointer;outline-offset:3px";
@@ -167,12 +167,12 @@
     if (oldDialog) oldDialog.remove();
     var dialog = document.createElement("dialog");
     dialog.id = "__whatrust_accounts_dialog";
-    dialog.setAttribute("aria-label", L("Contas do WhatsApp", "WhatsApp accounts", "WhatsApp hesapları"));
+    dialog.setAttribute("aria-label", L("Contas do WhatsApp", "WhatsApp accounts", "WhatsApp hesapları", "Akun WhatsApp", "Cuentas de WhatsApp", "حسابات WhatsApp"));
     dialog.style.cssText = "border:0;border-radius:14px;padding:16px;min-width:260px;max-width:90vw;box-shadow:0 8px 36px #0006;font:14px system-ui;color:#222";
-    var heading = document.createElement("h2"); heading.textContent = L("Contas do WhatsApp", "WhatsApp accounts", "WhatsApp hesapları");
+    var heading = document.createElement("h2"); heading.textContent = L("Contas do WhatsApp", "WhatsApp accounts", "WhatsApp hesapları", "Akun WhatsApp", "Cuentas de WhatsApp", "حسابات WhatsApp");
     heading.style.cssText = "font-size:16px;margin:0 0 10px";
     var list = document.createElement("div"); list.setAttribute("role", "list");
-    var close = document.createElement("button"); close.type = "button"; close.textContent = L("Fechar", "Close", "Kapat");
+    var close = document.createElement("button"); close.type = "button"; close.textContent = L("Fechar", "Close", "Kapat", "Tutup", "Cerrar", "إغلاق");
     close.style.cssText = "margin-top:12px;padding:7px 12px;border:0;border-radius:8px;cursor:pointer";
     close.addEventListener("click", function () { dialog.close(); trigger.focus(); });
     dialog.append(heading, list, close);
@@ -190,8 +190,8 @@
           var item = document.createElement("button"); item.type = "button";
           var row = document.createElement("div");
           row.setAttribute("role", "listitem");
-          item.textContent = String(account.name || "WhatsApp") + (account.unread > 0 ? "  ·  " + account.unread + L(" não lidas", " unread", " okunmamış") : "");
-          item.setAttribute("aria-label", String(account.name || "WhatsApp") + (account.unread > 0 ? ", " + account.unread + L(" não lidas", " unread", " okunmamış") : ""));
+          item.textContent = String(account.name || "WhatsApp") + (account.unread > 0 ? "  ·  " + account.unread + L(" não lidas", " unread", " okunmamış", " belum dibaca", " sin leer", " غير مقروءة") : "");
+          item.setAttribute("aria-label", String(account.name || "WhatsApp") + (account.unread > 0 ? ", " + account.unread + L(" não lidas", " unread", " okunmamış", " belum dibaca", " sin leer", " غير مقروءة") : ""));
           item.style.cssText = "display:block;width:100%;text-align:left;padding:10px;border:0;border-radius:8px;background:white;color:#222;cursor:pointer";
           item.addEventListener("click", function () { invoke("switch_account", { id: account.id }); dialog.close(); });
           row.appendChild(item);
@@ -952,7 +952,7 @@
       try { invoke("dlog", { msg: String(m).slice(0, 280) }); } catch (e) {}
     };
     drop.attachFailed = function () {
-      nativeNotify("Wastaw", L("Não foi possível anexar os arquivos. Use o botão de anexo (+) e tente novamente.", "Could not attach the files. Use the attach button (+) and try again.", "Dosyalar eklenemedi. Ekle (+) düğmesini kullanıp tekrar deneyin."));
+      nativeNotify("Wastaw", L("Não foi possível anexar os arquivos. Use o botão de anexo (+) e tente novamente.", "Could not attach the files. Use the attach button (+) and try again.", "Dosyalar eklenemedi. Ekle (+) düğmesini kullanıp tekrar deneyin.", "Berkas tidak dapat dilampirkan. Gunakan tombol lampiran (+) lalu coba lagi.", "No se pudieron adjuntar los archivos. Usa el botón de adjuntar (+) e inténtalo de nuevo.", "تعذّر إرفاق الملفات. استخدم زر الإرفاق (+) وحاول مرة أخرى."));
     };
     // Decode one base64 stanza to bytes. Modern WebKit (18.4+) has
     // Uint8Array.fromBase64 — ~10x faster than atob + a char loop on multi-MB

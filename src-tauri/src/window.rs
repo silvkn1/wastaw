@@ -261,6 +261,8 @@ macro_rules! account_webview {
             } else {
                 ""
             })
+            // Last: it asks the features above whether they still find their place.
+            .initialization_script(include_str!("../resources/health.js"))
             // Drag-and-drop is done by capturing the OS drop in Rust and streaming the file
             // into the page (see `register_drop_handler` + bridge.js `__whatrustDropFeed`).
             // We deliberately KEEP Tauri's drag-drop handler enabled (except on Windows, see

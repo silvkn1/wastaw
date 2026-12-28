@@ -4,7 +4,10 @@
   if (window.__whatrustPrivacy) return;
   var KEY = "whatrust.privacy.v2", STYLE_ID = "__whatrust_privacy_style";
   // Interface language, injected by Rust (window.__WR_LANG) before page load.
-  function L(pt, en, tr) { return window.__WR_LANG === "tr" && tr !== undefined ? tr : window.__WR_LANG === "en" ? en : pt; }
+  function L(pt, en, tr, id, es, ar) {
+    var own = { en: en, tr: tr, id: id, es: es, ar: ar }[window.__WR_LANG];
+    return own !== undefined ? own : pt;
+  }
 
   // Selectors are best-effort against WhatsApp Web's current DOM; adjust here.
   // WhatsApp dropped most data-testid hooks, so each group also lists the
@@ -13,13 +16,13 @@
   // Lenhardt maintains) and, for photos, the profile-picture CDN host.
   // The `data-wa-anim-*` ones are the copies send-animation.js puts in the air.
   var GROUPS = [
-    { id: "chat", label: function () { return L("Todas as mensagens da conversa", "All messages in chat", "Sohbetteki tüm mesajlar"); }, amt: true, sel: ["#main [data-id]", "[data-wa-anim-text]", "[data-wa-anim-content]", "div._amk4 > ._amk6", "div._amk4 ._am2s"] },
-    { id: "preview", label: function () { return L("Prévia das últimas mensagens", "Last message previews", "Son mesaj önizlemeleri"); }, amt: true, sel: ["#pane-side [data-testid='cell-frame-secondary']", "#pane-side [role='listitem'] div[role='gridcell']:nth-child(2) > div:nth-child(2)", "div._ak8k"] },
-    { id: "media", label: function () { return L("Prévia de mídia", "Media previews", "Medya önizlemeleri"); }, amt: true, sel: ["#main [data-id] img", "[data-wa-anim-ghost] img", "[data-wa-anim-ghost] video", "[data-wa-anim-ghost] [style*='background-image']", "#main [data-id] video", "#main [data-id] canvas", "#main [data-id] [style*='background-image']", "div._ahy5 > div", "div._ak4o", "div._aju3 ._agtn > div", "div.xz9dduz > div:first-child", "div._ajwt > div:first-child > div:nth-child(2) > div", "div._ak3i"] },
-    { id: "gallery", label: function () { return L("Galeria de mídia", "Media gallery", "Medya galerisi"); }, amt: true, sel: ["[data-animate-media-viewer] img", "[data-animate-media-viewer] video", "[role='dialog'] img", "[role='dialog'] video", "div._ajuf._ajuh._ajug > div", "div.x1conndi", "div.x4t2iug", "div._ak15 > ._ahwq"] },
-    { id: "input", label: function () { return L("Campo de texto", "Text input", "Metin girişi"); }, amt: false, sel: ["#main footer [contenteditable]", "[data-wa-anim-text]", "div._ak1l", "div._ak1r", "div._ajwt [contenteditable]"] },
-    { id: "avatars", label: function () { return L("Fotos de perfil", "Profile pictures", "Profil fotoğrafları"); }, amt: true, sel: ["#pane-side img", "#main header img", "#side header img", "img[src*='pps.whatsapp.net']", "[role='listitem'] ._ak8h", "[role='dialog'] ._ak8h", "div[role='button'][class=''] ._ak8h", "header > div[role='button']:first-child > div", "div._amk4 > div[role='button']", "div._ahz2", "div._ak4m", "div.overlay ._ak8h"] },
-    { id: "names", label: function () { return L("Nomes de grupos e contatos", "Group and contact names", "Grup ve kişi adları"); }, amt: true, sel: ["#pane-side [data-testid='cell-frame-title']", "#main header span[dir='auto']", "#main [data-id] [data-testid='author']", "[role='listitem'] ._ak8q", "[role='listitem'] ._am_2", "div[role='button'][class=''] ._ak8q", "[role='dialog'] ._ak8q", "[role='dialog'] div.copyable-text", "div._ahxj", "div._ahz1", "div.overlay ._ak8q", "div._ak1d > div:first-child > div:first-child > :not(:first-child)"] }
+    { id: "chat", label: function () { return L("Todas as mensagens da conversa", "All messages in chat", "Sohbetteki tüm mesajlar", "Semua pesan dalam obrolan", "Todos los mensajes del chat", "كل رسائل المحادثة"); }, amt: true, sel: ["#main [data-id]", "[data-wa-anim-text]", "[data-wa-anim-content]", "div._amk4 > ._amk6", "div._amk4 ._am2s"] },
+    { id: "preview", label: function () { return L("Prévia das últimas mensagens", "Last message previews", "Son mesaj önizlemeleri", "Pratinjau pesan terakhir", "Vista previa de los últimos mensajes", "معاينة آخر الرسائل"); }, amt: true, sel: ["#pane-side [data-testid='cell-frame-secondary']", "#pane-side [role='listitem'] div[role='gridcell']:nth-child(2) > div:nth-child(2)", "div._ak8k"] },
+    { id: "media", label: function () { return L("Prévia de mídia", "Media previews", "Medya önizlemeleri", "Pratinjau media", "Vista previa de archivos multimedia", "معاينة الوسائط"); }, amt: true, sel: ["#main [data-id] img", "[data-wa-anim-ghost] img", "[data-wa-anim-ghost] video", "[data-wa-anim-ghost] [style*='background-image']", "#main [data-id] video", "#main [data-id] canvas", "#main [data-id] [style*='background-image']", "div._ahy5 > div", "div._ak4o", "div._aju3 ._agtn > div", "div.xz9dduz > div:first-child", "div._ajwt > div:first-child > div:nth-child(2) > div", "div._ak3i"] },
+    { id: "gallery", label: function () { return L("Galeria de mídia", "Media gallery", "Medya galerisi", "Galeri media", "Galería multimedia", "معرض الوسائط"); }, amt: true, sel: ["[data-animate-media-viewer] img", "[data-animate-media-viewer] video", "[role='dialog'] img", "[role='dialog'] video", "div._ajuf._ajuh._ajug > div", "div.x1conndi", "div.x4t2iug", "div._ak15 > ._ahwq"] },
+    { id: "input", label: function () { return L("Campo de texto", "Text input", "Metin girişi", "Kolom ketik", "Campo de texto", "حقل الكتابة"); }, amt: false, sel: ["#main footer [contenteditable]", "[data-wa-anim-text]", "div._ak1l", "div._ak1r", "div._ajwt [contenteditable]"] },
+    { id: "avatars", label: function () { return L("Fotos de perfil", "Profile pictures", "Profil fotoğrafları", "Foto profil", "Fotos de perfil", "صور الملف الشخصي"); }, amt: true, sel: ["#pane-side img", "#main header img", "#side header img", "img[src*='pps.whatsapp.net']", "[role='listitem'] ._ak8h", "[role='dialog'] ._ak8h", "div[role='button'][class=''] ._ak8h", "header > div[role='button']:first-child > div", "div._amk4 > div[role='button']", "div._ahz2", "div._ak4m", "div.overlay ._ak8h"] },
+    { id: "names", label: function () { return L("Nomes de grupos e contatos", "Group and contact names", "Grup ve kişi adları", "Nama grup dan kontak", "Nombres de grupos y contactos", "أسماء المجموعات وجهات الاتصال"); }, amt: true, sel: ["#pane-side [data-testid='cell-frame-title']", "#main header span[dir='auto']", "#main [data-id] [data-testid='author']", "[role='listitem'] ._ak8q", "[role='listitem'] ._am_2", "div[role='button'][class=''] ._ak8q", "[role='dialog'] ._ak8q", "[role='dialog'] div.copyable-text", "div._ahxj", "div._ahz1", "div.overlay ._ak8q", "div._ak1d > div:first-child > div:first-child > :not(:first-child)"] }
   ];
   var DEFAULTS = {
     // Off until the user turns it on: an update must never blur anyone's chats.
@@ -133,7 +136,7 @@
     var kids = [el("span", { "class": "l", text: label })];
     var d = detail && el("div", { "class": "amt", hidden: "" }, detail);
     if (withGear) {
-      var g = el("button", { "class": "gear", type: "button", title: L("Intensidade do desfoque", "Blur amount", "Bulanıklık düzeyi"), "aria-label": L("Intensidade do desfoque: ", "Blur amount: ", "Bulanıklık düzeyi: ") + label, text: "⚙" });
+      var g = el("button", { "class": "gear", type: "button", title: L("Intensidade do desfoque", "Blur amount", "Bulanıklık düzeyi", "Tingkat blur", "Intensidad del desenfoque", "شدة الطمس"), "aria-label": L("Intensidade do desfoque: ", "Blur amount: ", "Bulanıklık düzeyi: ", "Tingkat blur: ", "Intensidad del desenfoque: ", "شدة الطمس: ") + label, text: "⚙" });
       g.addEventListener("click", function () { d.hidden = !d.hidden; }); kids.push(g);
     }
     kids.push(toggle);
@@ -142,20 +145,20 @@
   }
   function build() {
     panelRoot = el("div"); var root = panelRoot.attachShadow({ mode: "open" });
-    panel = el("div", { "class": "panel", hidden: "", role: "dialog", "aria-label": L("Desfoque de privacidade", "Privacy blur", "Gizlilik bulanıklığı") });
+    panel = el("div", { "class": "panel", hidden: "", role: "dialog", "aria-label": L("Desfoque de privacidade", "Privacy blur", "Gizlilik bulanıklığı", "Blur privasi", "Desenfoque de privacidad", "طمس الخصوصية") });
     function add(parts) { parts.forEach(function (p) { panel.appendChild(p); }); }
-    add(row(L("Desfoque de privacidade", "Privacy blur", "Gizlilik bulanıklığı"), sw(isOn, setOn)));
-    panel.appendChild(el("h2", { text: L("O que desfocar", "What to blur", "Bulanıklaştırılacaklar") }));
+    add(row(L("Desfoque de privacidade", "Privacy blur", "Gizlilik bulanıklığı", "Blur privasi", "Desenfoque de privacidad", "طمس الخصوصية"), sw(isOn, setOn)));
+    panel.appendChild(el("h2", { text: L("O que desfocar", "What to blur", "Bulanıklaştırılacaklar", "Yang diburamkan", "Qué desenfocar", "ما يتم طمسه") }));
     GROUPS.forEach(function (g) {
       var c = cfg.g[g.id];
       add(row(g.label(), sw(function () { return c.on; }, function (v) { c.on = v; }), g.amt,
-        g.amt ? [el("span", { text: L("Desfoque", "Blur", "Bulanıklık") })].concat(slider(c, "amt", 1, 30, "px")) : null));
+        g.amt ? [el("span", { text: L("Desfoque", "Blur", "Bulanıklık", "Blur", "Desenfoque", "طمس") })].concat(slider(c, "amt", 1, 30, "px")) : null));
     });
-    add(row(L("Ocultar conteúdo das notificações", "Hide notification contents", "Bildirim içeriğini gizle"), sw(function () { return cfg.notif; }, function (v) { cfg.notif = v; })));
-    add(row(L("Sem animação", "No transition delay", "Geçiş gecikmesi yok"), sw(function () { return cfg.noTransition; }, function (v) { cfg.noTransition = v; })));
-    add(row(L("Mostrar tudo com o mouse sobre a janela", "Unblur all on app hover", "Fare pencere üzerindeyken tümünü göster"), sw(function () { return cfg.unblurHover; }, function (v) { cfg.unblurHover = v; })));
-    add(row(L("Desfocar tudo quando ocioso", "Blur everything when idle", "Boştayken tümünü bulanıklaştır"), sw(function () { return cfg.idle.on; }, function (v) { cfg.idle.on = v; }), true,
-      [el("span", { text: L("Desfoque", "Blur", "Bulanıklık") })].concat(slider(cfg.idle, "amt", 1, 30, "px")).concat([el("span", { text: L("após", "after", "süre:") })]).concat(slider(cfg.idle, "secs", 5, 600, "s"))));
+    add(row(L("Ocultar conteúdo das notificações", "Hide notification contents", "Bildirim içeriğini gizle", "Sembunyikan isi notifikasi", "Ocultar el contenido de las notificaciones", "إخفاء محتوى الإشعارات"), sw(function () { return cfg.notif; }, function (v) { cfg.notif = v; })));
+    add(row(L("Sem animação", "No transition delay", "Geçiş gecikmesi yok", "Tanpa jeda transisi", "Sin transición", "بدون تأخير في الانتقال"), sw(function () { return cfg.noTransition; }, function (v) { cfg.noTransition = v; })));
+    add(row(L("Mostrar tudo com o mouse sobre a janela", "Unblur all on app hover", "Fare pencere üzerindeyken tümünü göster", "Tampilkan semua saat kursor di atas jendela", "Mostrar todo al pasar el ratón por la ventana", "إظهار الكل عند مرور المؤشر على النافذة"), sw(function () { return cfg.unblurHover; }, function (v) { cfg.unblurHover = v; })));
+    add(row(L("Desfocar tudo quando ocioso", "Blur everything when idle", "Boştayken tümünü bulanıklaştır", "Buramkan semua saat tidak aktif", "Desenfocar todo cuando no hay actividad", "طمس كل شيء عند الخمول"), sw(function () { return cfg.idle.on; }, function (v) { cfg.idle.on = v; }), true,
+      [el("span", { text: L("Desfoque", "Blur", "Bulanıklık", "Blur", "Desenfoque", "طمس") })].concat(slider(cfg.idle, "amt", 1, 30, "px")).concat([el("span", { text: L("após", "after", "süre:", "setelah", "tras", "بعد") })]).concat(slider(cfg.idle, "secs", 5, 600, "s"))));
     // No permanent floating button: it covered WhatsApp's send button. The
     // panel opens with Cmd/Ctrl+Shift+P (see Settings -> Shortcuts).
     root.append(el("style", { text: PANEL_CSS }), panel);
@@ -163,7 +166,18 @@
   }
   function togglePanel() { if (!panel) build(); panel.hidden = !panel.hidden; }
 
+  // For health.js: previews are on screen but none of the selectors finds them.
+  var previewSeen = false;
+  function broken() {
+    if (!isOn() || !cfg.g.preview.on) return null;
+    previewSeen = previewSeen || GROUPS.some(function (g) {
+      return g.id === "preview" && g.sel.some(function (s) { return !!document.querySelector(s); });
+    });
+    return !previewSeen;
+  }
+
   window.__whatrustPrivacy = {
+    broken: broken,
     toggle: function () { setOn(!isOn()); refresh(); },
     force: force,
     panel: togglePanel,
@@ -178,7 +192,7 @@
       var hideText = cfg.g.chat.on || cfg.g.preview.on;
       // The sender's name and photo identify the chat as much as the text.
       if (hideText || cfg.g.names.on) title = "WhatsApp";
-      if (hideText) o.body = L("Nova mensagem", "New message", "Yeni mesaj");
+      if (hideText) o.body = L("Nova mensagem", "New message", "Yeni mesaj", "Pesan baru", "Mensaje nuevo", "رسالة جديدة");
       if (hideText || cfg.g.names.on || cfg.g.avatars.on) { delete o.icon; delete o.image; }
       return { title: title, options: o };
     }

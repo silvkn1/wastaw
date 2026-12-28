@@ -11,7 +11,10 @@
   if (window.__whatrustSidebarResize) return;
 
   // Interface language, injected by Rust (window.__WR_LANG) before page load.
-  function L(pt, en, tr) { return window.__WR_LANG === "tr" && tr !== undefined ? tr : window.__WR_LANG === "en" ? en : pt; }
+  function L(pt, en, tr, id, es, ar) {
+    var own = { en: en, tr: tr, id: id, es: es, ar: ar }[window.__WR_LANG];
+    return own !== undefined ? own : pt;
+  }
 
   var STORAGE_KEY = "whatrust.sidebarWidth.v1";
   var STYLE_ID = "__whatrust_sidebar_resize_style";
@@ -50,6 +53,7 @@
   var preferredWidth = loadWidth();
   var layout = null;
   var markedSide = null;
+  var everFound = false;
   var markedMain = null;
   var styleEl = null;
   var host = null;
@@ -225,7 +229,10 @@
     var label = L(
       "Arraste para redimensionar; clique duplo para restaurar",
       "Drag to resize; double-click to reset",
-      "Yeniden boyutlandırmak için sürükleyin; sıfırlamak için çift tıklayın"
+      "Yeniden boyutlandırmak için sürükleyin; sıfırlamak için çift tıklayın",
+      "Seret untuk mengubah lebar; klik ganda untuk mengembalikan",
+      "Arrastra para cambiar el tamaño; doble clic para restablecer",
+      "اسحب لتغيير الحجم؛ انقر نقرًا مزدوجًا لإعادة الضبط"
     );
     handle.setAttribute("aria-label", label);
     handle.title = label;
@@ -354,6 +361,7 @@
       if (observer && typeof observer.takeRecords === "function") observer.takeRecords();
       return;
     }
+    everFound = true;
     setMarks(layout.sideCol, layout.mainCol);
     var b = bounds(layout);
     if (!b) {
@@ -549,7 +557,15 @@
     updateLabels();
   };
 
+  // For health.js: there is a chat list, but never a column to divide.
+  function broken() {
+    if (everFound) return false;
+    if (!document.getElementById("side") && !document.getElementById("pane-side")) return null;
+    return !findLayout();
+  }
+
   window.__whatrustSidebarResize = {
+    broken: broken,
     sync: sync,
     reset: reset,
     getWidth: function () { return preferredWidth; },

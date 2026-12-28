@@ -102,6 +102,7 @@ function harness({
   includeMain = true,
   earlyDocument = false,
   prevRelang = null,
+  flexDirection = 'row',
 } = {}) {
   const store = new Map(storedWidth != null ? [['whatrust.sidebarWidth.v1', String(storedWidth)]] : []);
   const html = new MockElement('html');
@@ -115,7 +116,7 @@ function harness({
 
   const app = new MockElement('div', 'app');
   const two = new MockElement('div', 'two');
-  two._computed = { display: 'flex', visibility: 'visible', flexDirection: 'row', direction: rtl ? 'rtl' : 'ltr', position: 'relative' };
+  two._computed = { display: 'flex', visibility: 'visible', flexDirection, direction: rtl ? 'rtl' : 'ltr', position: 'relative' };
 
   const rail = new MockElement('header', 'rail');
   const sideCol = new MockElement('section', 'list-col');
@@ -473,4 +474,16 @@ test('chains onto existing __wrRelang and updates handle labels live', () => {
   ctx.window.__wrRelang();
   assert.equal(prevCalled, 1);
   assert.match(handle.getAttribute('aria-label'), /Drag to resize/);
+});
+
+// health.js asks this: was the layout the divider hangs on ever found?
+test('reports a layout it never found, and stays quiet once it has', () => {
+  assert.equal(harness({ flexDirection: 'column' }).window.__whatrustSidebarResize.broken(), true);
+  const ctx = harness();
+  assert.equal(ctx.window.__whatrustSidebarResize.broken(), false);
+  ctx.document.getElementById = () => null;
+  assert.equal(ctx.window.__whatrustSidebarResize.broken(), false);
+  const loading = harness({ flexDirection: 'column' });
+  loading.document.getElementById = () => null;
+  assert.equal(loading.window.__whatrustSidebarResize.broken(), null);
 });
