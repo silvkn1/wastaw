@@ -91,6 +91,9 @@ pub struct Settings {
     pub tint: String,
     /// Glass style: translucent, blurred panels. Applies immediately. See `tint`.
     pub glass: bool,
+    /// Lite mode: `off` (default), `battery` or `on`. While it applies, the glass
+    /// style and the send animation are off. Applies immediately. See `lite`.
+    pub lite_mode: String,
     /// With two accounts or more, show them as tabs above WhatsApp. Single
     /// window only; applies immediately. See `sessions::refresh_tabs`.
     pub account_tabs: bool,
@@ -189,6 +192,7 @@ impl Default for Settings {
             theme: crate::theme::SYSTEM.to_string(),
             tint: crate::tint::GREEN.to_string(),
             glass: false,
+            lite_mode: crate::lite::OFF.to_string(),
             account_tabs: true,
             rendering: RENDERING_AUTO.to_string(),
             hide_app_banner: true,
@@ -409,6 +413,7 @@ impl Settings {
         self.title_bar = crate::decorations::sanitize(&self.title_bar);
         self.theme = crate::theme::sanitize(&self.theme);
         self.tint = crate::tint::sanitize(&self.tint);
+        self.lite_mode = crate::lite::sanitize(&self.lite_mode);
         self.rendering = sanitize_rendering(&self.rendering);
         self.sleep_idle_hours = self.sleep_idle_hours.min(24 * 7);
         if parse_hhmm(&self.quiet_start).is_none() {
@@ -549,7 +554,7 @@ pub fn apply(app: &AppHandle, s: &Settings) -> Option<String> {
     crate::modes::tick(app);
     crate::appicon::apply(app, s.custom_icon, false);
     crate::decorations::apply_all(app, &s.title_bar);
-    crate::tint::apply(app, &s.tint, s.glass);
+    crate::lite::apply(app, s);
     crate::sessions::set_tabs(app, s.account_tabs);
     crate::theme::apply(app, &s.theme);
 

@@ -301,3 +301,15 @@ test("Ctrl+, opens Settings and Ctrl+Shift+A its accounts, nothing else", async 
   for (const o of [{ key: "a", code: "KeyA" }, { key: ",", altKey: true }, { key: ",", ctrlKey: false }, { key: ",", repeat: true }]) assert.ok(!press(o));
   assert.equal(s.calls.length, before);
 });
+
+test("a sleeping account says so on its tab, until it is open again", async () => {
+  const s = await shell({ list: [{ ...LIST[0], asleep: true }, LIST[1]] });
+  await s.window.refresh("a");
+  assert.equal(s.tab("b").dataset.asleep, "");
+  assert.match(s.tab("b").title, /suspensa/);
+  assert.match(s.tab("b").attrs["aria-label"], /suspensa/);
+  s.box.list = [LIST[0], LIST[1]];
+  await s.window.refresh("b");
+  assert.equal(s.tab("b").dataset.asleep, undefined);
+  assert.equal(s.tab("b").title, "Work");
+});

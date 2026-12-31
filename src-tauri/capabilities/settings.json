@@ -22,6 +22,7 @@
     "allow-rename-account",
     "allow-set-account-notifications",
     "allow-set-account-color",
+    "allow-set-account-keep-awake",
     "allow-pick-account-download-dir",
     "allow-clear-account-download-dir",
     "allow-list-reminders",

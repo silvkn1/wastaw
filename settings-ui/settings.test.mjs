@@ -245,7 +245,7 @@ const HIDES = [...read("./style.css").replace(/\/\*[\s\S]*?\*\//g, "").matchAll(
 
 // --- The page with its scripts ----------------------------------------------
 const STORED = {
-  language: "pt-BR", zoom: 1, theme: "system", tint: "green", glass: false, title_bar: "auto", rendering: "auto",
+  language: "pt-BR", zoom: 1, theme: "system", tint: "green", glass: false, lite_mode: "off", title_bar: "auto", rendering: "auto",
   close_to_tray: true, start_minimized: false, autostart: false, notifications: true, notification_sound: true,
   notification_volume: 100, call_volume: 80, notification_sound_file: null, download_dir: null,
   hotkey_enabled: true, hotkey: "CmdOrCtrl+Shift+W", blur_hotkey_enabled: false, blur_hotkey: "CmdOrCtrl+Shift+B",
@@ -606,6 +606,42 @@ test("rows that depend on a switch are hidden, not lost", async () => {
 });
 
 // --- Theme and style ---------------------------------------------------------
+test("lite mode hides the glass style at once and keeps the choice", async () => {
+  const p = await page({ stored: { glass: true } });
+  const glass = () => p.doc.documentElement.dataset.glass;
+  const choose = async (value) => {
+    p.$("lite_mode").value = value;
+    p.$("lite_mode").dispatchEvent(new Ev("change", { bubbles: true }));
+    await flush();
+  };
+  assert.equal(glass(), "on");
+  await choose("on");
+  assert.equal(glass(), undefined);
+  assert.equal(p.sent().at(-1).lite_mode, "on");
+  assert.equal(p.sent().at(-1).glass, true);
+  await choose("battery");
+  assert.equal(glass(), "on", "plugged in");
+  await choose("off");
+  assert.equal(glass(), "on");
+  const unplugged = await page({ stored: { glass: true, lite_mode: "battery" }, view: { on_battery: true } });
+  assert.equal(unplugged.doc.documentElement.dataset.glass, undefined);
+  // The charger comes back while the page is open: the next save notices.
+  unplugged.state.view.on_battery = false;
+  await unplugged.change("send_animation", false);
+  assert.equal(unplugged.doc.documentElement.dataset.glass, "on");
+});
+
+test("the battery choice is offered on Windows only", async () => {
+  const has = (p) => p.$("lite_mode").options.some((o) => o.value === "battery");
+  assert.equal(has(await page()), true);
+  assert.equal(has(await page({ view: { platform: "linux" }, platform: "Linux x86_64" })), false);
+});
+
+test("the note about accounts that stay connected follows the sleep setting", async () => {
+  assert.equal((await page()).$("keep_awake_note").hidden, true);
+  assert.equal((await page({ stored: { sleep_idle_hours: 4 } })).$("keep_awake_note").hidden, false);
+});
+
 test("cards drive the hidden selects and follow them", async () => {
   const p = await page({ stored: { theme: "dark" } });
   for (const id of ["theme", "glass"]) {

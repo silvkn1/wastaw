@@ -227,6 +227,8 @@ pub struct SettingsView {
     pub proxy_supported: bool,
     /// A stored setting that is only read at startup differs from this run's.
     pub restart_needed: bool,
+    /// Running on battery (always false where the power source is not read).
+    pub on_battery: bool,
     /// Whether this run actually hosts all accounts in one window (the saved
     /// `single_window` only applies after a restart).
     pub single_window_active: bool,
@@ -273,6 +275,7 @@ pub fn get_settings(window: tauri::Webview, app: tauri::AppHandle) -> Result<Set
         legacy_gpu: false,
         proxy_in_use: crate::proxy::in_use(),
         proxy_supported: crate::proxy::engine_supported(),
+        on_battery: crate::lite::on_battery(),
         single_window_active: crate::sessions::enabled(),
         single_window_supported,
         accounts_supported: crate::window::ensure_isolation_supported().is_ok(),
@@ -339,6 +342,8 @@ struct BackupAccount {
     order: u32,
     #[serde(default, deserialize_with = "accounts::lenient_color")]
     color: Option<String>,
+    #[serde(default)]
+    keep_awake: bool,
 }
 fn backup_accounts(f: &accounts::AccountsFile) -> Vec<BackupAccount> {
     f.accounts
@@ -348,6 +353,7 @@ fn backup_accounts(f: &accounts::AccountsFile) -> Vec<BackupAccount> {
             name: a.name.clone(),
             order: a.order,
             color: a.color.clone(),
+            keep_awake: a.keep_awake,
         })
         .collect()
 }
@@ -514,6 +520,9 @@ fn merge_backup(
         };
         if let Some(color) = a.color.as_deref().and_then(accounts::parse_color) {
             accounts::set_color(f, &id, Some(&color))?;
+        }
+        if a.keep_awake {
+            accounts::set_keep_awake(f, &id, true)?;
         }
         ids.insert(a.id, id.clone());
         if !order.contains(&id) {
@@ -1057,6 +1066,10 @@ pub struct AccountView {
     pub photo: Option<String>,
     /// Whether this account may raise OS notifications and play alert tones.
     pub notifications: bool,
+    /// Never put to sleep.
+    pub keep_awake: bool,
+    /// Put to sleep: no messages until it is opened.
+    pub asleep: bool,
     pub color: Option<String>,
     /// The account's own download folder; only the settings window sees it.
     pub download_dir: Option<String>,
@@ -1136,6 +1149,8 @@ fn account_views(app: &tauri::AppHandle) -> Vec<AccountView> {
             is_default: accounts::startup_account(&f).is_some_and(|startup| startup.id == a.id),
             photo: crate::accountphoto::data_url(app, &a.id),
             notifications: a.notifications,
+            keep_awake: a.keep_awake,
+            asleep: crate::sessions::asleep(app, &a.id),
             color: a.color.clone(),
             download_dir: a.download_dir.clone(),
         })
@@ -1381,6 +1396,8 @@ pub async fn add_account(
         detached: false,
         photo: None,
         notifications: true,
+        keep_awake: false,
+        asleep: false,
         color: None,
         download_dir: None,
     })
@@ -1483,6 +1500,30 @@ pub(crate) fn change_account_notifications(
     accounts::save(app, &f).map_err(|e| e.to_string())?;
     crate::window::apply_notification_sound(app, &crate::settings::load(app));
     crate::integration::broadcast(app);
+    Ok(())
+}
+
+/// Exempt an account from "Sleep unused accounts".
+#[tauri::command]
+pub async fn set_account_keep_awake(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+    id: String,
+    on: bool,
+) -> Result<(), String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    let _guard = accounts::lock_mutations();
+    let mut f = accounts::load(&app);
+    accounts::set_keep_awake(&mut f, &id, on)?;
+    accounts::save(&app, &f).map_err(|e| e.to_string())?;
+    let account = f.accounts.into_iter().find(|a| a.id == id);
+    if let Some(account) = account.filter(|a| a.keep_awake) {
+        let ui = app.clone();
+        let _ = app.run_on_main_thread(move || crate::sessions::wake(&ui, &account));
+    }
     Ok(())
 }
 
@@ -1872,18 +1913,21 @@ mod tests {
                     name: "Work".into(),
                     order: 0,
                     color: None,
+                    keep_awake: true,
                 },
                 BackupAccount {
                     id: "default".into(),
                     name: "  Home  ".into(),
                     order: 1,
                     color: None,
+                    keep_awake: false,
                 },
                 BackupAccount {
                     id: "x".into(),
                     name: "   ".into(),
                     order: 2,
                     color: None,
+                    keep_awake: false,
                 },
             ],
             startup_account: Some("default".into()),
@@ -1891,6 +1935,9 @@ mod tests {
         let (s, added, warnings) = merge_backup(backup, &stored, &mut f).unwrap();
         assert_eq!(added, 1);
         assert_eq!(s.zoom, 0.9);
+        let kept: Vec<_> = f.accounts.iter().filter(|a| a.keep_awake).collect();
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].name, "Work");
         assert_eq!(s.download_dir.as_deref(), Some("D:/here"));
         assert!(warnings.is_empty());
         let mut list = f.accounts.clone();
@@ -1978,6 +2025,7 @@ mod tests {
             name: format!("name {id}"),
             order,
             color: color.map(str::to_string),
+            keep_awake: false,
         }
     }
 
@@ -2239,6 +2287,7 @@ mod tests {
             ("set_mode", true, true),
             ("active_mode", false, true),
             ("set_account_color", false, true),
+            ("set_account_keep_awake", false, true),
             ("add_reminder", true, false),
             ("list_reminders", false, true),
             ("delete_reminder", false, true),
@@ -2304,6 +2353,8 @@ mod tests {
             detached: false,
             photo: Some("data:secret".into()),
             notifications: true,
+            keep_awake: false,
+            asleep: false,
             color: color.map(str::to_string),
             download_dir: Some("D:/secret".into()),
         };

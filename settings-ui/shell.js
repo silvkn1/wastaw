@@ -12,7 +12,7 @@ function plusIcon(){const svg=document.createElementNS("http://www.w3.org/2000/s
 let drawn="",marked=null;
 const privacy=document.getElementById("privacy");
 function fillTab(b,a,reachable){
-  const face=el("span","face"),parts=[face,el("span","tab-name",a.name)],where=a.detached?t("em outra janela"):"";
+  const face=el("span","face"),parts=[face,el("span","tab-name",a.name)],where=a.detached?t("em outra janela"):a.asleep?t("suspensa, abra para receber mensagens"):"";
   b.setAttribute("aria-selected",String(a.selected));b.tabIndex=reachable?0:-1;
   if(a.color)b.style.setProperty("--own",a.color);else b.style.removeProperty("--own");
   if(a.photo){const img=el("img");img.src=a.photo;img.alt="";face.appendChild(img);}else face.textContent=a.initial;
@@ -20,6 +20,7 @@ function fillTab(b,a,reachable){
   if(a.count){const badge=el("span","tab-count",a.count);badge.setAttribute("aria-hidden","true");parts.push(badge);}
   b.replaceChildren(...parts);
   if(a.detached)b.dataset.detached="";else delete b.dataset.detached;
+  if(a.asleep)b.dataset.asleep="";else delete b.dataset.asleep;
   b.title=a.name+(where?" · "+where:"");
   b.setAttribute("aria-label",a.name+(a.count?" · "+a.unread+" "+t("conversas não lidas"):"")+(where?" · "+where:""));
   b.onclick=()=>{if(dragged){dragged=false;return;}choose(a);};
@@ -35,7 +36,7 @@ function drawTabs(){
   const list=Profiles.tabs(known,activeId),chosen=list.find(a=>a.selected);
   // Without a chat page below there is nothing to blur.
   privacy.hidden=!chosen;
-  const now=JSON.stringify([list,t("em outra janela")]);
+  const now=JSON.stringify([list,t("em outra janela"),t("suspensa, abra para receber mensagens")]);
   if(now!==drawn){
     drawn=now;
     // The last clicked tab stays activeElement while WhatsApp has the keyboard.

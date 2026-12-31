@@ -21,6 +21,7 @@ mod jsonfile;
 #[cfg(target_os = "macos")]
 mod keys;
 mod links;
+mod lite;
 mod lock;
 mod memory;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -271,6 +272,7 @@ pub fn run() {
             commands::rename_account,
             commands::set_account_notifications,
             commands::set_account_color,
+            commands::set_account_keep_awake,
             commands::pick_account_download_dir,
             commands::clear_account_download_dir,
             commands::add_reminder,
@@ -363,7 +365,7 @@ pub fn run() {
             sessions::init_mode(&s);
             unread::set_show(s.show_unread_counts);
             // Before any window, so first paint already has the chosen colour.
-            tint::seed(&s.tint, s.glass);
+            lite::seed(&s);
             let args: Vec<String> = std::env::args().collect();
             let start_hidden = settings::start_hidden(s.start_minimized, &args);
 
@@ -477,6 +479,7 @@ pub fn run() {
             tray::setup(handle)?;
             update_service::start(handle);
             memory::start(handle);
+            lite::start(handle);
             // Let setup return before accessing tray/window APIs again. This
             // avoids waiting on the Windows UI loop while it is being created.
             let startup_handle = handle.clone();

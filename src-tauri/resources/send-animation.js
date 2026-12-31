@@ -34,6 +34,7 @@
   var reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   var flights = [];
   var armed = 0;
+  var paused = false;
 
   function log(stage, info) {
     if (DEBUG) console.info("[wa-anim] " + stage, info ? JSON.stringify(info) : "");
@@ -756,6 +757,7 @@
   function arm(source) {
     var input = document.querySelector(INPUT);
     if (!input || !input.textContent.trim()) return;
+    if (paused) { log("skipped: lite mode"); return; }
     if (reduced.matches) { log("skipped: animations are turned off in the system settings"); return; }
 
     // Everything about the text box is read now: it empties as soon as it sends.
@@ -811,6 +813,8 @@
   document.addEventListener("wheel", onScroll, { capture: true, passive: true });
   document.addEventListener("touchmove", onScroll, { capture: true, passive: true });
   window.__whatrustSendAnimation = {
+    // Lite mode. A message already on its way still lands.
+    pause: function (on) { paused = !!on; },
     stop: function () {
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("click", onClick, true);

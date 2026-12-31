@@ -41,8 +41,8 @@ check("tabs carry what a tab shows, in order", () => {
     { id: "a", name: " home", unread: 0, color: "red", order: 1 },
   ];
   assert.deepEqual(P.tabs(list, "a"), [
-    { id: "a", name: " home", initial: "H", photo: "", color: "", count: "", unread: 0, selected: true, detached: false },
-    { id: "b", name: "Work", initial: "W", photo: "data:x", color: "#d9731a", count: "99+", unread: 120, selected: false, detached: true },
+    { id: "a", name: " home", initial: "H", photo: "", color: "", count: "", unread: 0, selected: true, detached: false, asleep: false },
+    { id: "b", name: "Work", initial: "W", photo: "data:x", color: "#d9731a", count: "99+", unread: 120, selected: false, detached: true, asleep: false },
   ]);
   assert.deepEqual(P.tabs(null, null), []);
 });

@@ -116,6 +116,8 @@ pub struct Sessions {
     controls_seq: Mutex<HashMap<String, u64>>,
     /// When each account view was last shown (or built), for idle sleep.
     last_seen: Mutex<HashMap<String, std::time::Instant>>,
+    /// Accounts `sleep_idle` unloaded and nobody opened since.
+    asleep: Mutex<HashSet<String>>,
 }
 
 fn state(app: &AppHandle) -> tauri::State<'_, Sessions> {
@@ -487,6 +489,7 @@ pub fn open_account(app: &AppHandle, account: &Account, hidden: bool) -> tauri::
         let view = crate::window::build_account_view(app, &parent, account)?;
         set_view_visible(app, &view, false);
         crate::lock::guard(&state(app).last_seen).insert(label.clone(), std::time::Instant::now());
+        crate::lock::guard(&state(app).asleep).remove(&label);
     }
     if picker {
         layout(app, "main");
@@ -989,6 +992,7 @@ fn choose_remaining(app: &AppHandle, exclude: Option<&str>) {
 }
 
 pub fn remove_view(app: &AppHandle, id: &str) -> tauri::Result<()> {
+    crate::lock::guard(&state(app).asleep).remove(&accounts::window_label(id));
     if let Some(v) = app.get_webview(&accounts::window_label(id)) {
         let owner = v.window();
         v.close()?;
@@ -1014,9 +1018,12 @@ pub fn sleep_idle(app: &AppHandle) {
     if hours == 0 {
         return;
     }
+    let file = accounts::load(app);
     let shown = crate::lock::guard(&state(app).main_active).clone();
+    let mut unloaded = false;
     for (label, view) in app.webviews() {
         if !label.starts_with("wa-")
+            || !accounts::may_sleep(&file, &label)
             || view.window().label() != "main"
             || shown.as_deref() == Some(label.as_str())
         {
@@ -1039,9 +1046,29 @@ pub fn sleep_idle(app: &AppHandle) {
                 .lock()
                 .unwrap()
                 .remove(&label);
+            crate::lock::guard(&state(app).asleep).insert(label);
+            unloaded = true;
             crate::dlog::log("sleep: idle account unloaded");
         }
     }
+    if unloaded {
+        crate::integration::broadcast(app);
+    }
+}
+
+pub fn asleep(app: &AppHandle, id: &str) -> bool {
+    crate::lock::guard(&state(app).asleep).contains(&accounts::window_label(id))
+}
+
+/// Connect a sleeping account again, in the background. Main thread.
+pub fn wake(app: &AppHandle, account: &Account) {
+    if !asleep(app, &account.id) {
+        return;
+    }
+    if let Err(e) = open_account(app, account, true) {
+        crate::dlog::log(&format!("sleep: account not woken: {e}"));
+    }
+    crate::integration::broadcast(app);
 }
 
 pub fn open_panel(app: &AppHandle, parent: Option<&str>) -> tauri::Result<()> {

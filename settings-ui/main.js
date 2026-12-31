@@ -6,13 +6,18 @@ const ZOOM_DEFAULT = 1;
 const SINGLE_WINDOW_SUBTITLE = "As contas ocultas continuam conectadas.";
 // The controls a change to which is saved. Accounts, scenes, replies, the lock
 // and the activity log have their own commands.
-const SETTING_IDS = [...BOOLS, "hotkey", "blur_hotkey", "zoom", "theme", "glass", "title_bar", "rendering", "language", "notification_volume", "call_volume", "sleep_idle_hours", "quiet_start", "quiet_end", "proxy_mode", "proxy_host", "proxy_port"];
+const SETTING_IDS = [...BOOLS, "hotkey", "blur_hotkey", "zoom", "theme", "glass", "lite_mode", "title_bar", "rendering", "language", "notification_volume", "call_volume", "sleep_idle_hours", "quiet_start", "quiet_end", "proxy_mode", "proxy_host", "proxy_port"];
 
 // The glass style of the local pages (glass.css).
+let onBattery = false;
 function showGlass(on) {
-  if (on) document.documentElement.dataset.glass = "on";
+  const lite = document.getElementById("lite_mode").value;
+  if (on && lite !== "on" && !(lite === "battery" && onBattery)) document.documentElement.dataset.glass = "on";
   else delete document.documentElement.dataset.glass;
 }
+
+function sleepOn() { return !["", "0"].includes(document.getElementById("sleep_idle_hours").value); }
+function syncSleepNote() { document.getElementById("keep_awake_note").hidden = !sleepOn(); }
 
 // The menu-bar rows are macOS-only. get_settings reports the OS this build targets
 // in `platform`; the rows start hidden and appear here once it is known.
@@ -258,6 +263,12 @@ async function load({ skip, keep } = {}) {
   if (swatch) swatch.checked = true;
   document.documentElement.dataset.tint = tint;
   document.getElementById("glass").value = s.glass ? "on" : "off";
+  onBattery = !!s.on_battery;
+  const lite = document.getElementById("lite_mode");
+  // The power source is only known on Windows.
+  if (s.platform && s.platform !== "windows") lite.querySelector('option[value="battery"]')?.remove();
+  lite.value = s.lite_mode || "off";
+  if (lite.value === "") lite.value = "off";
   showGlass(!!s.glass);
   document.getElementById("title_bar_row").hidden = s.platform !== "linux";
   document.getElementById("title_bar").value = ["show", "hide"].includes(s.title_bar) ? s.title_bar : "auto";
@@ -283,6 +294,7 @@ async function load({ skip, keep } = {}) {
   const sleep = document.getElementById("sleep_idle_hours");
   sleep.value = String(s.sleep_idle_hours || 0);
   if (sleep.value === "") sleep.value = "0";
+  syncSleepNote();
   document.getElementById("quiet_start").value = s.quiet_start || "22:00";
   document.getElementById("quiet_end").value = s.quiet_end || "08:00";
   syncQuietRow();
@@ -324,6 +336,8 @@ async function load({ skip, keep } = {}) {
   shown = collect();
   touched.clear();
   for (const [key, value] of kept) put(key, value);
+  showGlass(document.getElementById("glass").value === "on");
+  syncSleepNote();
   syncProxyRows();
   syncQuietRow();
   syncMenuBarIconRow();
@@ -405,6 +419,7 @@ function collect() {
   if (tint) s.tint = tint;
   const glass = byId("glass").value;
   if (glass) s.glass = glass === "on";
+  s.lite_mode = byId("lite_mode").value || "off";
   s.title_bar = byId("title_bar").value || "auto";
   s.rendering = byId("rendering").value || "auto";
   s.language = byId("language").value;
@@ -448,6 +463,9 @@ async function writeChanges() {
     Object.assign(shown, changes);
     const saved = await invoke("get_settings");
     showRestart(saved);
+    // The charger may have been plugged or unplugged since the page was read.
+    onBattery = !!saved.on_battery;
+    showGlass(document.getElementById("glass").value === "on");
     // The backend may rewrite the host (an IPv6 address gets brackets).
     const host = document.getElementById("proxy_host");
     if ("proxy_host" in changes && host.value.trim() === changes.proxy_host) {
@@ -538,6 +556,7 @@ function accountMenu(a, accounts, anchor) {
     ...( /Win/.test(navigator.platform || navigator.userAgent) ? [[a.detached ? "Reintegrar à janela" : "Abrir em janela separada", () => accountAction(() => invoke(a.detached?"attach_account":"detach_account",{id:a.id}))]] : []),
     ["Usar ao iniciar",()=>accountAction(()=>invoke("set_default_account",{id:a.id}))],
     [a.notifications===false?"Ativar notificações desta conta":"Desativar notificações desta conta",()=>accountAction(()=>invoke("set_account_notifications",{id:a.id,on:a.notifications===false}))],
+    ...(sleepOn()||a.keep_awake?[[a.keep_awake?"Permitir a suspensão desta conta":"Manter esta conta sempre conectada",()=>accountAction(()=>invoke("set_account_keep_awake",{id:a.id,on:!a.keep_awake}))]]:[]),
     ...(accountColor(a)?[["Remover cor da conta",()=>accountAction(()=>invoke("set_account_color",{id:a.id,color:null}))]]:[]),
     ["Alterar foto",()=>pickAccountPhoto(a.id)],
     ...(a.photo?[["Remover foto",()=>accountAction(()=>invoke("remove_account_photo",{id:a.id}))]]:[]),
@@ -645,7 +664,7 @@ function renderAccounts(accounts) {
     const avatar=document.createElement("span");avatar.className="account-avatar";avatar.setAttribute("aria-hidden","true");if(a.photo){const img=document.createElement("img");img.src=a.photo;img.alt="";avatar.classList.add("has-photo");avatar.appendChild(img);}else avatar.textContent=a.name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
     const open=document.createElement("button");open.type="button";open.className="account-open";open.setAttribute("aria-label",t("Abrir {0}",[a.name]));
     const name=document.createElement("span");name.className="acct-name";name.textContent=a.name;
-    const info=document.createElement("span");info.className="acct-subtitle";info.textContent=a.detached?"Em janela separada":a.is_default?"Conta ao iniciar":"WhatsApp";open.append(name,info);open.onclick=()=>accountAction(()=>invoke("open_account",{id:a.id}));
+    const info=document.createElement("span");info.className="acct-subtitle";info.textContent=a.detached?"Em janela separada":a.asleep?"Suspensa: abra para receber mensagens":a.keep_awake?"Sempre conectada":a.is_default?"Conta ao iniciar":"WhatsApp";info.id="account-info-"+a.id;open.setAttribute("aria-describedby",info.id);open.append(name,info);open.onclick=()=>accountAction(()=>invoke("open_account",{id:a.id}));
     row.append(avatar,colorPicker(a),open);
     if(a.unread){const badge=document.createElement("span");badge.className="acct-unread";badge.textContent=a.unread;badge.title=t("{0} conversas não lidas",[a.unread]);row.appendChild(badge);}
     if(a.notifications===false){const off=document.createElement("span");off.className="acct-muted";off.textContent="🔕";off.title=t("Notificações desativadas para esta conta");off.setAttribute("role","img");off.setAttribute("aria-label",off.title);row.appendChild(off);}
@@ -832,7 +851,8 @@ window.addEventListener("DOMContentLoaded", () => {
     if (el.name !== "tint" && !SETTING_IDS.includes(el.id)) return;
     // These show at once on this page; saving passes them to the others.
     if (el.name === "tint") document.documentElement.dataset.tint = el.value;
-    if (el.id === "glass") showGlass(el.value === "on");
+    if (el.id === "glass" || el.id === "lite_mode") showGlass(document.getElementById("glass").value === "on");
+    if (el.id === "sleep_idle_hours") syncSleepNote();
     if (el.id === "language") I18n.setLang(el.value);
     if (PROXY.includes(el.id)) proxyError = "";
     syncDependents();

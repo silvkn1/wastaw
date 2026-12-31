@@ -23,7 +23,7 @@
         return {
           id: a.id, name: String(a.name), initial: api.initial(a.name), photo: a.photo || "",
           color: api.color(a.color), count: api.badgeText(a.unread), unread: Number(a.unread) || 0,
-          selected: a.id === current, detached: !!a.detached,
+          selected: a.id === current, detached: !!a.detached, asleep: !!a.asleep,
         };
       });
     },

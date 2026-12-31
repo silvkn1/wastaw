@@ -57,6 +57,7 @@ fn main() {
             "rename_account",
             "set_account_notifications",
             "set_account_color",
+            "set_account_keep_awake",
             "pick_account_download_dir",
             "clear_account_download_dir",
             "list_reminders",

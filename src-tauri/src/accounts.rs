@@ -34,6 +34,9 @@ pub struct Account {
     /// On by default; files written before it existed read as on.
     #[serde(default = "default_true")]
     pub notifications: bool,
+    /// Never put to sleep by `sleep_idle_hours`.
+    #[serde(default)]
+    pub keep_awake: bool,
     /// The colour the user picked for this account, as `#rrggbb`.
     #[serde(default, deserialize_with = "lenient_color")]
     pub color: Option<String>,
@@ -68,6 +71,7 @@ impl Default for AccountsFile {
                 order: 0,
                 store_uuid: None,
                 notifications: true,
+                keep_awake: false,
                 color: None,
                 download_dir: None,
             }],
@@ -98,6 +102,7 @@ pub fn add(f: &mut AccountsFile, name: &str) -> Account {
         order,
         store_uuid: Some(gen_store_uuid()),
         notifications: true,
+        keep_awake: false,
         color: None,
         download_dir: None,
     };
@@ -153,6 +158,22 @@ pub fn set_notifications(f: &mut AccountsFile, id: &str, on: bool) -> Result<(),
     };
     acct.notifications = on;
     Ok(())
+}
+
+/// Exempt one account from sleeping, or not. Errors if the id is unknown.
+pub fn set_keep_awake(f: &mut AccountsFile, id: &str, on: bool) -> Result<(), String> {
+    let Some(acct) = f.accounts.iter_mut().find(|a| a.id == id) else {
+        return Err(trf("Conta não encontrada: {0}", &[&id]));
+    };
+    acct.keep_awake = on;
+    Ok(())
+}
+
+/// Whether the account behind a window label may be put to sleep.
+pub fn may_sleep(f: &AccountsFile, label: &str) -> bool {
+    id_from_label(label)
+        .and_then(|id| f.accounts.iter().find(|a| a.id == id))
+        .is_some_and(|a| !a.keep_awake)
 }
 
 /// Whether the account behind a window label may notify. Unknown accounts
@@ -394,6 +415,23 @@ mod tests {
         )
         .unwrap();
         assert!(old.accounts[0].notifications);
+    }
+
+    #[test]
+    fn keeping_an_account_awake_is_per_account_and_off_in_old_files() {
+        let mut f = AccountsFile::default();
+        let other = add(&mut f, "Work");
+        set_keep_awake(&mut f, &other.id, true).unwrap();
+        assert!(may_sleep(&f, "wa-default"));
+        assert!(!may_sleep(&f, &window_label(&other.id)));
+        assert!(!may_sleep(&f, "wa-unknown"));
+        assert!(set_keep_awake(&mut f, "nope", true).is_err());
+        let back: AccountsFile = serde_json::from_str(&serde_json::to_string(&f).unwrap()).unwrap();
+        assert_eq!(back, f);
+        let old: AccountsFile =
+            serde_json::from_str(r#"{"accounts":[{"id":"default","name":"W","order":0}]}"#)
+                .unwrap();
+        assert!(may_sleep(&old, "wa-default"));
     }
 
     #[test]

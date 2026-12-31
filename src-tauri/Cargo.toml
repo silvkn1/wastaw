@@ -51,6 +51,7 @@ windows = { version = "0.62", features = [
   "Win32_Foundation",         # existing
   "Win32_System_Com",         # existing (webview2 permission handler)
   "Security_Credentials_UI",  # UserConsentVerifier + result/availability enums
+  "Win32_System_Power",       # GetSystemPowerStatus: lite mode on battery (lite.rs)
   "Win32_System_WinRT",       # IUserConsentVerifierInterop
   "Foundation",
   "Data_Xml_Dom",

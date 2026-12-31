@@ -1105,6 +1105,7 @@ fn page_state_script(app: &AppHandle, label: &str) -> String {
         + &crate::modes::blur_script(app)
         + &sensitive_script(settings.warn_sensitive)
         + &crate::tint::page_script(&tint, glass)
+        + &crate::lite::page_script(crate::lite::active(&settings))
 }
 
 /// Largest single dropped file we will inline-inject into the page. The page must
