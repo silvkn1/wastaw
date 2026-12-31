@@ -19,7 +19,10 @@
   var floating = new Map(); // controls over the messages -> "up" or "down"
   var base = new WeakMap(); // element -> its own styles, read before we touch it
   var layout = null;        // what the last pass found and did
-  var observed = [];
+  var observed = [], measured = "";
+  // Kept while a chat is being built: every new text of our sheet makes the
+  // browser restyle the whole page, and rules without a match cost nothing.
+  var lastSize = null;
   var wall = "", wallOf = null, themeDirty = false;
   // The self-check failed once: never widen the message area again on this page.
   var failed = false;
@@ -439,17 +442,17 @@
     var boxes = !failed && supportsBlur() ? rowOf(f) : null, others = boxes ? othersOf(boxes) : [];
     // Widened messages would cover it. Not a failure: the next chat may have none.
     if (others.some(function (el) { return el.getBoundingClientRect().height > 0; })) boxes = null;
-    if (themeDirty || wallOf !== f.main || !layout || !same(key, layout.key)) {
+    if (f.main && (themeDirty || wallOf !== f.main || !layout || !same(key, layout.key))) {
       wall = readWall(f.main);
       wallOf = f.main;
-      themeDirty = false;
     }
+    themeDirty = false;
     var head = 0, foot = 0;
     if (boxes) {
       head = boxes.head.getBoundingClientRect().height;
       foot = boxes.foot.getBoundingClientRect().height;
       // Hidden or very short for now: not a failure, a size change brings us back.
-      if (f.main.clientHeight <= head + foot + 40) boxes = null;
+      if (!head || !foot || f.main.clientHeight <= head + foot + 40) boxes = null;
     }
     var dark = isDark(f), wanted = plan(f, boxes), size = null, before = null, where = null;
     if (boxes) size = { head: head, foot: foot, area: own(boxes.area), scroller: own(f.scroller) };
@@ -461,26 +464,28 @@
     if (boxes) {
       before = { head: f.head.getBoundingClientRect(), foot: f.foot.getBoundingClientRect(), sideways: sideways(f), where: where };
     }
-    write(wanted, css(dark, size));
+    if (size) lastSize = size;
+    write(wanted, css(dark, lastSize));
     if (where) hold(where);
     if (boxes) {
       var broken = check(f, boxes, before);
       if (broken) {
         failed = true;
         console.warn("[wastaw] glass: messages cannot pass behind the bars here (" + broken + "); panels only");
-        boxes = size = null;
+        boxes = size = lastSize = null;
         write(plan(f, null), css(dark, null));
         hold(where);
       }
     }
     refraction(f);
-    layout = { key: key, parts: [f.main, f.head, f.foot], scroller: f.scroller, area: boxes && boxes.area, size: size };
+    layout = { key: key, parts: [f.main, f.head, f.foot], row: hasRow(f.main), scroller: f.scroller, area: boxes && boxes.area, size: size };
     if (size) {
       var headBox = boxes.head.getBoundingClientRect(), footBox = boxes.foot.getBoundingClientRect();
       layout.headEnd = headBox.bottom;
       layout.footStart = footBox.top;
     }
     watchSizes([f.head, f.foot, f.main].concat(others).filter(Boolean));
+    measured = sizes();
     for (var up = f.main; up && up !== document.body; up = up.parentElement) watchTheme(up);
     float();
   }
@@ -526,7 +531,7 @@
     floating = new Map();
     if (style) style.remove();
     if (svg) svg.remove();
-    style = svg = filters = canvas = layout = wallOf = null;
+    style = svg = filters = canvas = layout = wallOf = lastSize = null;
     base = new WeakMap();
     if (document.documentElement) document.documentElement.removeAttribute(ATTR);
     watchSizes([]);
@@ -542,6 +547,13 @@
     list.forEach(function (el) { resizer.observe(el); });
   }
 
+  function sizes() {
+    return observed.map(function (el) {
+      var r = el.getBoundingClientRect();
+      return r.width + "x" + r.height;
+    }).join();
+  }
+
   var THEME = { attributes: true, attributeFilter: ["class", "style", "data-theme"] };
 
   // Observing an element twice only renews its options.
@@ -553,10 +565,15 @@
     return s ? String(s.cssText).replace(/--wr-side-width:[^;]*;?/g, "").trim() : "";
   }
 
-  // The chat was closed or rebuilt: no waiting, or it shows without glass for a moment.
+  function hasRow(main) { return !!main && !!main.querySelector("[data-id]"); }
+
+  // The chat was closed, rebuilt or got its missing part: no waiting, or it shows
+  // without glass for a moment.
   function stale() {
-    return !!layout && (layout.parts[0] !== document.getElementById("main") ||
-      layout.parts.some(function (el) { return el && !el.isConnected; }));
+    if (!layout) return false;
+    var main = document.getElementById("main"), parts = layout.parts;
+    return parts[0] !== main || parts.some(function (el) { return el && !el.isConnected; }) ||
+      !!main && (!parts[1] && !!barOf(main, "header") || !parts[2] && !!barOf(main, "footer") || !layout.row && hasRow(main));
   }
 
   function pass() {
@@ -564,7 +581,11 @@
     if (!f) return restore();
     var key = signature(f);
     if (themeDirty || !layout || !same(key, layout.key)) apply(f, key);
-    else float();
+    else {
+      // The rows are not part of the signature.
+      layout.row = layout.row || hasRow(f.main);
+      float();
+    }
   }
 
   function schedule() {
@@ -574,7 +595,9 @@
 
   // A bar or the chat changed size: follow before the next paint.
   function resized() {
-    var f = layout && find();
+    // Watching an element reports it once at once, with the size we just used.
+    if (!layout || sizes() === measured) return;
+    var f = find();
     if (f) apply(f, signature(f));
   }
 

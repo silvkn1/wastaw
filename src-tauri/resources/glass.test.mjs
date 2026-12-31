@@ -532,6 +532,50 @@ test('a rebuilt chat turns to glass before it is painted, not 100 ms later', asy
   assert.ok(w.tokens(w.parts.head).includes('head'));
 });
 
+test('switching chats: same sheet, one pass, bars that come late are glass before the paint', async () => {
+  const w = world({ initial: true });
+  w.start();
+  await w.settle();
+  const before = w.sheet();
+  w.parts.main.remove();
+  await flush();
+  assert.equal(w.sheet(), before, 'the sheet does not change while no chat is there');
+  w.addMain();
+  const foot = w.parts.footBox;
+  foot.remove();
+  await flush();
+  assert.equal(w.sheet(), before, 'nor while the chat is half built');
+  w.parts.main.appendChild(foot);
+  await flush();
+  // Without the 100 ms timer.
+  assert.ok(w.tokens(w.parts.foot).includes('foot'));
+  assert.ok(widened(w));
+  assert.equal(w.sheet(), before);
+});
+
+test('rows that come back into the same chat do not make every later change a pass', async () => {
+  const w = world({ initial: true });
+  w.start();
+  await w.settle();
+  // Measured again (a reply makes the footer taller) while the list is empty.
+  for (const row of [...w.parts.scroller.children]) row.remove();
+  w.size.foot += 30;
+  w.resize();
+  w.addRow();
+  await w.settle();
+  const before = w.measures();
+  for (let i = 0; i < 20; i++) { w.make('span', 'note' + i, w.parts.area); await flush(); }
+  assert.equal(w.measures(), before);
+});
+
+test('a size report without a new size costs no pass', () => {
+  const w = world({ initial: true });
+  w.start();
+  w.parts.head.removeAttribute(ATTR);
+  w.resize();
+  assert.deepEqual(w.tokens(w.parts.head), [], 'nothing was written again');
+});
+
 test('dragging the list width does not read the theme again', async () => {
   const w = world({ initial: true });
   w.start();
