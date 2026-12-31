@@ -124,5 +124,8 @@ jobs:
       - name: page renewal tests
         run: node --test src-tauri/resources/idle.test.mjs
 
+      - name: typing dots, incoming animation and focus mode tests
+        run: node --test src-tauri/resources/incoming-animation.test.mjs src-tauri/resources/focus.test.mjs
+
       - name: sensitive data warning and account menu tests
         run: node --test src-tauri/resources/sensitive.test.mjs settings-ui/main.test.mjs

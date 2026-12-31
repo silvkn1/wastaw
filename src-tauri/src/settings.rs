@@ -118,6 +118,13 @@ pub struct Settings {
     /// iOS-style animation when a message is sent. On by default in this fork.
     /// Read when an account page is created, so a change applies after a restart.
     pub send_animation: bool,
+    /// A bubble with three dots in the open chat while the other side is typing.
+    /// Like the next two, read when an account page is created.
+    pub typing_dots: bool,
+    /// An arriving message grows out of the dots, or out of a small bubble.
+    pub receive_animation: bool,
+    /// Ctrl+Shift+F hides the chat list until it is pressed again.
+    pub focus_mode: bool,
     /// Show unread counts: on the tray icon, the dock/taskbar badge, the window
     /// title and in the app's own account lists (issue #100). Notifications are
     /// unaffected. On by default.
@@ -199,6 +206,9 @@ impl Default for Settings {
             page_overlays: true,
             sidebar_resize: false,
             send_animation: true,
+            typing_dots: true,
+            receive_animation: true,
+            focus_mode: true,
             show_unread_counts: true,
             show_profile_picker: false,
             sleep_idle_hours: 0,
@@ -257,6 +267,9 @@ pub fn restart_needed(
         || start.page_overlays != now.page_overlays
         || start.sidebar_resize != now.sidebar_resize
         || start.send_animation != now.send_animation
+        || start.typing_dots != now.typing_dots
+        || start.receive_animation != now.receive_animation
+        || start.focus_mode != now.focus_mode
         || start.show_profile_picker != now.show_profile_picker
         || (linux && start.rendering != now.rendering)
         || single_window.is_some_and(|running| running != wanted)
@@ -959,12 +972,15 @@ mod tests {
         let start = Settings::default();
         let needed = |now: &Settings| restart_needed(&start, now, "", false, None, false);
         assert!(!needed(&start));
-        let changes: [fn(&mut Settings); 6] = [
+        let changes: [fn(&mut Settings); 9] = [
             |s| s.suppress_web_notification_sounds = true,
             |s| s.hide_app_banner = false,
             |s| s.page_overlays = false,
             |s| s.sidebar_resize = true,
             |s| s.send_animation = false,
+            |s| s.typing_dots = false,
+            |s| s.receive_animation = false,
+            |s| s.focus_mode = false,
             |s| s.show_profile_picker = true,
         ];
         for change in changes {

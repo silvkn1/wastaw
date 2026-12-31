@@ -141,6 +141,9 @@
     if(window.__WHATRUST_NO_OVERLAY){if(host&&host.isConnected)host.remove();var seen=messageRows();report(false,seen.length>0);scanMessages(seen);if(observer)observer.takeRecords();return;}
     // The window's own tabs switch accounts and open Settings.
     if(state.tabs){if(host&&host.isConnected){if(menu.open)menu.close();host.remove();}misses=0;var here=messageRows();report(true,here.length>0);scanMessages(here);if(observer)observer.takeRecords();return;}
+    // Focus mode (focus.js) hides the header with the list. Our place in it is
+    // still there: keep it, or the window would get its fallback bar.
+    if(window.__wastawFocus&&window.__wastawFocus.active()){misses=0;scanMessages(messageRows());if(observer)observer.takeRecords();return;}
     var target=anchor();if(!host)create();
     var resizeNode=document.getElementById("side")||document.documentElement;
     if(resizeObserver&&resizeTarget!==resizeNode){resizeObserver.disconnect();resizeObserver.observe(resizeNode);resizeTarget=resizeNode;}

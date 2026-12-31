@@ -104,9 +104,11 @@ Di Windows, installer mendaftarkan Wastaw sebagai pembuka tautan `whatsapp://`, 
 - Beberapa akun WhatsApp sekaligus, masing-masing dengan login terpisah. `Ctrl+1` sampai `Ctrl+9` untuk berpindah akun. Di macOS perlu versi 14 atau lebih baru.
 - Tab akun: jika ada dua akun atau lebih, semuanya tampil di bagian atas jendela beserta jumlah chat yang belum dibaca. Bisa dimatikan di **Pengaturan → Akun**. Di Linux dan macOS perlu mode satu jendela.
 - Akun yang lama tidak dibuka bisa ditidurkan untuk menghemat memori. Selama tidur, akun itu tidak menerima notifikasi. Akun penting bisa dikecualikan.
-- Mode Ringan mematikan gaya kaca dan animasi kirim, selalu atau hanya saat memakai baterai (Windows). Pilih di **Pengaturan → Tampilan**.
+- Mode Ringan mematikan gaya kaca dan animasi chat, selalu atau hanya saat memakai baterai (Windows). Pilih di **Pengaturan → Tampilan**.
 - Login tersimpan, jadi kode QR cukup dipindai sekali.
 - Ikon tray dengan penanda pesan belum dibaca. Menutup jendela tidak menghentikan aplikasi, kecuali diubah di Pengaturan.
+- Titik mengetik ala iOS: balon tiga titik muncul saat lawan bicara mengetik, lalu membesar menjadi pesannya.
+- Mode fokus: `Ctrl+Shift+F` menyembunyikan daftar chat sampai ditekan lagi.
 - Pintasan global untuk menampilkan atau menyembunyikan jendela.
 - Warna tema untuk Wastaw dan WhatsApp: Hijau (bawaan), Biru, Ungu, Merah muda, Jingga, atau Abu-abu. Pilih di **Pengaturan → Tampilan**.
 - Gaya kaca: panel tembus pandang dengan blur, dan pesan terlihat buram saat lewat di belakang bagian atas chat dan kolom ketik. Aktifkan di **Pengaturan → Tampilan → Gaya**.

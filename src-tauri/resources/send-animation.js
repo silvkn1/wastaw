@@ -356,7 +356,7 @@
     }
     if (!view) return [];
     return out.map(boxOf).filter(function (el) {
-      if (!(el instanceof HTMLElement)) return false;
+      if (!(el instanceof HTMLElement) || el.getAttribute("data-whatrust") === "typing") return false; // the dots stay below the new message
       var r = el.getBoundingClientRect();
       if (!r.height || r.bottom < view.top - 80 || r.top > view.bottom + 80) return false;
       return !isNew(el, known);

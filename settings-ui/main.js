@@ -1,7 +1,7 @@
 const invoke = window.__TAURI__.core.invoke;
 const LANGS = ["pt-BR", "en", "es", "ar", "id", "tr"];
 const TINTS = ["green", "blue", "purple", "pink", "orange", "slate"];
-const BOOLS = ["close_to_tray", "start_minimized", "autostart", "notifications", "notification_sound", "suppress_web_notification_sounds", "hotkey_enabled", "blur_hotkey_enabled", "menu_bar_icon", "menubar_only", "hide_dock_icon", "notify_when_focused", "notify_active_chat", "respect_muted", "quiet_hours", "single_window", "auto_update_check", "auto_update_install", "hide_app_banner", "page_overlays", "sidebar_resize", "send_animation", "show_unread_counts", "show_profile_picker", "auto_extract_zips", "notify_when_locked", "block_capture", "warn_sensitive", "account_tabs"];
+const BOOLS = ["close_to_tray", "start_minimized", "autostart", "notifications", "notification_sound", "suppress_web_notification_sounds", "hotkey_enabled", "blur_hotkey_enabled", "menu_bar_icon", "menubar_only", "hide_dock_icon", "notify_when_focused", "notify_active_chat", "respect_muted", "quiet_hours", "single_window", "auto_update_check", "auto_update_install", "hide_app_banner", "page_overlays", "sidebar_resize", "send_animation", "typing_dots", "receive_animation", "focus_mode", "show_unread_counts", "show_profile_picker", "auto_extract_zips", "notify_when_locked", "block_capture", "warn_sensitive", "account_tabs"];
 const ZOOM_DEFAULT = 1;
 const SINGLE_WINDOW_SUBTITLE = "As contas ocultas continuam conectadas.";
 // The controls a change to which is saved. Accounts, scenes, replies, the lock

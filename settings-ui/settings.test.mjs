@@ -252,7 +252,7 @@ const STORED = {
   menu_bar_icon: true, menubar_only: false, hide_dock_icon: false, single_window: false, notify_when_focused: true,
   notify_active_chat: true, respect_muted: true, quiet_hours: false, quiet_start: "22:00", quiet_end: "08:00",
   suppress_web_notification_sounds: false, auto_update_check: true, auto_update_install: false,
-  hide_app_banner: true, page_overlays: true, sidebar_resize: false, send_animation: true, show_unread_counts: true,
+  hide_app_banner: true, page_overlays: true, sidebar_resize: false, send_animation: true, typing_dots: true, receive_animation: true, focus_mode: true, show_unread_counts: true,
   show_profile_picker: false, sleep_idle_hours: 0, auto_extract_zips: false, notify_when_locked: false,
   block_capture: false, warn_sensitive: false, account_tabs: true, proxy_mode: "off", proxy_host: "", proxy_port: 0,
   modes: [], replies: [],
@@ -369,7 +369,7 @@ const OLD_IDS = "back-to-chat nav_version sec-contas startup_account single_wind
 const SECTIONS = {
   "sec-geral": ["autostart", "start_minimized", "close_to_tray", "menu_bar_icon_row", "menubar_only", "hide_dock_icon", "language", "choose_download_dir", "auto_extract_zips", "export_backup", "import_backup"],
   "sec-contas": ["accounts-list", "new_account_name", "macos-note", "accounts-note", "account_tabs", "startup_account", "show_profile_picker", "single_window_row", "sleep_idle_hours"],
-  "sec-aparencia": ["theme", "tint_title", "glass", "zoom", "send_animation", "sidebar_resize", "show_unread_counts", "page_overlays", "title_bar_row", "choose_icon"],
+  "sec-aparencia": ["theme", "tint_title", "glass", "zoom", "send_animation", "typing_dots", "receive_animation", "focus_mode", "sidebar_resize", "show_unread_counts", "page_overlays", "title_bar_row", "choose_icon"],
   "sec-notificacoes": ["notifications", "notification_sound", "choose_notification_sound", "notification_volume", "call_volume", "notify_when_focused", "notify_active_chat", "notify_when_locked", "respect_muted", "quiet_hours", "quiet_times_row", "test-notification", "windows-notifications", "diagnostic-note"],
   "sec-seguranca": ["lock-disabled", "lock-enabled", "block_capture", "warn_sensitive"],
   "sec-ambientes": ["modes-list", "mode_editor", "replies-list", "reply_editor", "reminders-list"],

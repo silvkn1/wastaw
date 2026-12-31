@@ -193,3 +193,24 @@ test('with tabs, the header is measured once, and again when it was replaced', (
   pass();
   assert.ok(measured > 0);
 });
+
+test('focus mode neither removes the switcher nor reports it as gone', () => {
+  const calls = [], timers = [], observers = [];
+  const header = new Node('header');
+  let width = 600, focus = false;
+  header.getBoundingClientRect = () => ({ left: 0, top: 0, width, height: 60, right: width, bottom: 60 });
+  header.querySelector = () => ({});
+  const h = harness({ calls, timers, header, observers });
+  h.window.__wastawFocus = { active: () => focus };
+  h.window.__whatrustState(state());
+  const pass = () => {
+    for (let i = 0; i < 6; i++) { observers[0]([{ target: null }]); timers.splice(0).forEach(fn => fn()); }
+    return [header.children.filter(n => n.id === '__whatrust_controls').length, calls.filter(c => c[0] === 'report_integration').pop()[1].mounted];
+  };
+  assert.deepEqual(pass(), [1, true]);
+  focus = true;
+  width = 0; // no longer a place for the controls, as with a hidden header
+  assert.deepEqual(pass(), [1, true]);
+  focus = false;
+  assert.deepEqual(pass(), [0, false]);
+});

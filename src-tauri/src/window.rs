@@ -110,6 +110,17 @@ fn glass_init_script(on: bool) -> String {
     format!("window.__WASTAW_GLASS={on};\n{GLASS_JS}")
 }
 
+/// The typing dots and the growing bubble share a script; nothing when both are off.
+fn incoming_init_script(dots: bool, grow: bool) -> String {
+    if !dots && !grow {
+        return String::new();
+    }
+    format!(
+        "window.__WASTAW_INCOMING={{dots:{dots},grow:{grow}}};{}",
+        include_str!("../resources/incoming-animation.js")
+    )
+}
+
 /// The flag and the script as one, so the flag is always set first.
 fn sensitive_init_script(on: bool) -> String {
     format!("window.__wastawWarnSensitive={on};\n{SENSITIVE_JS}")
@@ -256,6 +267,15 @@ macro_rules! account_webview {
             })
             .initialization_script(if crate::settings::load($app).send_animation {
                 SEND_ANIMATION_JS
+            } else {
+                ""
+            })
+            .initialization_script(incoming_init_script(
+                crate::settings::load($app).typing_dots,
+                crate::settings::load($app).receive_animation
+            ))
+            .initialization_script(if crate::settings::load($app).focus_mode {
+                include_str!("../resources/focus.js")
             } else {
                 ""
             })
@@ -2991,6 +3011,15 @@ mod tests {
                 "{file}"
             );
         }
+    }
+
+    #[test]
+    fn the_incoming_animation_is_left_out_when_both_parts_are_off() {
+        use super::incoming_init_script;
+        assert_eq!(incoming_init_script(false, false), "");
+        let script = incoming_init_script(true, false);
+        assert!(script.starts_with("window.__WASTAW_INCOMING={dots:true,grow:false};"));
+        assert!(script.contains("__wastawIncoming"));
     }
 
     #[test]

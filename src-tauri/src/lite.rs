@@ -1,6 +1,6 @@
 //! Settings → Appearance → Lite mode: `off` (default), `battery` or `on`.
 //!
-//! While it applies, the glass style and the send animation are off. The saved
+//! While it applies, the glass style and the chat animations are off. The saved
 //! choices for those stay as they are and come back when it ends. `battery`
 //! needs to know the power source, which is only read on Windows.
 
@@ -41,9 +41,9 @@ pub fn glass(s: &Settings) -> bool {
     s.glass && !active(s)
 }
 
-/// Tell a WhatsApp page, where send-animation.js may be loaded.
+/// Tell a WhatsApp page, where the animation scripts may be loaded.
 pub fn page_script(active: bool) -> String {
-    format!("window.__whatrustSendAnimation&&window.__whatrustSendAnimation.pause({active});")
+    format!("for(const a of [window.__whatrustSendAnimation,window.__wastawIncoming])a&&a.pause({active});")
 }
 
 /// The state at startup, before the first window is built.

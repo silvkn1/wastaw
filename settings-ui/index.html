@@ -214,7 +214,7 @@
           </div>
           <label class="row">
             <span class="row-text"><span class="row-title">Modo leve</span>
-              <span class="row-subtitle">Desliga o estilo de vidro e a animação de envio enquanto estiver ativo.</span></span>
+              <span class="row-subtitle">Desliga o estilo de vidro e as animações da conversa enquanto estiver ativo.</span></span>
             <select id="lite_mode">
               <option value="off">Desligado</option>
               <option value="battery">Só na bateria</option>
@@ -238,6 +238,20 @@
           <label class="row">
             <span class="row-text"><span class="row-title">Animação de envio no estilo iOS</span></span>
             <input type="checkbox" class="switch" id="send_animation" />
+          </label>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Pontinhos enquanto a outra pessoa digita</span></span>
+            <input type="checkbox" class="switch" id="typing_dots" />
+          </label>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Animação ao receber mensagens</span>
+              <span class="row-subtitle">O balão cresce até o tamanho da mensagem.</span></span>
+            <input type="checkbox" class="switch" id="receive_animation" />
+          </label>
+          <label class="row">
+            <span class="row-text"><span class="row-title">Modo foco</span>
+              <span class="row-subtitle">Ctrl+Shift+F oculta a lista de conversas até você pressionar de novo.</span></span>
+            <input type="checkbox" class="switch" id="focus_mode" />
           </label>
           <label class="row">
             <span class="row-text"><span class="row-title">Ajustar a largura da lista de conversas</span></span>
@@ -805,6 +819,8 @@
       <h2 id="news_title">O que há de novo</h2>
       <h3>Nesta atualização</h3>
       <ul>
+        <li>Pontinhos enquanto a outra pessoa digita, que crescem e viram a mensagem.</li>
+        <li>Modo foco: Ctrl+Shift+F mostra só a conversa aberta.</li>
         <li>Botão de privacidade na barra do topo.</li>
         <li>Modo leve: desliga o estilo de vidro e a animação de envio, sempre ou só na bateria (Windows).</li>
         <li>Contas importantes podem ficar sempre conectadas quando as outras são suspensas.</li>
@@ -837,6 +853,7 @@
         <div class="key-row"><dt>Escolher o que é desfocado</dt><dd><code>Ctrl+Shift+P</code></dd></div>
         <div class="key-row"><dt>Configurações do Wastaw</dt><dd><code>Ctrl+,</code></dd></div>
         <div class="key-row"><dt>Gerenciar contas</dt><dd><code>Ctrl+Shift+A</code></dd></div>
+        <div class="key-row"><dt>Mostrar só a conversa aberta, ou voltar</dt><dd><code>Ctrl+Shift+F</code></dd></div>
         <div class="key-row"><dt>Aumentar o zoom</dt><dd><code>Ctrl + +</code></dd></div>
         <div class="key-row"><dt>Diminuir o zoom</dt><dd><code>Ctrl+-</code></dd></div>
         <div class="key-row"><dt>Zoom padrão</dt><dd><code>Ctrl+0</code></dd></div>
