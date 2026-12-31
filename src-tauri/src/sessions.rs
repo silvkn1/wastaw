@@ -116,6 +116,12 @@ pub struct Sessions {
     controls_seq: Mutex<HashMap<String, u64>>,
     /// When each account view was last shown (or built), for idle sleep.
     last_seen: Mutex<HashMap<String, std::time::Instant>>,
+    /// When each loaded account was last seen on screen, or first seen at all.
+    #[cfg(windows)]
+    on_screen_at: Mutex<HashMap<String, std::time::Instant>>,
+    /// Accounts whose webview was replaced under the same label.
+    #[cfg(windows)]
+    replaced: Mutex<HashSet<String>>,
     /// Accounts `sleep_idle` unloaded and nobody opened since.
     asleep: Mutex<HashSet<String>>,
 }
@@ -1035,17 +1041,7 @@ pub fn sleep_idle(app: &AppHandle) {
         if !idle.is_some_and(|idle| idle_too_long(idle, hours)) {
             continue;
         }
-        if view.close().is_ok() {
-            crate::lock::guard(&state(app).view_visibility).remove(&label);
-            crate::lock::guard(&state(app).last_seen).remove(&label);
-            crate::lock::guard(&state(app).fallback).remove(&label);
-            // A controls report still settling for this view is now moot.
-            crate::lock::guard(&state(app).controls_seq).remove(&label);
-            app.state::<crate::integration::Integration>()
-                .0
-                .lock()
-                .unwrap()
-                .remove(&label);
+        if unload(app, &view) {
             crate::lock::guard(&state(app).asleep).insert(label);
             unloaded = true;
             crate::dlog::log("sleep: idle account unloaded");
@@ -1054,6 +1050,93 @@ pub fn sleep_idle(app: &AppHandle) {
     if unloaded {
         crate::integration::broadcast(app);
     }
+}
+
+/// Close an account's webview and forget what was known about its page.
+fn unload(app: &AppHandle, view: &tauri::Webview) -> bool {
+    if view.close().is_err() {
+        return false;
+    }
+    let label = view.label();
+    crate::lock::guard(&state(app).view_visibility).remove(label);
+    crate::lock::guard(&state(app).last_seen).remove(label);
+    crate::lock::guard(&state(app).fallback).remove(label);
+    // A controls report still settling for this view is now moot.
+    crate::lock::guard(&state(app).controls_seq).remove(label);
+    crate::lock::guard(&app.state::<crate::integration::Integration>().0).remove(label);
+    true
+}
+
+/// Kept by memory.rs, which looks every second and a half.
+#[cfg(windows)]
+pub fn note_on_screen(app: &AppHandle, label: &str, on_screen: bool) {
+    let sessions = state(app);
+    let mut at = crate::lock::guard(&sessions.on_screen_at);
+    let now = std::time::Instant::now();
+    let last = at.entry(label.into()).or_insert(now);
+    if on_screen {
+        *last = now;
+    }
+}
+
+#[cfg(windows)]
+pub fn off_screen_for(app: &AppHandle, label: &str) -> std::time::Duration {
+    let at = crate::lock::guard(&state(app).on_screen_at)
+        .get(label)
+        .copied();
+    at.map_or_else(Default::default, |t| t.elapsed())
+}
+
+#[cfg(windows)]
+pub fn take_replaced(app: &AppHandle) -> HashSet<String> {
+    std::mem::take(&mut *crate::lock::guard(&state(app).replaced))
+}
+
+/// Accounts whose chat list has loaded.
+#[cfg(windows)]
+pub fn loaded_accounts(app: &AppHandle) -> Vec<String> {
+    let integration = app.state::<crate::integration::Integration>();
+    let adapters = crate::lock::guard(&integration.0);
+    let ready = adapters.iter().filter(|(_, a)| a.ready);
+    ready.map(|(label, _)| label.clone()).collect()
+}
+
+/// Give an account of the hidden main window a new page. Never while the window
+/// is shown, even for an account behind another tab: a new webview starts on top
+/// and takes the keyboard. Main thread.
+#[cfg(windows)]
+pub fn renew(app: &AppHandle, label: &str) -> bool {
+    let Some(view) = app.get_webview(label) else {
+        return false;
+    };
+    let call = app
+        .get_webview_window(&format!("callpopup-{label}"))
+        .is_some();
+    let window = view.window();
+    let hidden = !window.is_visible().unwrap_or(true) || window.is_minimized().unwrap_or(false);
+    if call || window.label() != "main" || !hidden {
+        return false;
+    }
+    let account = accounts::id_from_label(label).and_then(|id| {
+        let list = accounts::load(app).accounts;
+        list.into_iter().find(|a| a.id == id)
+    });
+    let Some(account) = account else {
+        return false;
+    };
+    // The selected account of a hidden window stays selected throughout.
+    if !unload(app, &view) {
+        return false;
+    }
+    crate::lock::guard(&state(app).replaced).insert(label.into());
+    crate::lock::guard(&state(app).on_screen_at).remove(label);
+    if let Err(e) = open_account(app, &account, true) {
+        crate::dlog::log(&format!("memory: page not rebuilt: {e}"));
+        // Until `wake`, which refresh.rs tries again.
+        crate::lock::guard(&state(app).asleep).insert(label.into());
+    }
+    crate::integration::broadcast(app);
+    true
 }
 
 pub fn asleep(app: &AppHandle, id: &str) -> bool {

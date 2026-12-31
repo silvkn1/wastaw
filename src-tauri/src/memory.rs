@@ -1,4 +1,5 @@
-//! Issue #101: lower WebView2's memory while the window is hidden to the tray.
+//! Issue #101: lower WebView2's memory while the window is hidden to the tray,
+//! and that of an account whose tab has not been the open one for a while.
 //!
 //! WebView2 has an official hint for this, `ICoreWebView2_19::MemoryUsageTargetLevel`.
 //! `LOW` makes the browser process trim its working set, but - unlike suspending
@@ -24,6 +25,21 @@ pub enum Level {
     Low,
 }
 
+/// How long an account behind another tab stays at NORMAL, so that going back
+/// and forth between accounts is not slowed down.
+#[cfg(any(windows, test))]
+const BEHIND: Duration = Duration::from_secs(120);
+
+#[cfg(any(windows, test))]
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum Place {
+    Shown,
+    /// In a window that is shown, behind another account.
+    Behind,
+    /// Its window is hidden or minimized.
+    Hidden,
+}
+
 /// How long a page may take to load before a hidden window trims it anyway.
 #[cfg(any(windows, test))]
 const LOAD_LIMIT: Duration = Duration::from_secs(120);
@@ -33,6 +49,7 @@ struct View {
     first_seen: Instant,
     /// Webviews start at NORMAL.
     level: Level,
+    behind_since: Option<Instant>,
 }
 
 /// Tracks the level of each account webview; yields only what must change.
@@ -48,26 +65,44 @@ pub struct Tracker {
 
 #[cfg(any(windows, test))]
 impl Tracker {
-    /// `views`: each account webview's label and whether its page finished loading.
+    /// The account has a new webview, which starts at NORMAL.
+    pub fn forget(&mut self, label: &str) {
+        self.views.remove(label);
+    }
+
+    /// `views`: each account webview's label, where it is, and whether its page
+    /// finished loading.
     pub fn observe(
         &mut self,
-        visible: bool,
-        views: &[(String, bool)],
+        views: &[(String, Place, bool)],
         now: Instant,
     ) -> Vec<(String, Level)> {
         self.views
-            .retain(|label, _| views.iter().any(|(live, _)| live == label));
+            .retain(|label, _| views.iter().any(|(live, ..)| live == label));
         let mut changes = Vec::new();
-        for (label, ready) in views {
+        for (label, place, ready) in views {
             let view = self.views.entry(label.clone()).or_insert(View {
                 first_seen: now,
                 level: Level::Normal,
+                behind_since: None,
             });
+            let trim = match place {
+                Place::Shown => false,
+                Place::Hidden => true,
+                Place::Behind => {
+                    let since = *view.behind_since.get_or_insert(now);
+                    view.level == Level::Low || now.duration_since(since) >= BEHIND
+                }
+            };
+            if *place == Place::Shown {
+                view.behind_since = None;
+            }
             let settled = *ready || now.duration_since(view.first_seen) >= LOAD_LIMIT;
-            let wanted = match (visible, settled) {
-                (true, _) => Level::Normal,
-                (false, true) => Level::Low,
-                (false, false) => view.level,
+            let wanted = match (trim, settled) {
+                (true, true) => Level::Low,
+                (true, false) => view.level,
+                (false, _) if *place == Place::Behind => view.level,
+                (false, _) => Level::Normal,
             };
             if view.level != wanted {
                 view.level = wanted;
@@ -86,33 +121,46 @@ pub fn start(app: &tauri::AppHandle) {
         let mut tracker = Tracker::default();
         loop {
             std::thread::sleep(Duration::from_millis(1500));
-            let Some(main) = app.get_window("main") else {
-                continue;
-            };
-            let visible =
-                main.is_visible().unwrap_or(true) && !main.is_minimized().unwrap_or(false);
-            let mut views: Vec<(String, bool)> = app
+            for label in crate::sessions::take_replaced(&app) {
+                tracker.forget(&label);
+            }
+            let mut views: Vec<(String, Place, bool)> = app
                 .webviews()
-                .into_keys()
-                .filter(|label| label.starts_with("wa-"))
-                .map(|label| (label, false))
+                .into_iter()
+                .filter(|(label, _)| label.starts_with("wa-"))
+                .map(|(label, view)| {
+                    let window = view.window();
+                    let hidden = !window.is_visible().unwrap_or(true)
+                        || window.is_minimized().unwrap_or(false);
+                    let place = if hidden {
+                        Place::Hidden
+                    } else if crate::sessions::selected(&app, window.label()).as_deref()
+                        == Some(label.as_str())
+                    {
+                        Place::Shown
+                    } else {
+                        Place::Behind
+                    };
+                    crate::sessions::note_on_screen(&app, &label, place == Place::Shown);
+                    (label, place, false)
+                })
                 .collect();
             {
                 let state = app.state::<crate::integration::Integration>();
                 let adapters = crate::lock::guard(&state.0);
-                for (label, ready) in &mut views {
+                for (label, _, ready) in &mut views {
                     *ready = adapters.get(label).is_some_and(|a| a.ready);
                 }
             }
-            let changes = tracker.observe(visible, &views, Instant::now());
+            let changes = tracker.observe(&views, Instant::now());
             for (label, level) in &changes {
                 apply(&app, label, *level);
             }
-            if let Some((_, level)) = changes.first() {
-                crate::dlog::log(&format!(
-                    "memory: target {level:?} on {} webview(s)",
-                    changes.len()
-                ));
+            for level in [Level::Normal, Level::Low] {
+                let count = changes.iter().filter(|(_, l)| *l == level).count();
+                if count > 0 {
+                    crate::dlog::log(&format!("memory: target {level:?} on {count} webview(s)"));
+                }
             }
         }
     });
@@ -157,23 +205,84 @@ mod tests {
         list.iter().map(|(l, r)| (l.to_string(), *r)).collect()
     }
 
+    fn see(
+        t: &mut Tracker,
+        place: Place,
+        list: &[(String, bool)],
+        now: Instant,
+    ) -> Vec<(String, Level)> {
+        let list: Vec<_> = list.iter().map(|(l, r)| (l.clone(), place, *r)).collect();
+        t.observe(&list, now)
+    }
+
+    #[test]
+    fn an_account_behind_another_tab_is_trimmed_after_a_while() {
+        let (mut t, now) = (Tracker::default(), Instant::now());
+        let one = views(&[("wa-a", true)]);
+        see(&mut t, Place::Shown, &one, now);
+        assert_eq!(see(&mut t, Place::Behind, &one, now), []);
+        // Back in front, so the wait starts again.
+        see(&mut t, Place::Shown, &one, now + BEHIND / 2);
+        assert_eq!(see(&mut t, Place::Behind, &one, now + BEHIND), []);
+        assert_eq!(
+            see(&mut t, Place::Behind, &one, now + 2 * BEHIND),
+            [("wa-a".into(), Level::Low)]
+        );
+        assert_eq!(
+            see(&mut t, Place::Shown, &one, now + 2 * BEHIND),
+            [("wa-a".into(), Level::Normal)]
+        );
+    }
+
+    #[test]
+    fn showing_the_window_leaves_the_other_accounts_trimmed() {
+        let (mut t, now) = (Tracker::default(), Instant::now());
+        let one = views(&[("wa-a", true)]);
+        see(&mut t, Place::Hidden, &one, now);
+        assert_eq!(see(&mut t, Place::Behind, &one, now), []);
+    }
+
+    #[test]
+    fn a_renewed_page_is_trimmed_again() {
+        let (mut t, now) = (Tracker::default(), Instant::now());
+        see(&mut t, Place::Hidden, &views(&[("wa-a", true)]), now);
+        t.forget("wa-a");
+        assert_eq!(
+            see(&mut t, Place::Hidden, &views(&[("wa-a", false)]), now),
+            []
+        );
+        assert_eq!(
+            see(&mut t, Place::Hidden, &views(&[("wa-a", true)]), now),
+            [("wa-a".into(), Level::Low)]
+        );
+    }
+
     #[test]
     fn only_changes_are_applied() {
         let (mut t, now) = (Tracker::default(), Instant::now());
         let one = views(&[("wa-a", true)]);
-        assert_eq!(t.observe(true, &one, now), []);
-        assert_eq!(t.observe(false, &one, now), [("wa-a".into(), Level::Low)]);
-        assert_eq!(t.observe(false, &one, now), []);
-        assert_eq!(t.observe(true, &one, now), [("wa-a".into(), Level::Normal)]);
+        assert_eq!(see(&mut t, Place::Shown, &one, now), []);
+        assert_eq!(
+            see(&mut t, Place::Hidden, &one, now),
+            [("wa-a".into(), Level::Low)]
+        );
+        assert_eq!(see(&mut t, Place::Hidden, &one, now), []);
+        assert_eq!(
+            see(&mut t, Place::Shown, &one, now),
+            [("wa-a".into(), Level::Normal)]
+        );
     }
 
     #[test]
     fn a_start_in_the_tray_is_trimmed_once_loaded() {
         let (mut t, now) = (Tracker::default(), Instant::now());
-        assert_eq!(t.observe(false, &views(&[("wa-a", false)]), now), []);
+        assert_eq!(
+            see(&mut t, Place::Hidden, &views(&[("wa-a", false)]), now),
+            []
+        );
         let loaded = views(&[("wa-a", true)]);
         assert_eq!(
-            t.observe(false, &loaded, now),
+            see(&mut t, Place::Hidden, &loaded, now),
             [("wa-a".into(), Level::Low)]
         );
     }
@@ -182,9 +291,9 @@ mod tests {
     fn a_page_that_never_loads_is_trimmed_in_the_end() {
         let (mut t, now) = (Tracker::default(), Instant::now());
         let stuck = views(&[("wa-a", false)]);
-        assert_eq!(t.observe(false, &stuck, now), []);
+        assert_eq!(see(&mut t, Place::Hidden, &stuck, now), []);
         assert_eq!(
-            t.observe(false, &stuck, now + LOAD_LIMIT),
+            see(&mut t, Place::Hidden, &stuck, now + LOAD_LIMIT),
             [("wa-a".into(), Level::Low)]
         );
     }
@@ -192,18 +301,27 @@ mod tests {
     #[test]
     fn a_reload_in_the_tray_does_not_go_back_to_normal() {
         let (mut t, now) = (Tracker::default(), Instant::now());
-        t.observe(false, &views(&[("wa-a", true)]), now);
-        assert_eq!(t.observe(false, &views(&[("wa-a", false)]), now), []);
+        see(&mut t, Place::Hidden, &views(&[("wa-a", true)]), now);
+        assert_eq!(
+            see(&mut t, Place::Hidden, &views(&[("wa-a", false)]), now),
+            []
+        );
     }
 
     #[test]
     fn an_account_built_while_hidden_is_trimmed_too() {
         let (mut t, now) = (Tracker::default(), Instant::now());
-        t.observe(false, &views(&[("wa-a", true)]), now);
+        see(&mut t, Place::Hidden, &views(&[("wa-a", true)]), now);
         let both = views(&[("wa-a", true), ("wa-b", true)]);
-        assert_eq!(t.observe(false, &both, now), [("wa-b".into(), Level::Low)]);
+        assert_eq!(
+            see(&mut t, Place::Hidden, &both, now),
+            [("wa-b".into(), Level::Low)]
+        );
         // Put to sleep and rebuilt: a new webview, at NORMAL again.
-        t.observe(false, &views(&[("wa-a", true)]), now);
-        assert_eq!(t.observe(false, &both, now), [("wa-b".into(), Level::Low)]);
+        see(&mut t, Place::Hidden, &views(&[("wa-a", true)]), now);
+        assert_eq!(
+            see(&mut t, Place::Hidden, &both, now),
+            [("wa-b".into(), Level::Low)]
+        );
     }
 }

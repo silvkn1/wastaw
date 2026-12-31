@@ -34,6 +34,7 @@ mod opener;
 mod pause;
 mod preview;
 mod proxy;
+mod refresh;
 mod reminders;
 mod scrollbars;
 mod sessions;
@@ -479,6 +480,7 @@ pub fn run() {
             tray::setup(handle)?;
             update_service::start(handle);
             memory::start(handle);
+            refresh::start(handle);
             lite::start(handle);
             // Let setup return before accessing tray/window APIs again. This
             // avoids waiting on the Windows UI loop while it is being created.

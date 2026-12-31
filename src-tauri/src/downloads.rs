@@ -20,6 +20,7 @@ pub struct Downloads(Mutex<Inner>);
 #[derive(Default)]
 struct Inner {
     next_id: u64,
+    last_request: Option<std::time::Instant>,
     finished: HashMap<u64, PathBuf>,
     /// Destination chosen at request time, by URL. macOS reports no path when a
     /// download finishes, so the toast needs the one we picked.
@@ -37,6 +38,7 @@ impl Downloads {
     #[cfg(any(not(windows), test))]
     pub fn requested(&self, url: &str, destination: &Path) {
         let mut inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        inner.last_request = Some(std::time::Instant::now());
         if inner.requested.len() >= KEEP {
             inner.requested.clear();
         }
@@ -48,6 +50,7 @@ impl Downloads {
     #[cfg(any(windows, test))]
     pub fn requested_staged(&self, url: &str, destination: &Path) {
         let mut inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        inner.last_request = Some(std::time::Instant::now());
         if inner.requested.len() >= KEEP {
             inner.requested.clear();
         }
@@ -115,6 +118,15 @@ impl Downloads {
         inner.requested.remove(url);
         #[cfg(any(windows, test))]
         inner.staged.remove(url);
+    }
+
+    /// Is a download still under way? One that never reported its end, such as
+    /// that of an account put to sleep, no longer counts after an hour.
+    #[cfg(windows)]
+    pub fn running(&self) -> bool {
+        let inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let recent = |t: std::time::Instant| t.elapsed().as_secs() < 3600;
+        !inner.requested.is_empty() && inner.last_request.is_some_and(recent)
     }
 
     pub fn path(&self, id: u64) -> Option<PathBuf> {

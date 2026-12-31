@@ -240,6 +240,7 @@ macro_rules! account_webview {
                 ""
             })
             .initialization_script(MEDIA_JS)
+            .initialization_script(include_str!("../resources/idle.js"))
             .initialization_script(include_str!("../resources/privacy.js"))
             // Quick palette. Not tied to `page_overlays`: it leaves WhatsApp's
             // DOM alone until opened.

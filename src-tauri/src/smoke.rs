@@ -766,6 +766,51 @@ pub fn start(app: &AppHandle) {
             crate::dlog::log("smoke: disable_clears_hash_and_biometrics");
             result.push(json!({"test":"disable_clears_hash_and_biometrics","pass":crate::applock::load(&app)==crate::applock::AppLockConfig::default()}));
 
+            // The selected account of a hidden window gets a new page.
+            #[cfg(windows)]
+            {
+                let main = app.get_window("main").unwrap();
+                let selected = crate::sessions::selected(&app, "main").ok_or("no account")?;
+                let marked =
+                    |app: &AppHandle| eval(app, &selected, "String(window.__smokeOldPage===true)");
+                eval(&app, &selected, "window.__smokeOldPage=true")?;
+                let renew = |app: &AppHandle| {
+                    let (tx, rx) = std::sync::mpsc::channel();
+                    let (ui, label) = (app.clone(), selected.clone());
+                    let _ = app.run_on_main_thread(move || {
+                        let _ = tx.send(crate::sessions::renew(&ui, &label));
+                    });
+                    rx.recv_timeout(Duration::from_secs(30)).unwrap_or(false)
+                };
+                crate::sessions::activate(&app, &selected);
+                let shown = wait_until(|| main.is_visible().unwrap_or(false));
+                result.push(json!({"test":"page_on_screen_is_not_renewed","pass":shown&&!renew(&app)&&marked(&app)?.contains("true")}));
+                main.hide().map_err(|e| e.to_string())?;
+                let measured = crate::refresh::measure(&app, &selected).map(|(b, _)| b >> 20);
+                let renewed = wait_until(|| !main.is_visible().unwrap_or(true)) && renew(&app);
+                let kept = crate::sessions::selected(&app, "main").as_deref() == Some(&selected);
+                let hidden = !main.is_visible().unwrap_or(true);
+                result.push(json!({"test":"hidden_page_is_renewed","pass":renewed&&kept&&hidden&&measured.is_some_and(|mb|mb>10)&&marked(&app)?.contains("false"),"mb":measured}));
+                // One of the two is an added account, whose browser process ends with its page.
+                let added = crate::accounts::load(&app).accounts.into_iter().find(|a| {
+                    let label = crate::accounts::window_label(&a.id);
+                    label != selected && app.get_webview(&label).is_some()
+                });
+                let added = added.map(|a| crate::accounts::window_label(&a.id));
+                let (tx, rx) = std::sync::mpsc::channel();
+                let (ui, label) = (app.clone(), added.clone().unwrap_or_default());
+                let _ = app.run_on_main_thread(move || {
+                    let _ = tx.send(crate::sessions::renew(&ui, &label));
+                });
+                let renewed = rx.recv_timeout(Duration::from_secs(30)).unwrap_or(false);
+                let answers = added
+                    .as_ref()
+                    .is_some_and(|l| eval(&app, l, "1+1").is_ok_and(|v| v == "2"));
+                result.push(json!({"test":"other_hidden_account_is_renewed","pass":renewed&&answers,"account":added}));
+                crate::window::show_main(&app);
+                result.push(json!({"test":"renewed_page_shows_and_fills_the_window","pass":wait_until(||visible(&app,&selected).unwrap_or(false)&&fills_client(&app,&selected))}));
+            }
+
             // Isolated, finite stall validates the diagnostic path itself.
             let (tx, rx) = std::sync::mpsc::channel();
             app.run_on_main_thread(move || {
