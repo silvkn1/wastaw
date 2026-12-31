@@ -487,6 +487,18 @@ test('follows chat changes: closed, opened and rebuilt', async () => {
   assert.equal(w.svg().length, 1);
 });
 
+test('a panel laid over the chat list does not show the list through its glass', () => {
+  const w = world({ initial: true });
+  w.start();
+  const at = w.sheet().split('}').map(rule => rule.trim());
+  const page = at.find(rule => rule.startsWith('html[data-wastaw-glass="on"]{'));
+  const behind = at.find(rule => rule.startsWith('[data-wastaw-glass~="side"]::after{'));
+  const gradient = /;background:(.* fixed)/.exec(page)[1];
+  assert.ok(behind.includes('background:' + gradient), 'the same picture as the page');
+  assert.match(gradient, /,#[0-9a-f]{6} fixed$/, 'and nothing shines through it');
+  assert.match(behind, /inset:0;z-index:-2;/);
+});
+
 test('a closed drawer is not made see-through', () => {
   const w = world({ initial: false });
   w.start();

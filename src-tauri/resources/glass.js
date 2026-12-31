@@ -232,13 +232,14 @@
       return "radial-gradient(circle at " + at + ",color-mix(in srgb,color-mix(in srgb,var(--wastaw-accent-" + tone + ",#5f8f76)," + hue + ") " +
         (dark ? "46" : "58") + "%,transparent),transparent " + end + ")";
     }
+    var backdrop = glow("12% 18%", "light", "#6aa9ff 20%", "45%") + "," + glow("85% 12%", "dark", "#8b6cf0 45%", "45%") + "," +
+      glow("60% 95%", "light", "#2fb7c4 45%", "55%") + "," + (dark ? "#101418" : "#eef1f4") + " fixed";
     var inset = "rgba(134,150,160,.16)";
     var out = [
       // The gradient is the canvas of the page: an isolated app would drop below
       // everything else in <body>.
       'html[' + ATTR + '="on"]{--wastaw-glass-menu:light-dark(rgba(255,255,255,' + menu + "),rgba(35,38,38," + menu + "))" +
-        (blur ? ";--wastaw-glass-blur:blur(10px)" : "") + ";background:" + glow("12% 18%", "light", "#6aa9ff 20%", "45%") + "," + glow("85% 12%", "dark", "#8b6cf0 45%", "45%") + "," +
-        glow("60% 95%", "light", "#2fb7c4 45%", "55%") + "," + (dark ? "#101418" : "#eef1f4") + " fixed!important}",
+        (blur ? ";--wastaw-glass-blur:blur(10px)" : "") + ";background:" + backdrop + "!important}",
       'html[' + ATTR + '="on"]>body{background:transparent!important}',
       sel("clear") + "{background:transparent!important}",
       sel("list") + "{--WDS-surface-default:transparent!important;--WDS-background-wash-plain:transparent!important;" +
@@ -246,6 +247,9 @@
       sel("side") + "{background:transparent!important}",
       // Not isolated: menus WhatsApp opens from the list must stay above the chat.
       sel("side", "::before") + '{content:"";position:absolute;inset:6px 4px 6px 6px;z-index:-1;pointer-events:none;border-radius:24px;' + pane(side) + "}",
+      // The page's gradient again, behind the glass: WhatsApp lays Calls and other
+      // panels over the chat list, which stays there and would show through.
+      sel("side", "::after") + '{content:"";position:absolute;inset:0;z-index:-2;pointer-events:none;background:' + backdrop + "}",
       "#pane-side{clip-path:inset(0 0 8px 0 round 0 0 20px 20px)}",
       sel("head") + "{--WDS-surface-default:transparent!important;--WDS-background-wash-plain:transparent!important;" +
         "background:transparent!important;isolation:isolate}",
