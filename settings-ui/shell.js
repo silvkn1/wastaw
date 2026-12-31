@@ -10,6 +10,7 @@ function plusIcon(){const svg=document.createElementNS("http://www.w3.org/2000/s
 // Every unread count redraws them: the buttons stay, so a click between press and
 // release still counts, and nothing is touched when nothing changed.
 let drawn="",marked=null;
+const privacy=document.getElementById("privacy");
 function fillTab(b,a,reachable){
   const face=el("span","face"),parts=[face,el("span","tab-name",a.name)],where=a.detached?t("em outra janela"):"";
   b.setAttribute("aria-selected",String(a.selected));b.tabIndex=reachable?0:-1;
@@ -32,6 +33,8 @@ function newTab(id){
 }
 function drawTabs(){
   const list=Profiles.tabs(known,activeId),chosen=list.find(a=>a.selected);
+  // Without a chat page below there is nothing to blur.
+  privacy.hidden=!chosen;
   const now=JSON.stringify([list,t("em outra janela")]);
   if(now!==drawn){
     drawn=now;
@@ -143,6 +146,14 @@ window.refresh=async(currentId)=>{
   }catch{}finally{busy=false;if(again){again=false;refresh();}}
 };
 document.getElementById("settings").onclick=()=>invoke("open_app_panel");
+privacy.onclick=()=>invoke("open_privacy_panel").catch(()=>{});
+// The page below has the same shortcuts (window.rs, bridge.js).
+window.addEventListener("keydown",e=>{
+  if(e.ctrlKey===e.metaKey||e.altKey||e.repeat)return;
+  const accounts=e.shiftKey&&e.code==="KeyA";
+  if(!accounts&&(e.shiftKey||e.key!==","))return;
+  e.preventDefault();invoke("open_app_panel",accounts?{section:"accounts"}:{}).catch(()=>{});
+});
 // The logo opens the same account menu as the switcher next to it (issue #128).
 document.getElementById("logo").onclick=()=>{select.focus();try{select.showPicker();}catch{}};
 select.onchange=()=>{fitSelectedName();invoke("open_account",{id:select.value}).catch(()=>refresh());};

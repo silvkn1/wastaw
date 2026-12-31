@@ -16,6 +16,7 @@ fn main() {
             "detach_account",
             "attach_account",
             "reorder_accounts",
+            "open_privacy_panel",
             "account_tab_menu",
             "notification_diagnostics",
             "test_notification",

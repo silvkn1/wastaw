@@ -1027,6 +1027,16 @@ function press(h, o) {
 }
 const zooms = (h) => h.invocations.filter((c) => c.cmd === "zoom_step").map((c) => c.args.action);
 
+async function testPanelShortcuts() {
+  const opened = (h) => h.invocations.filter((c) => c.cmd === "open_app_panel").map((c) => (c.args && c.args.section) || "settings").join();
+  const linux = makeHarness({ navigator: { platform: "Linux x86_64" } });
+  assert(press(linux, { key: ",", ctrlKey: true }).defaultPrevented, "Ctrl+, is taken");
+  press(linux, { key: "A", code: "KeyA", ctrlKey: true, shiftKey: true });
+  press(linux, { key: "a", code: "KeyA", ctrlKey: true });
+  press(linux, { key: ",", ctrlKey: true, altKey: true });
+  assert(opened(linux) === "settings,accounts", "Ctrl+, and Ctrl+Shift+A open Settings and its accounts");
+}
+
 async function testZoomShortcuts() {
   const h = makeHarness({ navigator: { platform: "Win32" } });
   assert(press(h, { key: "=", ctrlKey: true }).defaultPrevented, "Ctrl+= is taken");
@@ -1279,6 +1289,7 @@ const tests = [
   testNoClipboardImageOrRefusalAttachesNothing,
   testDownloadToastStylesheetIsWellFormed,
   testScrollbarsAreThinAndTranslucent,
+  testPanelShortcuts,
   testZoomShortcuts,
   testAccountNumberKeys,
   testZoomWheelCoalesces,

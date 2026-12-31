@@ -1,6 +1,6 @@
 {
   "identifier": "shell-local",
-  "description": "Local recovery controls, the tab order and the native tab menu; no password permissions.",
+  "description": "Local recovery controls, the tab order, the native tab menu and the privacy blur panel; no password permissions.",
   "webviews": [
     "shell-*"
   ],
@@ -10,6 +10,7 @@
     "allow-open-app-panel",
     "allow-close-app-panel",
     "allow-account-tab-menu",
-    "allow-reorder-accounts"
+    "allow-reorder-accounts",
+    "allow-open-privacy-panel"
   ]
 }

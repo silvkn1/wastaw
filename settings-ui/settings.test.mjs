@@ -1148,13 +1148,13 @@ test("the listed shortcuts are the ones the code takes", async () => {
   assert.match(code("privacy.js"), /e\.code === "KeyP"/);
   assert.match(code("bridge.js"), /function accountKeyIndex/);
   assert.match(code("bridge.js"), /function zoomKeyAction/);
+  assert.match(readFileSync(new URL("../src-tauri/src/window.rs", import.meta.url), "utf8"), /VK_OEM_COMMA\.0\)[\s\S]{0,80}shift && vk == u32::from\(b'A'\)/);
   assert.match(readFileSync(new URL("./shell.js", import.meta.url), "utf8"), /e\.key==="F10"&&e\.shiftKey/);
   const p = await page();
   const listed = p.doc.querySelectorAll("#shortcuts code").map((k) => k.textContent);
-  for (const keys of ["Ctrl+Shift+K", "Ctrl+Shift+P", "Ctrl + +", "Ctrl+-", "Ctrl+0", "Ctrl+1…9", "Shift+F10", "Ctrl+F", "Esc"]) {
+  for (const keys of ["Ctrl+Shift+K", "Ctrl+Shift+P", "Ctrl+,", "Ctrl+Shift+A", "Ctrl + +", "Ctrl+-", "Ctrl+0", "Ctrl+1…9", "Shift+F10", "Ctrl+F", "Esc"]) {
     assert.ok(listed.includes(keys), keys);
   }
-  assert.equal(p.$("shortcut_settings_row").hidden, true, "Cmd+, is macOS only");
 });
 
 test("on macOS the keys say Command", async () => {
@@ -1163,7 +1163,7 @@ test("on macOS the keys say Command", async () => {
   assert.equal(p.$("key_toggle").textContent, "⌘+Shift+W");
   assert.ok(p.doc.querySelectorAll("#shortcuts code").some((k) => k.textContent === "⌘+Shift+K"));
   assert.ok(p.doc.querySelectorAll("#tutorial code").some((k) => k.textContent === "⌘+Shift+K"));
-  assert.equal(p.$("shortcut_settings_row").hidden, false);
+  assert.ok(p.doc.querySelectorAll("#shortcuts code").some((k) => k.textContent === "⌘+,"));
 });
 
 test("the example animation moves only transform and opacity, and rests for reduced motion", () => {

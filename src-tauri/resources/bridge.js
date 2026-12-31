@@ -117,6 +117,17 @@
       if (Array.isArray(list) && list.length > 1 && list[i]) invoke("switch_account", { id: list[i].id });
     });
   }, true);
+  // Ctrl+, opens Settings and Ctrl+Shift+A its accounts. On Windows window.rs
+  // takes them before the page; on macOS the app menu already has Cmd+,.
+  window.addEventListener("keydown", function (e) {
+    if (window.__WHATRUST_WINDOWS__ || e.defaultPrevented || e.repeat || e.isComposing || e.keyCode === 229 || e.altKey) return;
+    if (!(IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey)) return;
+    var settings = !IS_MAC && !e.shiftKey && e.key === ",", accounts = e.shiftKey && e.code === "KeyA";
+    if (!settings && !accounts) return;
+    e.preventDefault();
+    e.stopPropagation();
+    invoke("open_app_panel", accounts ? { section: "accounts" } : {});
+  }, true);
   // A wheel notch, or a trackpad pinch (a burst of ctrl+wheel events), moves one
   // level: deltas accumulate to a threshold, then a short cooldown swallows the
   // rest of the burst.

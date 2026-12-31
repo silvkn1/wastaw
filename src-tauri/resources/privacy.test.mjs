@@ -16,7 +16,7 @@ function node(tag) {
     appendChild(c) { this.children.push(c); return c; },
     append(...c) { this.children.push(...c); },
     addEventListener() {},
-    attachShadow() { return node('#shadow'); },
+    attachShadow() { return (this.shadow = node('#shadow')); },
   };
 }
 
@@ -24,10 +24,11 @@ function harness({ stored = null, documentElement = true, blur } = {}) {
   const listeners = {}, docListeners = {};
   const store = new Map(stored ? [['whatrust.privacy.v2', JSON.stringify(stored)]] : []);
   const html = node('html');
+  const create = tag => { const n = node(tag); n.focus = () => { document.activeElement = n; }; return n; };
   const document = {
     documentElement: documentElement ? html : null,
     body: null, head: node('head'),
-    createElement: node,
+    createElement: create,
     addEventListener(ev, fn) { docListeners[ev] = fn; },
   };
   const window = { addEventListener(ev, fn) { listeners[ev] = fn; }, __WR_LANG: 'en', location: { origin: 'https://web.whatsapp.com' }, __wastawBlur: blur };
@@ -120,4 +121,24 @@ test('force() before <html> exists does not throw and applies at init', () => {
   h.document.documentElement = h.html; h.document.body = node('body');
   h.docListeners.DOMContentLoaded();
   assert.equal(shown(h), 'on');
+});
+
+test('the tab bar opens the panel at the top, with the keyboard in it', () => {
+  const { window, html, document, listeners } = harness();
+  const chat = document.activeElement = { isConnected: true, focus() { document.activeElement = this; } };
+  window.__whatrustPrivacy.panel(true);
+  const panel = html.children.find(n => n.shadow).shadow.children.find(n => n.attrs.class === 'panel');
+  assert.equal(panel.hidden, false);
+  assert.equal(panel.style.top, '10px');
+  assert.equal(document.activeElement.attrs.role, 'switch');
+  let stopped = 0;
+  listeners.keydown({ key: 'Escape', preventDefault() { stopped++; }, stopPropagation() { stopped++; } });
+  assert.equal(panel.hidden, true);
+  assert.equal(stopped, 2, 'Esc does not reach WhatsApp as well');
+  assert.equal(document.activeElement, chat, 'the keyboard goes back');
+  window.__whatrustPrivacy.panel(true);
+  window.__whatrustPrivacy.panel(true);
+  assert.equal(panel.hidden, true, 'the same button closes it');
+  window.__whatrustPrivacy.panel();
+  assert.equal(panel.style.top, '', 'the shortcut keeps the usual corner');
 });

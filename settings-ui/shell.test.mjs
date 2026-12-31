@@ -33,7 +33,7 @@ const LIST = [
 ];
 
 async function shell({ list = LIST, open = async () => {} } = {}) {
-  const ids = {}, calls = [], document = { activeElement: null, focused: true, hasFocus: () => document.focused, documentElement: { dir: "" } };
+  const ids = {}, calls = [], keys = {}, document = { activeElement: null, focused: true, hasFocus: () => document.focused, documentElement: { dir: "" } };
   document.createElement = (tag) => new El(document, tag);
   document.createElementNS = (_, tag) => new El(document, tag);
   document.getElementById = (id) => (ids[id] ||= new El(document, id));
@@ -43,12 +43,12 @@ async function shell({ list = LIST, open = async () => {} } = {}) {
     if (cmd === "list_accounts") { box.lists++; return Promise.resolve(box.list); }
     return cmd === "open_account" ? open() : Promise.resolve(null);
   };
-  Object.assign(box, { setTimeout, addEventListener() {}, window: box, __TAURI__: { core: { invoke } }, t: (s) => s });
+  Object.assign(box, { setTimeout, addEventListener(type, fn) { keys[type] = fn; }, window: box, __TAURI__: { core: { invoke } }, t: (s) => s });
   runInNewContext(read("./profiles.js"), box);
   runInNewContext(read("./shell.js"), box);
   await flush();
   const tabs = document.getElementById("tabs");
-  return { box, window: box, document, calls, tabs, ids, tab: (id) => tabs.children.find((b) => b.dataset.id === id), selected: () => tabs.children.filter((b) => b.attrs["aria-selected"] === "true").map((b) => b.dataset.id) };
+  return { box, keys, window: box, document, calls, tabs, ids, tab: (id) => tabs.children.find((b) => b.dataset.id === id), selected: () => tabs.children.filter((b) => b.attrs["aria-selected"] === "true").map((b) => b.dataset.id) };
 }
 
 test("one tab per account, in order, with name, colour and unread chats", async () => {
@@ -168,7 +168,7 @@ test("the plus goes to the accounts section of Settings", async () => {
 
 test("the tabs show only while the window says so, and replace the switcher", () => {
   const html = read("./shell.html");
-  assert.match(html, /#tabs,#add-tab\{display:none\}/);
+  assert.match(html, /#tabs,#add-tab,#privacy\{display:none\}/);
   assert.match(html, /\[data-tabs=on\] \.head-start\{display:none\}/);
   assert.match(html, /\[data-tabs=on\] #tabs\{display:flex/);
   // The bar is as tall as the space sessions.rs keeps free for it.
@@ -280,4 +280,24 @@ test("a new press or a lost capture clears a drag left behind", async () => {
     s.tabs.handlers.pointerup({ target: s.tab("c"), button: 0, buttons: 0, pointerId: 1, clientX: 280 });
     assert.ok(!s.calls.some((c) => c[0] === "reorder_accounts"), end);
   }
+});
+test("the privacy button opens the blur panel, and only shows with a chat below", async () => {
+  const s = await shell();
+  assert.equal(s.ids.privacy.hidden, true);
+  await s.window.refresh("b");
+  assert.equal(s.ids.privacy.hidden, false);
+  s.ids.privacy.onclick();
+  assert.deepEqual(s.calls.at(-1), ["open_privacy_panel"]);
+});
+
+test("Ctrl+, opens Settings and Ctrl+Shift+A its accounts, nothing else", async () => {
+  const s = await shell();
+  const press = (o) => { let taken = false; s.keys.keydown({ key: "", code: "", ctrlKey: true, shiftKey: false, altKey: false, metaKey: false, repeat: false, preventDefault() { taken = true; }, ...o }); return taken; };
+  assert.ok(press({ key: ",", code: "Comma" }));
+  assert.deepEqual(s.calls.at(-1), ["open_app_panel", {}]);
+  assert.ok(press({ key: "A", code: "KeyA", shiftKey: true }));
+  assert.deepEqual(s.calls.at(-1), ["open_app_panel", { section: "accounts" }]);
+  const before = s.calls.length;
+  for (const o of [{ key: "a", code: "KeyA" }, { key: ",", altKey: true }, { key: ",", ctrlKey: false }, { key: ",", repeat: true }]) assert.ok(!press(o));
+  assert.equal(s.calls.length, before);
 });

@@ -256,6 +256,13 @@ pub async fn open_app_panel(
     let accounts = section.as_deref() == Some("accounts");
     open_panel(&app, window.window().label(), accounts)
 }
+/// The privacy button of the tab bar: the blur panel of the account shown there.
+#[tauri::command]
+pub async fn open_privacy_panel(window: Webview, app: AppHandle) -> Result<(), String> {
+    local(&window, &app)?;
+    crate::sessions::open_privacy_panel(&app, window.window().label());
+    Ok(())
+}
 /// Settings over `parent`, or in its own window; `accounts` goes to that section.
 pub(crate) fn open_panel(app: &AppHandle, parent: &str, accounts: bool) -> Result<(), String> {
     if crate::sessions::enabled() {

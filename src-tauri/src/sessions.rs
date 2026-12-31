@@ -1119,6 +1119,17 @@ fn hide_panel(app: &AppHandle, panel: &tauri::Webview) {
     }
 }
 
+/// The blur panel of the account shown in `parent`, under the tab bar. Pressed
+/// again it closes. Settings covers the bar, so it is never open here.
+pub fn open_privacy_panel(app: &AppHandle, parent: &str) {
+    let Some(v) = selected(app, parent).and_then(|label| app.get_webview(&label)) else {
+        return;
+    };
+    // Esc closes the panel only while the page has the keyboard.
+    let _ = v.set_focus();
+    let _ = v.eval("window.__whatrustPrivacy&&window.__whatrustPrivacy.panel(true)");
+}
+
 pub fn close_panel(app: &AppHandle) {
     if let Some(v) = app.get_webview("settings") {
         let parent = v.window();

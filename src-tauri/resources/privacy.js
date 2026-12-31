@@ -34,7 +34,7 @@
       avatars: { on: false, amt: 8 }, names: { on: false, amt: 8 }
     }
   };
-  var cfg = load(), idleTimer = 0, styleEl, panel, panelRoot, syncs = [];
+  var cfg = load(), idleTimer = 0, styleEl, panel, panelRoot, master, back = null, syncs = [];
   // A scene (Rust) may force the blur on. `forced` wins over the user's own
   // setting and is never saved; null means the user's setting applies.
   var forced = null, forcedKey = null;
@@ -147,7 +147,7 @@
     panelRoot = el("div"); var root = panelRoot.attachShadow({ mode: "open" });
     panel = el("div", { "class": "panel", hidden: "", role: "dialog", "aria-label": L("Desfoque de privacidade", "Privacy blur", "Gizlilik bulanıklığı", "Blur privasi", "Desenfoque de privacidad", "طمس الخصوصية") });
     function add(parts) { parts.forEach(function (p) { panel.appendChild(p); }); }
-    add(row(L("Desfoque de privacidade", "Privacy blur", "Gizlilik bulanıklığı", "Blur privasi", "Desenfoque de privacidad", "طمس الخصوصية"), sw(isOn, setOn)));
+    add(row(L("Desfoque de privacidade", "Privacy blur", "Gizlilik bulanıklığı", "Blur privasi", "Desenfoque de privacidad", "طمس الخصوصية"), master = sw(isOn, setOn)));
     panel.appendChild(el("h2", { text: L("O que desfocar", "What to blur", "Bulanıklaştırılacaklar", "Yang diburamkan", "Qué desenfocar", "ما يتم طمسه") }));
     GROUPS.forEach(function (g) {
       var c = cfg.g[g.id];
@@ -160,11 +160,30 @@
     add(row(L("Desfocar tudo quando ocioso", "Blur everything when idle", "Boştayken tümünü bulanıklaştır", "Buramkan semua saat tidak aktif", "Desenfocar todo cuando no hay actividad", "طمس كل شيء عند الخمول"), sw(function () { return cfg.idle.on; }, function (v) { cfg.idle.on = v; }), true,
       [el("span", { text: L("Desfoque", "Blur", "Bulanıklık", "Blur", "Desenfoque", "طمس") })].concat(slider(cfg.idle, "amt", 1, 30, "px")).concat([el("span", { text: L("após", "after", "süre:", "setelah", "tras", "بعد") })]).concat(slider(cfg.idle, "secs", 5, 600, "s"))));
     // No permanent floating button: it covered WhatsApp's send button. The
-    // panel opens with Cmd/Ctrl+Shift+P (see Settings -> Shortcuts).
+    // panel opens with Cmd/Ctrl+Shift+P (see Settings -> Shortcuts) or from
+    // the tab bar (settings-ui/shell.js).
     root.append(el("style", { text: PANEL_CSS }), panel);
     document.documentElement.appendChild(panelRoot);
   }
-  function togglePanel() { if (!panel) build(); panel.hidden = !panel.hidden; }
+  // `top`: under the privacy button of the tab bar, with the keyboard in the panel.
+  function togglePanel(top) {
+    if (!panel) build();
+    var at = top === true, left = at && window.__WR_LANG === "ar";
+    panel.style.top = at ? "10px" : "";
+    panel.style.bottom = at ? "auto" : "";
+    panel.style.left = left ? "10px" : "";
+    panel.style.right = left ? "auto" : "";
+    if (!panel.hidden) return closePanel();
+    panel.hidden = false;
+    if (!at) return;
+    back = document.activeElement;
+    master.focus();
+  }
+  function closePanel() {
+    panel.hidden = true;
+    if (back && back.isConnected && back.focus) back.focus();
+    back = null;
+  }
 
   // For health.js: previews are on screen but none of the selectors finds them.
   var previewSeen = false;
@@ -198,7 +217,10 @@
     }
   };
   window.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && panel && !panel.hidden) { panel.hidden = true; return; }
+    if (e.key === "Escape" && panel && !panel.hidden) {
+      // Not for WhatsApp too, which closes the chat with it.
+      e.preventDefault(); e.stopPropagation(); closePanel(); return;
+    }
     if (!(e.metaKey || e.ctrlKey) || !e.shiftKey || e.altKey) return;
     if (e.code === "KeyP") { e.preventDefault(); e.stopPropagation(); togglePanel(); }
   }, true);

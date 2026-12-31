@@ -2052,7 +2052,9 @@ fn enable_media_windows(webview: tauri::webview::PlatformWebview, app: AppHandle
         COREWEBVIEW2_PHYSICAL_KEY_STATUS,
     };
     use webview2_com::{NotificationReceivedEventHandler, PermissionRequestedEventHandler};
-    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        GetKeyState, VK_CONTROL, VK_LWIN, VK_MENU, VK_OEM_COMMA, VK_RWIN, VK_SHIFT,
+    };
     use windows_core::Interface;
 
     // SAFETY: with_webview runs on the UI thread where the WebView2 controller lives;
@@ -2094,7 +2096,9 @@ fn enable_media_windows(webview: tauri::webview::PlatformWebview, app: AppHandle
         // the system dialog"). WebView2 handles it before the page, so the
         // privacy panel's own keydown listener never saw it on Windows and the
         // print dialog opened instead. Claim the combination here and open the
-        // panel ourselves; every other accelerator keeps its normal behaviour.
+        // panel ourselves. Ctrl+, and Ctrl+Shift+A are on the window menu, but the
+        // keyboard belongs to WebView2, so the menu never sees them either. Every
+        // other accelerator keeps its normal behaviour.
         let keys_app = app.clone();
         let keys_label = label.clone();
         let keys = webview2_com::AcceleratorKeyPressedEventHandler::create(Box::new(
@@ -2105,12 +2109,31 @@ fn enable_media_windows(webview: tauri::webview::PlatformWebview, app: AppHandle
                 let mut vk = 0u32;
                 args.VirtualKey(&mut vk)?;
                 let held = |k: u16| GetKeyState(k as i32) < 0;
-                if kind == COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN
-                    && vk == u32::from(b'P')
+                let plain_ctrl = kind == COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN
                     && held(VK_CONTROL.0)
-                    && held(VK_SHIFT.0)
                     && !held(VK_MENU.0)
-                {
+                    && !held(VK_LWIN.0)
+                    && !held(VK_RWIN.0);
+                let shift = held(VK_SHIFT.0);
+                let settings = plain_ctrl && !shift && vk == u32::from(VK_OEM_COMMA.0);
+                let accounts = plain_ctrl && shift && vk == u32::from(b'A');
+                if settings || accounts {
+                    args.SetHandled(true)?;
+                    let mut status = COREWEBVIEW2_PHYSICAL_KEY_STATUS::default();
+                    args.PhysicalKeyStatus(&mut status)?;
+                    if !status.WasKeyDown.as_bool() {
+                        let (app, label) = (keys_app.clone(), keys_label.clone());
+                        tauri::async_runtime::spawn_blocking(move || {
+                            if let Some(v) = app.get_webview(&label) {
+                                let _ = crate::integration::open_panel(
+                                    &app,
+                                    v.window().label(),
+                                    accounts,
+                                );
+                            }
+                        });
+                    }
+                } else if plain_ctrl && shift && vk == u32::from(b'P') {
                     args.SetHandled(true)?;
                     let mut status = COREWEBVIEW2_PHYSICAL_KEY_STATUS::default();
                     args.PhysicalKeyStatus(&mut status)?;
