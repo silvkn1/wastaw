@@ -121,5 +121,8 @@ jobs:
       - name: page script translation and broken-feature notice tests
         run: node --test src-tauri/resources/page-text.test.mjs src-tauri/resources/health.test.mjs
 
+      - name: page renewal tests
+        run: node --test src-tauri/resources/idle.test.mjs
+
       - name: sensitive data warning and account menu tests
         run: node --test src-tauri/resources/sensitive.test.mjs settings-ui/main.test.mjs

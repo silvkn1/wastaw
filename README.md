@@ -103,7 +103,8 @@ Di Windows, installer mendaftarkan Wastaw sebagai pembuka tautan `whatsapp://`, 
 **Akun dan jendela**
 - Beberapa akun WhatsApp sekaligus, masing-masing dengan login terpisah. `Ctrl+1` sampai `Ctrl+9` untuk berpindah akun. Di macOS perlu versi 14 atau lebih baru.
 - Tab akun: jika ada dua akun atau lebih, semuanya tampil di bagian atas jendela beserta jumlah chat yang belum dibaca. Bisa dimatikan di **Pengaturan → Akun**. Di Linux dan macOS perlu mode satu jendela.
-- Akun yang lama tidak dibuka bisa ditidurkan untuk menghemat memori. Selama tidur, akun itu tidak menerima notifikasi.
+- Akun yang lama tidak dibuka bisa ditidurkan untuk menghemat memori. Selama tidur, akun itu tidak menerima notifikasi. Akun penting bisa dikecualikan.
+- Mode Ringan mematikan gaya kaca dan animasi kirim, selalu atau hanya saat memakai baterai (Windows). Pilih di **Pengaturan → Tampilan**.
 - Login tersimpan, jadi kode QR cukup dipindai sekali.
 - Ikon tray dengan penanda pesan belum dibaca. Menutup jendela tidak menghentikan aplikasi, kecuali diubah di Pengaturan.
 - Pintasan global untuk menampilkan atau menyembunyikan jendela.
@@ -111,13 +112,13 @@ Di Windows, installer mendaftarkan Wastaw sebagai pembuka tautan `whatsapp://`, 
 - Gaya kaca: panel tembus pandang dengan blur, dan pesan terlihat buram saat lewat di belakang bagian atas chat dan kolom ketik. Aktifkan di **Pengaturan → Tampilan → Gaya**.
 
 **Privasi**
-- Blur privasi untuk pesan, pratinjau, media, foto, atau nama. Buka panelnya dengan `Ctrl+Shift+P`.
+- Blur privasi untuk pesan, pratinjau, media, foto, atau nama. Buka panelnya dengan `Ctrl+Shift+P`, atau dengan tombol Privasi di bilah tab akun.
 - Kunci aplikasi dengan kata sandi, atau dengan Windows Hello, Touch ID, dan polkit di Linux.
 - Pilihan untuk menyembunyikan atau mengosongkan jendela Wastaw di tangkapan layar, rekaman, dan berbagi layar. Notifikasi tetap terlihat. Tidak didukung di Linux, dan alat tangkap layar baru di macOS mungkin mengabaikannya.
 
 **Notifikasi**
 - Notifikasi bawaan sistem, dengan volume pesan dan panggilan yang diatur terpisah.
-- Jam "Jangan ganggu".
+- Jam "Jangan ganggu", dan jeda notifikasi dari ikon tray.
 - Pilihan untuk tetap diberi tahu "Ada pesan baru" saat aplikasi terkunci, tanpa nama atau isi pesan.
 
 **Lainnya**
@@ -126,7 +127,7 @@ Di Windows, installer mendaftarkan Wastaw sebagai pembuka tautan `whatsapp://`, 
 - Pratinjau gambar, PDF, dan berkas teks yang baru diunduh (Windows dan macOS), di jendela terpisah yang tidak bisa memanggil perintah Wastaw atau membuka alamat lain.
 - Proxy SOCKS5 atau HTTP, tanpa nama pengguna dan kata sandi. Di macOS perlu versi 14 atau lebih baru.
 - Cadangan pengaturan ke berkas JSON, tanpa login, obrolan, atau kata sandi kunci.
-- Antarmuka dalam bahasa Indonesia, Inggris, Spanyol, Arab, Turki, dan Portugis (Brasil). Panel blur dan beberapa kontrol di halaman WhatsApp baru tersedia dalam bahasa Inggris, Turki, dan Portugis.
+- Antarmuka dalam bahasa Indonesia, Inggris, Spanyol, Arab, Turki, dan Portugis (Brasil).
 
 Wastaw tidak punya fitur kirim massal atau otomasi pesan.
 
