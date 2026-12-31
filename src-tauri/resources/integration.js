@@ -6,7 +6,7 @@
   }
   if (!(window.__WHATRUST_WINDOWS__ || window.__WHATRUST_SINGLE__) || location.origin !== "https://web.whatsapp.com") return;
   var state = { accounts: [], current_id: "", native_notifications: false };
-  var misses = 0, stripe, host, root, menu, gear, accountButton, accountDot, accountName, accountBadge, status, lastReport = "", observer, scheduled, resizeObserver, resizeTarget, themeObserver;
+  var misses = 0, stripe, host, root, menu, gear, accountButton, accountDot, accountName, accountBadge, status, lastReport = "", observer, scheduled, resizeObserver, resizeTarget, themeObserver, themeHeader;
   function call(cmd, args) { var t=window.__TAURI__;if(!t||!t.core)return Promise.resolve(null);return t.core.invoke(cmd, args).catch(function () { return null; }); }
   function button(text, fn) { var b=document.createElement("button");b.type="button";b.textContent=text;b.addEventListener("click",function(e){e.stopPropagation();fn();});return b; }
   function openPanel() { if(menu.open)menu.close();call("open_app_panel"); }
@@ -89,12 +89,16 @@
     bar.append(accountButton,gear);root.append(style,bar,menu);draw();
   }
   function resolvedTheme(){
-    var candidate=(!host||!host.isConnected)&&anchor();var header=(host&&host.closest("header"))||(candidate&&candidate.header),c=header&&getComputedStyle(header).color;
+    // Finding the header measures the page, so it is only looked for again once
+    // WhatsApp replaced it.
+    var header=host&&host.isConnected&&host.closest("header");
+    if(!header){if(!themeHeader||!themeHeader.isConnected){var found=anchor();themeHeader=found&&found.header;}header=themeHeader;}
+    var c=header&&getComputedStyle(header).color;
     var rgb=c&&c.match(/[\d.]+/g);
     if(rgb&&rgb.length>=3)return .2126*+rgb[0]+.7152*+rgb[1]+.0722*+rgb[2]>140?"dark":"light";
     return matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";
   }
-  function report(mounted,detector){var theme=resolvedTheme();if(root){root.host.style.colorScheme=theme;}var loaded=!!document.getElementById("pane-side");var value=mounted+":"+detector+":"+loaded+":"+theme;if(value===lastReport)return;lastReport=value;if(mounted&&host&&host.isConnected){var h=host.closest("header").getBoundingClientRect(),r=host.getBoundingClientRect();call("dlog",{msg:"controls: safe horizontal header="+Math.round(h.width)+"x"+Math.round(h.height)+" controls="+Math.round(r.width)+"x"+Math.round(r.height)});}var t=window.__TAURI__;if(!t||!t.core){lastReport="";return;}t.core.invoke("report_integration",{mounted:mounted,detector:detector,loaded:loaded,theme:theme}).catch(function(){lastReport="";});}
+  function report(mounted,detector){var theme=resolvedTheme();if(root){root.host.style.colorScheme=theme;}var loaded=!!document.getElementById("pane-side");var ready=loaded||!!document.querySelector("canvas[aria-label]");var value=mounted+":"+detector+":"+loaded+":"+ready+":"+theme;if(value===lastReport)return;lastReport=value;if(mounted&&host&&host.isConnected){var h=host.closest("header").getBoundingClientRect(),r=host.getBoundingClientRect();call("dlog",{msg:"controls: safe horizontal header="+Math.round(h.width)+"x"+Math.round(h.height)+" controls="+Math.round(r.width)+"x"+Math.round(r.height)});}var t=window.__TAURI__;if(!t||!t.core){lastReport="";return;}t.core.invoke("report_integration",{mounted:mounted,detector:detector,loaded:loaded,ready:ready,theme:theme}).catch(function(){lastReport="";});}
   function horizontal(e){
     var r=e.getBoundingClientRect(),style=getComputedStyle(e);
     return r.width>=260 && r.height>=36 && r.height<=100 && r.width>r.height*2 && style.visibility!=="hidden" && style.display!=="none";
@@ -134,9 +138,9 @@
   function mount(){
     // Issue #95: with page overlays off we never touch WhatsApp's header; only
     // the message adapter below keeps running (native notifications need it).
-    if(window.__WHATRUST_NO_OVERLAY){if(host&&host.isConnected)host.remove();report(false,messageRows().length>0);scanMessages();if(observer)observer.takeRecords();return;}
+    if(window.__WHATRUST_NO_OVERLAY){if(host&&host.isConnected)host.remove();var seen=messageRows();report(false,seen.length>0);scanMessages(seen);if(observer)observer.takeRecords();return;}
     // The window's own tabs switch accounts and open Settings.
-    if(state.tabs){if(host&&host.isConnected){if(menu.open)menu.close();host.remove();}misses=0;report(true,messageRows().length>0);scanMessages();if(observer)observer.takeRecords();return;}
+    if(state.tabs){if(host&&host.isConnected){if(menu.open)menu.close();host.remove();}misses=0;var here=messageRows();report(true,here.length>0);scanMessages(here);if(observer)observer.takeRecords();return;}
     var target=anchor();if(!host)create();
     var resizeNode=document.getElementById("side")||document.documentElement;
     if(resizeObserver&&resizeTarget!==resizeNode){resizeObserver.disconnect();resizeObserver.observe(resizeNode);resizeTarget=resizeNode;}
@@ -150,8 +154,9 @@
       if(!fits(target)){if(host.isConnected&&++misses<4)schedule();else{host.remove();target=null;misses=0;}}else misses=0;
     }else if(host.isConnected){if(++misses<4)schedule();else{host.remove();misses=0;}}
     if(target)everMounted=true;
-    report(!!target,messageRows().length>0);
-    scanMessages();
+    var rows=messageRows();
+    report(!!target,rows.length>0);
+    scanMessages(rows);
     if(menu.open)positionMenu();
     // Consume our own insertion/removal records after processing this layout.
     // Otherwise an unsuitable header causes append/remove retries every 200ms.
@@ -182,8 +187,8 @@
     var key=Array.from(new Uint8Array(bytes)).map(function(b){return b.toString(16).padStart(2,"0");}).join("");
     await call("report_message_signal",{signal:{id:key,active:true,muted:muted}});
   }
-  function scanMessages(){
-    var rows=messageRows();if(!rows.length){cursor=null;chat=null;return;}
+  function scanMessages(rows){
+    if(!rows.length){cursor=null;chat=null;return;}
     var end=rows[rows.length-1].getAttribute("data-id"), current=end.split("_")[1];
     if(current!==chat){chat=current;cursor=end;baseline=Date.now();muteKnown=null;lastMenuText="";rows.forEach(function(r){sent.add(r.getAttribute("data-id"));});return;}
     var muted=muteState();

@@ -17,6 +17,8 @@ pub struct Adapter {
     pub detector: bool,
     /// The chat list (`#pane-side`) is on screen: WhatsApp finished loading.
     pub loaded: bool,
+    /// Loading is over: the chat list, or the login screen of an unlinked account.
+    pub ready: bool,
     pub theme: Option<String>,
     #[serde(skip)]
     pub last_signal: Option<Instant>,
@@ -159,9 +161,11 @@ pub fn report_integration(
     mounted: bool,
     detector: bool,
     loaded: Option<bool>,
+    ready: Option<bool>,
     theme: Option<String>,
 ) -> Result<(), String> {
     let loaded = loaded.unwrap_or(false);
+    let ready = loaded || ready.unwrap_or(false);
     remote(&window)?;
     app.state::<Integration>()
         .0
@@ -173,6 +177,7 @@ pub fn report_integration(
             mounted,
             detector,
             loaded,
+            ready,
             theme: theme.filter(|t| matches!(t.as_str(), "dark" | "light")),
             last_signal: None,
             signals: 0,
@@ -191,8 +196,8 @@ pub fn report_integration(
             ));
         }
     }
-    if loaded {
-        // The first chat list is on screen: start the staggered accounts.
+    if ready {
+        // The first account is done loading: start the staggered ones.
         let ui = app.clone();
         let _ = app.run_on_main_thread(move || crate::window::open_deferred_accounts(&ui));
     }

@@ -219,14 +219,16 @@
   // React can replace the header when navigating or reconnecting.
   var switcherObserver = new MutationObserver(mountAccountSwitcher);
   function watchAccountSwitcher() {
+    // The app's own window has the accounts: nothing to mount, nothing to watch.
+    if (window.__WHATRUST_WINDOWS__ || window.__WHATRUST_SINGLE__) return;
     if (!document.body) return;
+    var timer = setInterval(mountAccountSwitcher, 500);
+    setTimeout(function () { clearInterval(timer); }, 30000);
     switcherObserver.observe(document.body, { childList: true, subtree: true });
     mountAccountSwitcher();
   }
   if (document.body) watchAccountSwitcher();
   else document.addEventListener("DOMContentLoaded", watchAccountSwitcher, { once: true });
-  var switcherTimer = setInterval(mountAccountSwitcher, 500);
-  setTimeout(function () { clearInterval(switcherTimer); }, 30000);
 
   // Native OS toast with short-window de-duplication. WhatsApp can raise the same alert
   // more than once in a burst (a React re-render, or one message surfacing through two
@@ -782,16 +784,16 @@
       if (el) new MutationObserver(report).observe(el, opts);
       if (document.head) new MutationObserver(report).observe(document.head, { childList: true, subtree: true, characterData: true });
       // The chat list is built after load: attach once it exists.
-      var paneWatched = false;
+      var pane = null, paneObserver = new MutationObserver(reportSoon);
       function watchPane() {
-        if (paneWatched) return;
-        var pane = document.querySelector("#pane-side");
-        if (!pane) return;
-        paneWatched = true;
-        new MutationObserver(reportSoon).observe(pane, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["aria-label", "class"] });
+        if (pane && pane.isConnected) return;
+        if (pane) paneObserver.disconnect(); // WhatsApp replaced the list
+        pane = document.querySelector("#pane-side");
+        if (pane) paneObserver.observe(pane, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["aria-label", "class"] });
       }
       watchPane();
-      setInterval(function () { watchPane(); report(); }, 500);
+      // Often until the chat list is there, then only as the last resort.
+      (function poll() { setTimeout(function () { watchPane(); report(); poll(); }, pane ? 5000 : 500); })();
       if (document.addEventListener) document.addEventListener("visibilitychange", report);
       report();
     } catch (e) {}

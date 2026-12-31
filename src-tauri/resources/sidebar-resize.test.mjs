@@ -487,3 +487,15 @@ test('reports a layout it never found, and stays quiet once it has', () => {
   loading.document.getElementById = () => null;
   assert.equal(loading.window.__whatrustSidebarResize.broken(), null);
 });
+
+test('an account in the background is left alone until it is shown', () => {
+  const ctx = harness({ storedWidth: 400 });
+  ctx.document.hidden = true;
+  ctx.state.containerWidth = 640;
+  ctx.window.dispatch('resize');
+  ctx.flushTimers();
+  assert.equal(ctx.html.getAttribute('data-wr-side-resized'), 'on');
+  ctx.document.hidden = false;
+  for (const fn of ctx.docListeners.get('visibilitychange')) fn(); // no wait: it would jump on screen
+  assert.notEqual(ctx.html.style.getPropertyValue('--wr-side-width'), '400px');
+});

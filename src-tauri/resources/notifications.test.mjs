@@ -6,14 +6,16 @@ import { test } from 'node:test';
 
 const source = readFileSync(new URL('./bridge.js', import.meta.url), 'utf8');
 
-function harness({ reject = false } = {}) {
-  const calls = [], errors = [], intervals = [];
+function harness({ reject = false, windows } = {}) {
+  const calls = [], errors = [], intervals = [], timers = [], observed = [], page = { pane: null };
   const document = {
     title: '(3) WhatsApp', readyState: 'complete',
-    querySelector: () => null, querySelectorAll: () => [],
+    body: { name: 'body' }, getElementById: () => ({}),
+    querySelector: q => (q === '#pane-side' ? page.pane : null), querySelectorAll: () => [],
     addEventListener() {},
   };
   const window = {
+    __WHATRUST_WINDOWS__: windows,
     location: { origin: 'https://web.whatsapp.com' }, addEventListener() {},
     ServiceWorkerRegistration: class {
       showNotification() {}
@@ -27,11 +29,21 @@ function harness({ reject = false } = {}) {
   runInNewContext(source, {
     window, document, navigator: {},
     console: { warn: message => errors.push(message), error: message => errors.push(message), log() {} },
-    MutationObserver: class { observe() {} },
+    MutationObserver: class {
+      observe(target) { observed.push(target); }
+      disconnect() { observed.push('off'); }
+    },
     setInterval: (callback, delay) => { intervals.push({ callback, delay }); return 0; },
-    setTimeout: () => 0, clearTimeout() {},
+    setTimeout: (callback, delay) => { timers.push({ callback, delay }); return 0; }, clearTimeout() {},
   });
-  return { window, document, calls, errors, intervals };
+  // Runs the unread poll that is due and returns how long it had waited.
+  const poll = () => {
+    const next = timers.findIndex(timer => timer.delay === 500 || timer.delay === 5000);
+    const [timer] = timers.splice(next, 1);
+    timer.callback();
+    return timer.delay;
+  };
+  return { window, document, calls, errors, intervals, observed, page, poll };
 }
 
 test('page and service-worker registration notifications reach the custom Rust command', async () => {
@@ -70,14 +82,34 @@ test('a throwing privacy mask never drops the notification', () => {
 });
 
 test('unread initialization, changes and clearing reach Rust without repeating unchanged titles', () => {
-  const { document, calls, intervals } = harness();
-  const polls = intervals.filter(timer => timer.delay === 500).map(timer => timer.callback);
-  const poll = () => polls.forEach(callback => { try { callback(); } catch {} });
+  const { document, calls, poll } = harness();
   poll();
   document.title = '(4) WhatsApp'; poll();
   document.title = 'WhatsApp'; poll(); poll();
   assert.deepEqual(calls.filter(c => c.cmd === 'set_unread').map(c => c.args.title),
     ['(3) WhatsApp', '(4) WhatsApp', 'WhatsApp']);
+});
+
+test('the unread poll slows down once the chat list is watched, and follows a new list', () => {
+  const { observed, page, poll } = harness();
+  assert.equal(poll(), 500);
+  const first = page.pane = { isConnected: true };
+  assert.equal(poll(), 500);
+  assert.equal(observed.at(-1), first);
+  const seen = observed.length;
+  assert.equal(poll(), 5000);
+  assert.equal(observed.length, seen, 'the same list is not watched twice');
+  first.isConnected = false;
+  page.pane = { isConnected: true };
+  poll();
+  assert.deepEqual(observed.slice(seen), ['off', page.pane]);
+});
+
+test('the page is only watched for the old account switcher where it is used', () => {
+  const app = harness({ windows: true }), separate = harness();
+  assert.ok(!app.observed.includes(app.document.body));
+  assert.equal(app.intervals.filter(timer => timer.delay === 500).length, 0);
+  assert.ok(separate.observed.includes(separate.document.body));
 });
 
 test('IPC rejection is visible without logging private notification content', async () => {

@@ -363,8 +363,8 @@ fn build(app: &AppHandle, url: tauri::Url, title: &str) -> tauri::Result<Webview
         .on_navigation(move |url| navigation_allowed(url, navigating.state::<Preview>().token()))
         .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
         .on_download(|_, _| false);
-    // The other local views' WebView2 profile: the default one may run with an
-    // account's proxy arguments, which this window would have to repeat.
+    // A browser process of its own, gone when the window closes: the files come
+    // from other people and stay out of the process that holds an account.
     #[cfg(windows)]
     let builder = builder.data_directory(app.path().app_data_dir()?.join("management"));
     let window = builder.build()?;

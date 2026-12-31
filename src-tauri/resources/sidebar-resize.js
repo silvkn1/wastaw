@@ -382,11 +382,17 @@
   }
 
   function scheduleSync() {
-    if (dragging || syncTimer) return;
+    // An account in the background has no column to look at; it syncs when shown.
+    if (dragging || syncTimer || document.hidden) return;
     syncTimer = setTimeout(function () {
       syncTimer = 0;
       sync();
     }, 100);
+  }
+
+  // At once: the saved width has to be there before the account is seen.
+  function shown() {
+    if (!document.hidden) sync();
   }
 
   function onPointerDown(e) {
@@ -523,6 +529,7 @@
     if (observer) observer.disconnect();
     if (resizeObserver) resizeObserver.disconnect();
     window.removeEventListener("resize", scheduleSync);
+    document.removeEventListener("visibilitychange", shown);
   }
 
   function start() {
@@ -546,6 +553,7 @@
     }
     window.addEventListener("resize", scheduleSync);
     window.addEventListener("pagehide", cleanup);
+    document.addEventListener("visibilitychange", shown);
     sync();
   }
 

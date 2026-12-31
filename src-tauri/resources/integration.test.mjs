@@ -33,7 +33,7 @@ class Node {
   all() { return this.children.flatMap(c => [c, ...c.all(), ...(c.shadow ? c.shadow.all() : [])]); }
 }
 
-function harness({ noOverlay = false, privacy = true, calls = [], timers = [], header = null } = {}) {
+function harness({ noOverlay = false, privacy = true, calls = [], timers = [], header = null, page = {}, observers = [] } = {}) {
   const html = new Node('html'), body = new Node('body');
   html.appendChild(body);
   const created = [];
@@ -42,7 +42,7 @@ function harness({ noOverlay = false, privacy = true, calls = [], timers = [], h
     documentElement: html, body,
     createElement: tag => { const n = new Node(tag); created.push(n); return n; },
     createElementNS: (_, tag) => new Node(tag),
-    getElementById: () => null, querySelector: () => null, querySelectorAll: q => (header && q.startsWith('#app header') ? [header] : []),
+    getElementById: () => null, querySelector: q => (page.qr && q.startsWith('canvas') ? {} : null), querySelectorAll: q => (header && q.startsWith('#app header') ? [header] : []),
     addEventListener() {},
   };
   if (header) body.appendChild(header);
@@ -54,7 +54,7 @@ function harness({ noOverlay = false, privacy = true, calls = [], timers = [], h
   };
   runInNewContext(source, {
     window, document, location: { origin: 'https://web.whatsapp.com' },
-    MutationObserver: class { observe() {} takeRecords() {} disconnect() {} },
+    MutationObserver: class { constructor(cb) { observers.push(cb); } observe() {} takeRecords() {} disconnect() {} },
     matchMedia: () => ({ matches: false }), getComputedStyle: () => (header ? { display: 'flex', flexDirection: 'row' } : {}),
     setTimeout: fn => { timers.push(fn); return 0; }, setInterval: () => 0, innerWidth: 1000, innerHeight: 800,
   });
@@ -159,4 +159,37 @@ test('the switcher leaves the page while the accounts are tabs, and comes back',
   // Still reported as mounted: otherwise the window adds its fallback menu too.
   assert.deepEqual(show(true), [0, true]);
   assert.deepEqual(show(false), [1, true]);
+});
+
+test('the login screen counts as loaded for the other accounts, and only for them', () => {
+  const calls = [], timers = [], page = {}, observers = [];
+  const h = harness({ calls, timers, page, observers });
+  h.window.__whatrustState(state({ tabs: true }));
+  const report = () => {
+    observers[0]([{ target: null }]);
+    timers.splice(0).forEach(fn => fn());
+    const last = calls.filter(c => c[0] === 'report_integration').pop()[1];
+    return [last.loaded, last.ready];
+  };
+  assert.deepEqual(report(), [false, false]);
+  page.qr = true;
+  assert.deepEqual(report(), [false, true]);
+});
+
+test('with tabs, the header is measured once, and again when it was replaced', () => {
+  const calls = [], timers = [], observers = [];
+  const header = new Node('header');
+  let measured = 0;
+  header.getBoundingClientRect = () => { measured++; return { left: 0, top: 0, width: 600, height: 60, right: 600, bottom: 60 }; };
+  header.querySelector = () => ({});
+  const h = harness({ calls, timers, header, observers });
+  h.window.__whatrustState(state({ tabs: true }));
+  const pass = () => { observers[0]([{ target: null }]); timers.splice(0).forEach(fn => fn()); };
+  pass();
+  measured = 0;
+  pass(); pass();
+  assert.equal(measured, 0);
+  header.remove();
+  pass();
+  assert.ok(measured > 0);
 });

@@ -218,7 +218,8 @@ pub fn initialize(app: &AppHandle, hidden: bool) -> tauri::Result<Window> {
     #[cfg(windows)]
     install_menu(app, &w)?;
     let loaded = app.clone();
-    let shell = WebviewBuilder::new("shell-main", WebviewUrl::App("shell.html".into()))
+    let shell = WebviewBuilder::new("shell-main", WebviewUrl::App("shell.html".into()));
+    let shell = crate::proxy::share_environment!(shell, app)
         // What was sent before the page existed is lost: the theme, the tabs and
         // which account is shown.
         .on_page_load(move |_, page| {
@@ -232,8 +233,9 @@ pub fn initialize(app: &AppHandle, hidden: bool) -> tauri::Result<Window> {
             let (tint, glass) = crate::tint::current();
             crate::tint::init_script(&tint, glass)
         })
-        .data_directory(app.path().app_data_dir()?.join("management"))
         .on_navigation(crate::integration::local_url);
+    #[cfg(not(windows))]
+    let shell = shell.data_directory(app.path().app_data_dir()?.join("management"));
     let shell_view = w.add_child(
         shell,
         tauri::LogicalPosition::new(0., 0.),
@@ -1069,8 +1071,11 @@ pub fn open_panel(app: &AppHandle, parent: Option<&str>) -> tauri::Result<()> {
         }
         v
     } else {
+        let builder = WebviewBuilder::new("settings", WebviewUrl::App("index.html".into()));
+        #[cfg(not(windows))]
+        let builder = builder.data_directory(app.path().app_data_dir()?.join("management"));
         owner.add_child(
-            WebviewBuilder::new("settings", WebviewUrl::App("index.html".into()))
+            crate::proxy::share_environment!(builder, app)
                 .initialization_script(crate::i18n::init_script())
                 .initialization_script(crate::tint::init_script(&tint, glass))
                 .initialization_script(if cfg!(windows) {
@@ -1079,7 +1084,6 @@ pub fn open_panel(app: &AppHandle, parent: Option<&str>) -> tauri::Result<()> {
                     "window.__WHATRUST_SINGLE__=true;"
                 })
                 .initialization_script(format!(r#"document.addEventListener("DOMContentLoaded",function(){{{theme_script}}},{{once:true}})"#))
-                .data_directory(app.path().app_data_dir()?.join("management"))
                 .on_navigation(crate::integration::local_url),
             tauri::LogicalPosition::new(0., 0.),
             tauri::LogicalSize::new(800., 600.),

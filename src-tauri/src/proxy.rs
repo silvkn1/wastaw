@@ -115,6 +115,53 @@ pub fn note_startup(s: &Settings) {
     let _ = STARTUP.set(summary(s));
 }
 
+/// The proxy for a webview created now. On Windows the app's own pages and the
+/// first account share one browser process, and WebView2 refuses a webview whose
+/// browser arguments differ from those the process runs with. So a change saved
+/// during this run waits for the restart Settings asks for.
+pub fn running_url(s: &Settings) -> Option<Url> {
+    match STARTUP.get() {
+        Some(url) if cfg!(windows) => url_in_use(url),
+        _ => webview_url(s),
+    }
+}
+
+/// The same for an account's webview, or a popup of one. An added account has a
+/// browser process of its own, so one opened after a change follows it at once.
+pub fn account_url(s: &Settings, label: &str) -> Option<Url> {
+    if has_own_process(label) {
+        webview_url(s)
+    } else {
+        running_url(s)
+    }
+}
+
+fn has_own_process(label: &str) -> bool {
+    crate::accounts::id_from_label(label).is_some_and(|id| id != "default")
+}
+
+/// Fail-closed like `webview_url`: only the empty summary means no proxy.
+fn url_in_use(summary: &str) -> Option<Url> {
+    (!summary.is_empty())
+        .then(|| Url::parse(summary).unwrap_or_else(|_| Url::parse(BLACKHOLE).expect("valid url")))
+}
+
+/// Put one of the app's own pages in the same WebView2 environment as the first
+/// account (Windows): one browser and one GPU process less. Its origin, and so
+/// its storage and permissions, stay apart from WhatsApp's.
+macro_rules! share_environment {
+    ($builder:expr, $app:expr) => {{
+        let builder = $builder;
+        #[cfg(windows)]
+        let builder = match crate::proxy::running_url(&crate::settings::load($app)) {
+            Some(url) => builder.proxy_url(url),
+            None => builder,
+        };
+        builder
+    }};
+}
+pub(crate) use share_environment;
+
 /// What the running webviews use (`""` when none).
 pub fn in_use() -> String {
     STARTUP.get().cloned().unwrap_or_default()
@@ -266,6 +313,28 @@ mod tests {
         assert_eq!(u.as_str(), BLACKHOLE);
         let u = webview_url(&cfg("http", "localhost", 0)).unwrap();
         assert_eq!(u.as_str(), BLACKHOLE);
+    }
+
+    #[test]
+    fn only_added_accounts_have_their_own_process() {
+        assert!(has_own_process("wa-acct-1"));
+        assert!(!has_own_process("wa-default"));
+        assert!(!has_own_process("settings"));
+    }
+
+    #[test]
+    fn the_url_in_use_is_the_one_of_the_startup() {
+        for (mode, host, port) in [
+            ("socks5", "127.0.0.1", 1080),
+            ("http", "proxy.example.com", 3128),
+            ("http", "::1", 80),
+            ("socks5", "bad host", 1080),
+        ] {
+            let s = cfg(mode, host, port);
+            assert_eq!(url_in_use(&summary(&s)), webview_url(&s), "{mode} {host}");
+        }
+        assert_eq!(url_in_use(&summary(&Settings::default())), None);
+        assert_eq!(url_in_use("not a url").unwrap().as_str(), BLACKHOLE);
     }
 
     #[test]

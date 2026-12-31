@@ -146,7 +146,9 @@ pub fn open_account_window(app: &AppHandle, account: &Account, hidden: bool) -> 
 }
 
 /// Upper bound on how long background accounts wait for the startup account.
-pub const DEFERRED_ACCOUNTS_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(45);
+/// A slow start (chat list after 78 s) must not get a second WhatsApp loading
+/// next to it; a start that ends at the login screen reports itself ready.
+pub const DEFERRED_ACCOUNTS_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
 static DEFERRED_OPENED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Builds (hidden) every account the staggered startup skipped. Main thread
@@ -177,7 +179,7 @@ macro_rules! account_webview {
         // Proxy (issue #52): every account webview gets the same proxy, so no
         // account bypasses it and WebView2 sees identical browser arguments on
         // every webview that shares an environment.
-        (match crate::proxy::webview_url(&crate::settings::load($app)) {
+        (match crate::proxy::account_url(&crate::settings::load($app), &$label) {
             Some(url) => $builder.proxy_url(url),
             None => $builder,
         })
@@ -2465,7 +2467,8 @@ fn open_settings_legacy(app: &AppHandle) {
         let _ = w.set_focus();
         return;
     }
-    match WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html".into()))
+    let builder = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html".into()));
+    match crate::proxy::share_environment!(builder, app)
         .initialization_script(crate::i18n::init_script())
         .initialization_script({
             let (tint, glass) = crate::tint::current();

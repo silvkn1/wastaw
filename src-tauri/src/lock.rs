@@ -263,7 +263,8 @@ fn show_lock_window_inner(app: &AppHandle) {
         let _ = w.set_focus();
         return;
     }
-    let built = WebviewWindowBuilder::new(app, "lock", WebviewUrl::App("lock.html".into()))
+    let builder = WebviewWindowBuilder::new(app, "lock", WebviewUrl::App("lock.html".into()));
+    let built = crate::proxy::share_environment!(builder, app)
         .initialization_script(crate::i18n::init_script())
         .initialization_script({
             let (tint, glass) = crate::tint::current();
