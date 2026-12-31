@@ -330,14 +330,18 @@ pub fn run() {
                 "scrollers: overlay already selected"
             });
 
+            // A reset only runs while no WebViews hold the session stores open.
+            // Failure aborts startup before reading accounts or creating a view.
+            i18n::set(i18n::Lang::from_code(&s.language));
+            if let Err(e) = applock::complete_pending_reset(handle) {
+                applock::report_failed_reset(&e);
+                return Err(std::io::Error::other(e).into());
+            }
             // Windows: register our AppUserModelID so WinRT toast notifications
             // actually render for the installed app (no-op elsewhere). Must run
             // before any account window can fire a notification. See aumid.rs.
+            // After the reset, which empties the folder of its logo.
             aumid::register(handle);
-
-            // A reset only runs while no WebViews hold the session stores open.
-            // Failure aborts startup before reading accounts or creating a view.
-            applock::complete_pending_reset(handle).map_err(std::io::Error::other)?;
             // New users get the tutorial. Before anything is saved or any
             // webview exists, which is what an earlier run leaves behind.
             if !smoke_mode {
@@ -350,7 +354,6 @@ pub fn run() {
                     }
                 }
             }
-            i18n::set(i18n::Lang::from_code(&s.language));
             if smoke_mode {
                 s.start_minimized = true;
                 settings::save(handle, &s)?;

@@ -1,6 +1,7 @@
 use crate::i18n::tr;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
 /// Persisted app-lock configuration. Stored in its own `app-lock.json` (NOT in
@@ -115,11 +116,9 @@ pub fn verify_password(password: &str, phc: &str) -> bool {
     }
 }
 
-/// Paths a factory reset removes, given Wastaw's two app dirs. Pure so it can be
-/// unit-tested. `app_data_dir` is Wastaw-exclusive (`<base>/io.github.silvkn1.wastaw`) and
-/// holds BOTH the default account's webview store (directly under it, on Linux/Windows)
-/// and the per-account `profiles/` dirs — removing it logs every account out.
-fn reset_targets(config_dir: &Path, data_dir: &Path) -> Vec<PathBuf> {
+/// Files a factory reset removes from the config folder. The folders with the
+/// sessions are `session_roots`.
+fn reset_targets(config_dir: &Path) -> Vec<PathBuf> {
     let accounts = config_dir.join("accounts.json");
     let lock = config_dir.join("app-lock.json");
     // Saved replies are the user's own words, and scenes name accounts by ids
@@ -134,8 +133,24 @@ fn reset_targets(config_dir: &Path, data_dir: &Path) -> Vec<PathBuf> {
         v.extend(crate::jsonfile::sidecar_paths(&file));
         v.push(file);
     }
-    v.push(data_dir.to_path_buf());
     v
+}
+
+/// The app's own folders that a reset empties, in this order.
+///
+/// Windows keeps the first account's WebView2 store in the local folder and the
+/// added accounts' in `profiles` of the roaming one, which there is the config
+/// folder too. The sessions go first, so that a reset that fails half-way still
+/// finds the password. The cache folder has the senders' pictures.
+fn reset_roots(sessions: Vec<PathBuf>, data: PathBuf, config: PathBuf) -> Vec<PathBuf> {
+    let mut roots = sessions;
+    roots.extend([data.join("profiles"), data.join("management"), data, config]);
+    // Where one folder is several of these, it goes at its last place.
+    let last = |i: &usize| !roots[i + 1..].contains(&roots[*i]);
+    (0..roots.len())
+        .filter(last)
+        .map(|i| roots[i].clone())
+        .collect()
 }
 
 /// Request cleanup on the next launch, before any profile is opened.
@@ -155,20 +170,33 @@ pub fn request_reset(app: &AppHandle) -> Result<(), String> {
     std::fs::write(marker, b"reset-sessions-v1").map_err(|e| e.to_string())
 }
 
-fn complete_reset_paths(config: &Path, data: &Path) -> std::io::Result<bool> {
+/// How long a reset waits for the previous run's WebView2 processes, which let go
+/// of their files a moment after the app itself has exited.
+const RELEASE_WAIT: Duration = Duration::from_secs(10);
+
+fn remove_folder(dir: &Path, wait: Duration) -> std::io::Result<()> {
+    let start = Instant::now();
+    loop {
+        match std::fs::remove_dir_all(dir) {
+            Ok(()) => return Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound && !dir.exists() => return Ok(()),
+            Err(e) if start.elapsed() >= wait => return Err(e),
+            Err(_) => std::thread::sleep(Duration::from_millis(100)),
+        }
+    }
+}
+
+fn complete_reset_paths(config: &Path, roots: &[PathBuf], wait: Duration) -> std::io::Result<bool> {
     let marker = reset_marker(config);
     if !marker.exists() {
         return Ok(false);
     }
     // Remove profiles first. Keep the marker and refuse startup on any failure.
     // Never treat a partially removed (or locked) WebView store as logged out.
-    if data.exists() {
-        std::fs::remove_dir_all(data)?;
+    for root in roots {
+        remove_folder(root, wait)?;
     }
-    for p in reset_targets(config, data)
-        .into_iter()
-        .filter(|p| p.as_path() != data)
-    {
+    for p in reset_targets(config) {
         match std::fs::remove_file(p) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -181,8 +209,44 @@ fn complete_reset_paths(config: &Path, data: &Path) -> std::io::Result<bool> {
 
 pub fn complete_pending_reset(app: &AppHandle) -> Result<(), String> {
     let config = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    complete_reset_paths(&config,&data).map(|_|()).map_err(|_| tr("Não foi possível concluir a redefinição. Feche outras instâncias do Wastaw e tente novamente.").into_owned())
+    let path = app.path();
+    #[allow(unused_mut)]
+    let mut sessions = vec![
+        // Where Tauri puts a webview without a folder of its own: the first account.
+        path.app_local_data_dir().map_err(|e| e.to_string())?,
+        path.app_cache_dir().map_err(|e| e.to_string())?,
+    ];
+    // WebKit's own stores of this app, for every account.
+    #[cfg(target_os = "macos")]
+    for folder in ["WebKit", "HTTPStorages"] {
+        let library = path.home_dir().map_err(|e| e.to_string())?.join("Library");
+        sessions.push(library.join(folder).join(&app.config().identifier));
+    }
+    let data = path.app_data_dir().map_err(|e| e.to_string())?;
+    let roots = reset_roots(sessions, data, config.clone());
+    complete_reset_paths(&config, &roots, RELEASE_WAIT).map(|_|()).map_err(|_| tr("Não foi possível concluir a redefinição. Feche outras instâncias do Wastaw e tente novamente.").into_owned())
+}
+
+/// Say why the app does not start: there is no window yet, and a release build
+/// has no console.
+pub fn report_failed_reset(message: &str) {
+    crate::dlog::log("reset: could not finish, a folder is still in use");
+    #[cfg(windows)]
+    {
+        use windows::core::{w, HSTRING};
+        use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
+        // SAFETY: both strings outlive the call, which returns when it is closed.
+        unsafe {
+            MessageBoxW(
+                None,
+                &HSTRING::from(message),
+                w!("Wastaw"),
+                MB_OK | MB_ICONERROR,
+            )
+        };
+    }
+    #[cfg(not(windows))]
+    eprintln!("{message}");
 }
 
 #[cfg(test)]
@@ -265,11 +329,10 @@ mod tests {
     }
 
     #[test]
-    fn reset_targets_cover_config_files_and_the_data_root() {
+    fn reset_targets_cover_config_files() {
         use std::path::Path;
         let cfg = Path::new("/x/config");
-        let data = Path::new("/x/data");
-        let t = super::reset_targets(cfg, data);
+        let t = super::reset_targets(cfg);
         assert!(t.contains(&cfg.join("accounts.json")));
         assert!(t.contains(&cfg.join("app-lock.json")));
         assert!(t.contains(&cfg.join("app-lock.json.bak")));
@@ -285,8 +348,6 @@ mod tests {
         ] {
             assert!(t.contains(&cfg.join(name)), "{name}");
         }
-        // The data root must be a target — this is what logs the DEFAULT account out.
-        assert!(t.contains(&data.to_path_buf()));
     }
     #[test]
     fn deferred_reset_clears_profiles_before_removing_marker() {
@@ -298,11 +359,15 @@ mod tests {
         std::fs::write(config.join("app-lock.json"), b"hash fixture").unwrap();
         std::fs::write(config.join("accounts.json"), b"accounts fixture").unwrap();
         std::fs::write(reset_marker(&config), b"reset-sessions-v1").unwrap();
-        assert!(complete_reset_paths(&config, &data).unwrap());
+        assert!(
+            complete_reset_paths(&config, std::slice::from_ref(&data), Duration::ZERO).unwrap()
+        );
         assert!(!data.exists());
         assert!(!config.join("app-lock.json").exists());
         assert!(!reset_marker(&config).exists());
-        assert!(!complete_reset_paths(&config, &data).unwrap());
+        assert!(
+            !complete_reset_paths(&config, std::slice::from_ref(&data), Duration::ZERO).unwrap()
+        );
         std::fs::remove_dir_all(dir).unwrap();
     }
     #[test]
@@ -314,9 +379,107 @@ mod tests {
         std::fs::write(&data, b"a file cannot be removed as a directory").unwrap();
         std::fs::write(config.join("app-lock.json"), b"hash fixture").unwrap();
         std::fs::write(reset_marker(&config), b"reset-sessions-v1").unwrap();
-        assert!(complete_reset_paths(&config, &data).is_err());
+        assert!(
+            complete_reset_paths(&config, std::slice::from_ref(&data), Duration::ZERO).is_err()
+        );
         assert!(reset_marker(&config).exists());
         assert!(config.join("app-lock.json").exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    /// Windows: the config folder is the roaming data folder, and the first
+    /// account's session is in the local one.
+    fn windows_folders() -> (PathBuf, PathBuf, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("wastaw-reset-{}", accounts_test_id()));
+        let (roaming, local) = (dir.join("roaming"), dir.join("local"));
+        std::fs::create_dir_all(roaming.join("profiles/acct-1/EBWebView")).unwrap();
+        std::fs::create_dir_all(local.join("EBWebView/Default")).unwrap();
+        std::fs::write(local.join("EBWebView/Default/session"), b"session fixture").unwrap();
+        std::fs::write(roaming.join("app-lock.json"), b"hash fixture").unwrap();
+        std::fs::write(reset_marker(&roaming), b"reset-sessions-v1").unwrap();
+        (dir, roaming, local)
+    }
+    #[test]
+    fn a_reset_logs_out_the_first_account_of_windows_too() {
+        let (dir, roaming, local) = windows_folders();
+        let roots = [local.clone(), roaming.join("profiles"), roaming.clone()];
+        assert!(complete_reset_paths(&roaming, &roots, Duration::ZERO).unwrap());
+        assert!(!local.exists());
+        assert!(!roaming.exists());
+        assert!(!reset_marker(&roaming).exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn sessions_go_before_the_folder_with_the_password() {
+        let p = PathBuf::from;
+        // Windows: local and cache are one folder, roaming and config another.
+        let roots = reset_roots(vec![p("local"), p("local")], p("roaming"), p("roaming"));
+        let expected = ["local", "roaming/profiles", "roaming/management", "roaming"];
+        assert_eq!(roots, expected.map(p));
+        // Linux: the first account is directly in the data folder.
+        let roots = reset_roots(vec![p("data"), p("cache")], p("data"), p("config"));
+        let expected = [
+            "cache",
+            "data/profiles",
+            "data/management",
+            "data",
+            "config",
+        ];
+        assert_eq!(roots, expected.map(p));
+        // The folder of the first account was once forgotten here.
+        let source = include_str!("applock.rs");
+        let production = source.split("#[cfg(test)]").next().unwrap();
+        assert!(production.contains("path.app_local_data_dir()"));
+    }
+    /// Without the share-delete right an open file cannot be removed.
+    #[cfg(windows)]
+    fn hold(file: &Path) -> std::fs::File {
+        use std::os::windows::fs::OpenOptionsExt;
+        std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(file)
+            .unwrap()
+    }
+    #[cfg(windows)]
+    #[test]
+    fn a_session_still_in_use_keeps_the_password_and_the_marker() {
+        let (dir, roaming, local) = windows_folders();
+        let roots = [local.clone(), roaming.join("profiles"), roaming.clone()];
+        let held = hold(&local.join("EBWebView/Default/session"));
+        assert!(complete_reset_paths(&roaming, &roots, Duration::ZERO).is_err());
+        assert!(roaming.join("app-lock.json").exists());
+        assert!(reset_marker(&roaming).exists());
+        drop(held);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[cfg(windows)]
+    #[test]
+    fn an_added_account_still_in_use_keeps_the_password_too() {
+        let (dir, roaming, local) = windows_folders();
+        let session = roaming.join("profiles/acct-1/EBWebView/session");
+        std::fs::write(&session, b"session fixture").unwrap();
+        let roots = [local.clone(), roaming.join("profiles"), roaming.clone()];
+        let held = hold(&session);
+        assert!(complete_reset_paths(&roaming, &roots, Duration::ZERO).is_err());
+        assert!(roaming.join("app-lock.json").exists());
+        assert!(reset_marker(&roaming).exists());
+        drop(held);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[cfg(windows)]
+    #[test]
+    fn a_reset_waits_for_the_previous_run_to_let_go() {
+        let (dir, roaming, local) = windows_folders();
+        let roots = [local.clone(), roaming.join("profiles"), roaming.clone()];
+        let held = hold(&local.join("EBWebView/Default/session"));
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            drop(held);
+        });
+        assert!(complete_reset_paths(&roaming, &roots, RELEASE_WAIT).unwrap());
+        release.join().unwrap();
+        assert!(!local.exists());
+        assert!(!roaming.exists());
         std::fs::remove_dir_all(dir).unwrap();
     }
     fn accounts_test_id() -> u128 {
@@ -360,7 +523,9 @@ mod tests {
             Path::new("io.github.silvkn1.wastaw.reset-pending")
         );
         std::fs::write(&marker, b"reset-sessions-v1").unwrap();
-        assert!(complete_reset_paths(&config, &config).unwrap());
+        assert!(
+            complete_reset_paths(&config, std::slice::from_ref(&config), Duration::ZERO).unwrap()
+        );
         assert!(!config.exists());
         assert!(!marker.exists());
     }
