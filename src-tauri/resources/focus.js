@@ -19,7 +19,7 @@
     'html[data-wr-focus="on"] [data-wr-focus-side]{position:absolute!important;top:0;bottom:0;left:0;width:var(--wr-focus-width)!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important}' +
     'html[data-wr-focus="on"] [data-wr-focus-side] *{visibility:hidden!important;pointer-events:none!important}' +
     'html[data-wr-focus="on"] [data-wr-focus-main]{flex:1 1 0%!important;width:auto!important;min-width:0!important;max-width:none!important}';
-  var on = false, side = null, main = null, timer = 0, misses = 0, toast = null, toastTimer = 0;
+  var on = false, side = null, main = null, rest = [], timer = 0, misses = 0, toast = null, toastTimer = 0;
 
   // The two columns: the parts of the page that hold the list and the chat and
   // sit next to each other.
@@ -53,6 +53,7 @@
   function clear() {
     if (side) side.removeAttribute("data-wr-focus-side");
     if (main) main.removeAttribute("data-wr-focus-main");
+    rest.splice(0).forEach(function (el) { el.removeAttribute("data-wr-focus-side"); });
     side = main = null;
   }
   function mark() {
@@ -63,11 +64,24 @@
       side = c.side;
       main = c.main;
       document.documentElement.style.setProperty("--wr-focus-width", Math.round(side.getBoundingClientRect().width || 400) + "px");
+      markRest();
       side.setAttribute("data-wr-focus-side", "");
       main.setAttribute("data-wr-focus-main", "");
     }
     return true;
   }
+  // What else stands where the list was: WhatsApp keeps panels and dividers of
+  // that column beside it. The strip of icons before it stays.
+  function markRest() {
+    var a = side.getBoundingClientRect();
+    Array.prototype.forEach.call(side.parentElement.children, function (el) {
+      if (el === side || el === main || el.hasAttribute("data-wr-focus-side")) return;
+      var r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > a.height / 2 && r.left >= a.left - 2 && r.right <= a.right + 2) { el.setAttribute("data-wr-focus-side", ""); rest.push(el); }
+    });
+  }
+  // The handle of the divider goes with the list, and comes back with it.
+  function divider() { if (window.__whatrustSidebarResize) window.__whatrustSidebarResize.sync(); }
   function set(value) {
     if (!!value === on) return on;
     if (value) {
@@ -81,6 +95,7 @@
       on = true;
       misses = 0;
       document.documentElement.setAttribute("data-wr-focus", "on");
+      divider();
       showToast();
       // Opening another chat replaces the column for a moment.
       timer = setInterval(function () { if (mark()) misses = 0; else if (++misses > 1) set(false); }, 300);
@@ -91,8 +106,7 @@
       document.documentElement.style.removeProperty("--wr-focus-width");
       clear();
       hideToast();
-      // It let go of a dragged width while the list was hidden.
-      if (window.__whatrustSidebarResize) window.__whatrustSidebarResize.sync();
+      divider(); // it let go of a dragged width while the list was hidden
     }
     return on;
   }

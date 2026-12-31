@@ -11,25 +11,26 @@ function harness({ lang = 'id', chat = true } = {}) {
   const node = (id, ...children) => {
     const n = {
       id, children: [], attrs: {}, style: { setProperty(k, v) { this[k] = v; }, removeProperty(k) { delete this[k]; } }, parentElement: null,
-      setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; },
+      setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; }, hasAttribute(k) { return k in this.attrs; },
       appendChild(c) { c.parentElement = this; this.children.push(c); return c; },
       remove() { this.parentElement.children = this.parentElement.children.filter(c => c !== this); },
       contains(o) { for (; o; o = o.parentElement) if (o === this) return true; return false; },
-      getBoundingClientRect: () => ({ width: 380, left: n.left ?? 0, right: n.right ?? 0 }),
+      getBoundingClientRect: () => ({ width: 380, height: 800, left: n.left ?? 0, right: n.right ?? 0 }),
     };
     children.forEach(c => n.appendChild(c));
     return n;
   };
   const list = node('side'), main = node('main');
   h.left = node('left', list); h.right = node('right', main);
-  h.html = node('html', node('app', node('rail'), h.left, h.right));
-  h.right.left = 440; h.right.right = 1200;
+  h.rail = node('rail'); h.panel = node('panel'); h.info = node('info');
+  h.html = node('html', node('app', h.rail, h.panel, h.left, h.right, h.info));
+  [[h.rail, 0, 64], [h.panel, 64, 440], [h.left, 64, 440], [h.right, 440, 1200], [h.info, 1200, 1500]].forEach(([n, l, r]) => { n.left = l; n.right = r; });
   const find = (n, id) => (n.id === id ? n : n.children.reduce((r, c) => r || find(c, id), null));
   const document = {
     documentElement: h.html, createElement: tag => node(tag),
     getElementById: id => (id === 'main' && !h.chat ? null : find(h.html, id)),
   };
-  const window = { __WR_LANG: lang, location: { origin: 'https://web.whatsapp.com' }, addEventListener: (ev, fn) => { h.listeners[ev] = fn; }, __whatrustSidebarResize: { sync() { h.synced = !h.on(); } } };
+  const window = { __WR_LANG: lang, location: { origin: 'https://web.whatsapp.com' }, addEventListener: (ev, fn) => { h.listeners[ev] = fn; }, __whatrustSidebarResize: { sync() { h.synced = h.on() ? 'on' : 'off'; } } };
   runInNewContext(source, { window, document, getComputedStyle: () => ({ direction: 'ltr' }), navigator: { platform: 'Win32' }, setInterval: fn => { h.tick = fn; return 1; }, clearInterval() { h.tick = null; }, setTimeout() {}, clearTimeout() {} });
   h.press = (over = {}) => {
     const e = { code: 'KeyF', ctrlKey: true, shiftKey: true, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {}, ...over };
@@ -48,8 +49,18 @@ test('the keys hide the list, say how to come back, and bring it back', () => {
   assert.ok('data-wr-focus-side' in h.left.attrs && 'data-wr-focus-main' in h.right.attrs);
   assert.match(h.toast().children[0].textContent, /^Mode fokus aktif\. Tekan Ctrl\+Shift\+F/);
   h.press();
-  assert.equal(h.synced, true, 'a dragged width comes back at once');
+  assert.equal(h.synced, 'off', 'a dragged width comes back at once');
   assert.ok(!h.on() && !h.toast() && !('data-wr-focus-side' in h.left.attrs) && !('data-wr-focus-main' in h.right.attrs));
+});
+
+test('nothing of the list column is left standing in the chat', () => {
+  const h = harness();
+  h.press();
+  assert.equal(h.synced, 'on', 'the handle of the divider goes at once');
+  const hidden = () => [h.rail, h.panel, h.left, h.right, h.info].filter(n => 'data-wr-focus-side' in n.attrs).map(n => n.id);
+  assert.deepEqual(hidden(), ['panel', 'left']);
+  h.press();
+  assert.deepEqual(hidden(), []);
 });
 
 test('other keys and a held key are left alone', () => {

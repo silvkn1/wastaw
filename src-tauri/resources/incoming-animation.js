@@ -57,14 +57,15 @@
     var m = /^rgba\(.*[,/]\s*([\d.]+)(%?)\)$/.exec(color);
     return m ? parseFloat(m[1]) / (m[2] ? 100 : 1) : 1;
   }
-  // The coloured bubble in a full-width row (as in send-animation.js).
+  // The coloured bubble in a full-width row: the outermost painted element that
+  // is most of the row. A quoted message inside it is painted too, but smaller.
   function bubbleOf(box) {
     var all = [box].concat(Array.from(box.querySelectorAll("*")));
     for (var i = 0; i < all.length; i++) {
       var el = all[i];
-      if (!(el instanceof HTMLElement) || el.offsetWidth < 24 || el.offsetHeight < box.offsetHeight * 0.5) continue;
+      if (!(el instanceof HTMLElement) || el.offsetWidth < 24 || el.offsetHeight < box.offsetHeight * 0.66) continue;
       if (el.offsetWidth > box.offsetWidth * 0.97 && el.childElementCount) continue;
-      if (alpha(getComputedStyle(el).backgroundColor) > 0.5) return el;
+      if (alpha(getComputedStyle(el).backgroundColor) > 0.05) return el;
     }
     return null;
   }
@@ -108,6 +109,7 @@
     return function (t) { return 1 - Math.exp(-a * t) * (Math.cos(w * t) + a / w * Math.sin(w * t)); };
   }
   var SOFT = spring(17, 0.8), SOFT_TIME = 0.42;
+  function progress(a) { return SOFT(Math.min(SOFT_TIME, (a.currentTime || 0) / 1000)); }
   function play(el, frameAt) {
     var frames = [], n = Math.round(SOFT_TIME * 60);
     for (var i = 0; i < n; i++) frames.push(frameAt(SOFT(SOFT_TIME * i / n)));
@@ -253,7 +255,7 @@
 
   // ---- a message arrives --------------------------------------------------------
   // A rounded rectangle of any size without touching width or height: two bars
-  // and four corners, each only moved or scaled.
+  // and four corners, each only moved or scaled. `aim` changes the goal on the way.
   function skin(stage, a, b, radius, color) {
     var solid = alpha(color), root = div(stage, { position: "absolute", left: "0", top: "0", width: "0", height: "0", opacity: String(solid) });
     var rgb = solid < 1 ? "rgb(" + (color.match(/[\d.]+/g) || []).slice(0, 3).join(",") + ")" : color;
@@ -266,12 +268,23 @@
       return { x: x, y: y, w: w, h: h };
     };
     var move = function (x, y, sx, sy) { return { transform: "translate(" + x.toFixed(3) + "px," + y.toFixed(3) + "px) scale(" + sx.toFixed(5) + "," + sy.toFixed(5) + ")" }; };
-    var last = play(part(W, H), function (p) { var r = at(p); return move(r.x, r.y + radius, r.w / W, (r.h - d) / H); });
-    play(part(W, H), function (p) { var r = at(p); return move(r.x + radius, r.y, (r.w - d) / W, r.h / H); });
-    [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(function (c) {
-      play(part(d, d, true), function (p) { var r = at(p); return move(r.x + c[0] * (r.w - d), r.y + c[1] * (r.h - d), 1, 1); });
-    });
-    return { root: root, opacity: solid, done: last };
+    var parts = [
+      [part(W, H), function (p) { var r = at(p); return move(r.x, r.y + radius, r.w / W, (r.h - d) / H); }],
+      [part(W, H), function (p) { var r = at(p); return move(r.x + radius, r.y, (r.w - d) / W, r.h / H); }]
+    ].concat([[0, 0], [1, 0], [0, 1], [1, 1]].map(function (c) {
+      return [part(d, d, true), function (p) { var r = at(p); return move(r.x + c[0] * (r.w - d), r.y + c[1] * (r.h - d), 1, 1); }];
+    }));
+    var running = [], out = { root: root, opacity: solid };
+    var run = function () {
+      var old = running;
+      running = parts.map(function (x) { return play(x[0], x[1]); });
+      old.forEach(function (o) { o.cancel(); });
+      var mine = running[0];
+      after(mine, function () { if (running[0] === mine) out.done(); });
+    };
+    out.aim = function (to) { a = at(progress(running[0])); b = to; run(); };
+    run();
+    return out;
   }
 
   // Everything at its final place, at once.
@@ -280,6 +293,7 @@
     var g = growth;
     growth = null;
     if (!g) return;
+    if (g.watcher) g.watcher.disconnect();
     if (g.hold) g.hold.cancel();
     g.stage.remove();
   }
@@ -304,9 +318,13 @@
     glide.splice(0).forEach(function (a) { a.cancel(); }); // measure the page at rest
     var stage = atEnd(0);
     toBottom();
+    var place = function () {
+      var s = stage.getBoundingClientRect(), r = bubble.getBoundingClientRect();
+      return { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height };
+    };
     var s = stage.getBoundingClientRect(), r = bubble.getBoundingClientRect();
     if (r.height > chat.list.clientHeight || r.bottom > s.top + 2) return stage.remove();
-    var to = { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height };
+    var to = place();
     var start = from !== null ? { x: from - s.left, y: -2 - DOTS_H, w: DOTS_W, h: DOTS_H }
       : { x: chat.rtl ? to.x + to.w - Math.min(DOTS_W, to.w) : to.x, y: to.y + to.h - Math.min(DOTS_H, to.h), w: Math.min(DOTS_W, to.w), h: Math.min(DOTS_H, to.h) };
     var cs = getComputedStyle(bubble);
@@ -320,8 +338,21 @@
       marks.getAnimations().forEach(function (a) { a.cancel(); }); // only listed while on the page
       fade(marks, 1, 0, 130);
     } else fade(body.root, 0, body.opacity, 90);
-    after(body.done, function () {
+    // WhatsApp may add to the message a moment later, such as the one it quotes.
+    var changes = 0;
+    g.watcher = new ResizeObserver(guarded(function () {
       if (growth !== g) return;
+      var now = place();
+      if (Math.max(Math.abs(now.x - to.x), Math.abs(now.y - to.y), Math.abs(now.w - to.w), Math.abs(now.h - to.h)) < 0.5) return;
+      note("the size changed on the way");
+      if (g.shown || ++changes > 4 || !now.h) return settle();
+      to = now;
+      body.aim(now);
+    }));
+    g.watcher.observe(bubble);
+    body.done = guarded(function () {
+      if (growth !== g) return;
+      g.shown = true;
       g.hold.cancel(); // the real one, hidden under the colour
       after(fade(body.root, body.opacity, 0, 170), function () { if (growth === g) settle(); });
     });
