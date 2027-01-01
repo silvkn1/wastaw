@@ -39,6 +39,10 @@
   // thick lens.
   var BEZEL = 15, REACH = 24;
 
+  // A chat with an AI or a channel can have a header with a large picture over the
+  // name. That is no bar: a panel of that size only hides messages.
+  var TALL = 110;
+
   function px(value) { return Math.round(value * 100) / 100 + "px"; }
 
   function own(el) {
@@ -164,6 +168,16 @@
     if (f.main) add(f.main, "chat");
     [[f.head, "head"], [f.foot, "foot"]].forEach(function (bar) {
       if (!bar[0]) return;
+      if (bar[1] === "head" && f.tall) {
+        // Its own layers as wide as the chat go too; the name and buttons keep theirs.
+        var r = bar[0].getBoundingClientRect();
+        add(bar[0], "clear");
+        Array.prototype.slice.call(bar[0].querySelectorAll("*"), 0, 12).forEach(function (el) {
+          var s = el.getBoundingClientRect();
+          if (s.width >= r.width * 0.9 && s.height >= r.height * 0.6) add(el, "clear");
+        });
+        return;
+      }
       add(bar[0], bar[1]);
       // The glass is a ::before of the bar, which needs a positioned bar.
       if (own(bar[0]).still) add(bar[0], "rel");
@@ -172,8 +186,10 @@
     });
     if (boxes) {
       [[boxes.head, f.head], [boxes.foot, f.foot]].forEach(function (pair) {
-        add(pair[0], "top");
-        if (own(pair[0]).still) add(pair[0], "rel");
+        if (pair[1] !== f.head || !f.tall) {
+          add(pair[0], "top");
+          if (own(pair[0]).still) add(pair[0], "rel");
+        }
         for (var up = pair[1]; up !== pair[0]; up = up.parentElement) add(up.parentElement, "clear");
       });
       own(boxes.area);
@@ -366,7 +382,7 @@
     }
     filters.forEach(function (item) {
       var el = f[item.part];
-      if (!el) return;
+      if (!el || item.part === "head" && f.tall) return;
       var box = el.getBoundingClientRect();
       var r = { width: Math.max(1, box.width - 2 * INSET[item.part][1]), height: Math.max(1, box.height - 2 * INSET[item.part][0]) };
       var size = { width: String(r.width), height: String(r.height) };
@@ -433,9 +449,9 @@
     }
     if (moved(before.head, head)) return "head moved";
     if (moved(before.foot, foot)) return "foot moved";
-    if (covered(head)) return "head covered";
+    if (!f.tall && covered(head)) return "head covered";
     if (covered(foot)) return "foot covered";
-    if (area.top > head.top + 1 || area.bottom < foot.bottom - 1) return "no reach";
+    if (!f.tall && area.top > head.top + 1 || area.bottom < foot.bottom - 1) return "no reach";
     var where = before.where, el = where.el;
     if (where.end ? el.scrollHeight - el.clientHeight - el.scrollTop > 2 : Math.abs(el.scrollTop - where.top) > 1) return "scroll lost";
     if (sideways(f).some(function (over, i) { return over > before.sideways[i]; })) return "sideways scroll";
@@ -443,6 +459,7 @@
   }
 
   function apply(f, key) {
+    f.tall = !!f.head && f.head.getBoundingClientRect().height >= TALL;
     var boxes = !failed && supportsBlur() ? rowOf(f) : null, others = boxes ? othersOf(boxes) : [];
     // Widened messages would cover it. Not a failure: the next chat may have none.
     if (others.some(function (el) { return el.getBoundingClientRect().height > 0; })) boxes = null;
@@ -457,6 +474,7 @@
       foot = boxes.foot.getBoundingClientRect().height;
       // Hidden or very short for now: not a failure, a size change brings us back.
       if (!head || !foot || f.main.clientHeight <= head + foot + 40) boxes = null;
+      if (f.tall) head = 0; // messages stop below it, as WhatsApp lays them out
     }
     var dark = isDark(f), wanted = plan(f, boxes), size = null, before = null, where = null;
     if (boxes) size = { head: head, foot: foot, area: own(boxes.area), scroller: own(f.scroller) };

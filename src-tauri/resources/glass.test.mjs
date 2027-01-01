@@ -691,6 +691,30 @@ test('a taller composer is followed at once and the chat stays at the bottom', (
   assert.equal(w.warned.length, 0);
 });
 
+test('a tall header with a large picture gets no panel, the composer keeps its glass', () => {
+  const w = world({ initial: true });
+  w.size.head = 165;
+  w.start();
+  const { head, foot, area, scroller } = w.parts;
+  assert.deepEqual(w.tokens(head), ['clear']);
+  assert.ok(w.tokens(foot).includes('foot') && widened(w));
+  assert.equal(parseFloat(w.computed(area).marginTop), 0);
+  assert.equal(w.computed(area).marginBottom, '-62px');
+  assert.equal(w.computed(scroller).paddingTop, '8px');
+  assert.equal(w.warned.length, 0);
+  // Back to a normal bar, and tall again, without opening another chat.
+  w.size.head = 64;
+  w.resize();
+  assert.ok(w.tokens(head).includes('head'));
+  assert.equal(w.computed(area).marginTop, '-64px');
+  w.size.head = 165;
+  w.resize();
+  assert.deepEqual(w.tokens(head), ['clear']);
+  assert.equal(w.warned.length, 0);
+  w.glass(false);
+  untouched(w);
+});
+
 test('a button over the messages is kept clear of the composer', async () => {
   const w = world({ initial: true });
   w.start();
@@ -763,15 +787,15 @@ test('the refraction map is neutral inside and pulls only inwards at the rim', (
   assert.equal(filter.getAttribute('color-interpolation-filters'), 'sRGB');
   assert.equal(filter.getAttribute('width'), '768');
   assert.equal(filter.getAttribute('height'), '54');
-  const mapOf = () => w.maps[+filter.children[0].getAttribute('href').split(',')[1]];
+  const mapOf = (from = filter) => w.maps[+from.children[0].getAttribute('href').split(',')[1]];
   // One dot for 2 by 2 pixels: a full-size map makes scrolling much heavier.
   assert.deepEqual([mapOf().width, mapOf().height], [384, 28]);
   const reach = +filter.children.find(n => n.tagName === 'FEDISPLACEMENTMAP').getAttribute('scale');
   // From a bar too low to be real to a composer with many lines.
   for (const height of [16, 24, 40, 56, 136, 200]) {
-    w.size.head = height + 10;
+    w.size.foot = height + 8;
     w.resize();
-    const image = mapOf();
+    const image = mapOf(w.filter('wastaw-glass-foot'));
     assert.deepEqual([image.width, image.height], [384, height / 2]);
     const at = (x, y) => [...image.data.slice(4 * (y * image.width + x), 4 * (y * image.width + x) + 4)];
     assert.deepEqual(at(192, height / 4), [128, 128, 255, 255], 'the middle is blurred, not bent');
