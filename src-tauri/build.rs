@@ -17,6 +17,7 @@ fn main() {
             "attach_account",
             "reorder_accounts",
             "open_privacy_panel",
+            "toggle_focus_mode",
             "account_tab_menu",
             "notification_diagnostics",
             "test_notification",

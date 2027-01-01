@@ -46,6 +46,8 @@ const TOP_BAR: f64 = 44.;
 
 /// The "accounts as tabs" setting, and whether the tabs are on screen now.
 static TABS_SETTING: AtomicBool = AtomicBool::new(true);
+/// Focus mode as of this start, like the script in the pages (focus.js).
+static FOCUS_MODE: AtomicBool = AtomicBool::new(true);
 static TABS_SHOWN: AtomicBool = AtomicBool::new(false);
 
 fn tabs_wanted(setting: bool, single_window: bool, accounts: usize) -> bool {
@@ -88,11 +90,17 @@ pub fn enabled() -> bool {
     cfg!(windows) || ENABLED.load(Ordering::Relaxed)
 }
 
+/// Whether pages get focus mode, and the tab bar its button, in this run.
+pub fn focus_mode() -> bool {
+    FOCUS_MODE.load(Ordering::Relaxed)
+}
+
 /// Decide the window model for this run from the saved settings. Menu-bar-only
 /// mode (macOS) wins over single-window; macOS older than 14 cannot isolate
 /// accounts, so it keeps the one-account-per-window path.
 pub fn init_mode(s: &crate::settings::Settings) {
     NO_OVERLAYS.store(!s.page_overlays, Ordering::Relaxed);
+    FOCUS_MODE.store(s.focus_mode, Ordering::Relaxed);
     if cfg!(windows) {
         return;
     }
@@ -728,10 +736,11 @@ fn layout_on_main(app: &AppHandle, parent: &str) {
         if shell {
             let theme = page_theme(app, active.as_deref());
             let (tint, glass) = crate::tint::current();
+            let focus = focus_mode();
             if let (Ok(theme), Ok(tint)) =
                 (serde_json::to_string(&theme), serde_json::to_string(&tint))
             {
-                let _=v.eval(format!("(function(e){{if(!e)return;if(e.dataset.theme!=={theme})e.dataset.theme={theme};if(e.dataset.tint!=={tint})e.dataset.tint={tint};if({tabs}){{if(e.dataset.tabs!==\"on\")e.dataset.tabs=\"on\"}}else if(e.dataset.tabs)delete e.dataset.tabs;if({glass}){{if(e.dataset.glass!==\"on\")e.dataset.glass=\"on\"}}else if(e.dataset.glass)delete e.dataset.glass}})(document.documentElement)"));
+                let _=v.eval(format!("(function(e){{if(!e)return;if(e.dataset.theme!=={theme})e.dataset.theme={theme};if(e.dataset.tint!=={tint})e.dataset.tint={tint};if({tabs}){{if(e.dataset.tabs!==\"on\")e.dataset.tabs=\"on\"}}else if(e.dataset.tabs)delete e.dataset.tabs;if({glass}){{if(e.dataset.glass!==\"on\")e.dataset.glass=\"on\"}}else if(e.dataset.glass)delete e.dataset.glass;if({focus})e.dataset.focus=\"on\"}})(document.documentElement)"));
             }
             if visible && !panel_open && (active.is_none() || offset > 0) {
                 set_view_visible(app, &v, true);
@@ -1242,6 +1251,16 @@ pub fn open_privacy_panel(app: &AppHandle, parent: &str) {
     // Esc closes the panel only while the page has the keyboard.
     let _ = v.set_focus();
     let _ = v.eval("window.__whatrustPrivacy&&window.__whatrustPrivacy.panel(true)");
+}
+
+/// Focus mode in the account shown in `parent`, on or off.
+pub fn toggle_focus_mode(app: &AppHandle, parent: &str) {
+    let Some(v) = selected(app, parent).and_then(|label| app.get_webview(&label)) else {
+        return;
+    };
+    let _ = v.set_focus();
+    let _ =
+        v.eval("window.__wastawFocus&&window.__wastawFocus.set(!window.__wastawFocus.active())");
 }
 
 pub fn close_panel(app: &AppHandle) {

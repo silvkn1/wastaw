@@ -168,7 +168,7 @@ test("the plus goes to the accounts section of Settings", async () => {
 
 test("the tabs show only while the window says so, and replace the switcher", () => {
   const html = read("./shell.html");
-  assert.match(html, /#tabs,#add-tab,#privacy\{display:none\}/);
+  assert.match(html, /#tabs,#add-tab,#privacy,#focus\{display:none\}/);
   assert.match(html, /\[data-tabs=on\] \.head-start\{display:none\}/);
   assert.match(html, /\[data-tabs=on\] #tabs\{display:flex/);
   // The bar is as tall as the space sessions.rs keeps free for it.
@@ -288,6 +288,18 @@ test("the privacy button opens the blur panel, and only shows with a chat below"
   assert.equal(s.ids.privacy.hidden, false);
   s.ids.privacy.onclick();
   assert.deepEqual(s.calls.at(-1), ["open_privacy_panel"]);
+});
+
+test("the focus button switches focus mode, only with a chat below and the feature on", async () => {
+  const s = await shell();
+  assert.equal(s.ids.focus.hidden, true);
+  await s.window.refresh("b");
+  assert.equal(s.ids.focus.hidden, false);
+  s.ids.focus.onclick();
+  assert.deepEqual(s.calls.at(-1), ["toggle_focus_mode"]);
+  const html = read("./shell.html");
+  assert.match(html, /\[data-tabs=on\]\[data-focus=on\] #focus:not\(\[hidden\]\)/);
+  assert.ok(html.indexOf('id="privacy"') < html.indexOf('id="focus"') && html.indexOf('id="focus"') < html.indexOf('id="settings"'));
 });
 
 test("Ctrl+, opens Settings and Ctrl+Shift+A its accounts, nothing else", async () => {

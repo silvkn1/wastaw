@@ -268,6 +268,13 @@ pub async fn open_privacy_panel(window: Webview, app: AppHandle) -> Result<(), S
     crate::sessions::open_privacy_panel(&app, window.window().label());
     Ok(())
 }
+/// The focus button of the tab bar: hides or shows the chat list (focus.js).
+#[tauri::command]
+pub async fn toggle_focus_mode(window: Webview, app: AppHandle) -> Result<(), String> {
+    local(&window, &app)?;
+    crate::sessions::toggle_focus_mode(&app, window.window().label());
+    Ok(())
+}
 /// Settings over `parent`, or in its own window; `accounts` goes to that section.
 pub(crate) fn open_panel(app: &AppHandle, parent: &str, accounts: bool) -> Result<(), String> {
     if crate::sessions::enabled() {

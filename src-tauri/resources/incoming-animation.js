@@ -36,6 +36,7 @@
   var noted = {};
 
   // Once per page and without content, so that a log can tell what was found.
+  var sized = 0;
   function note(what) {
     if (noted[what]) return;
     noted[what] = true;
@@ -60,14 +61,17 @@
   // The coloured bubble in a full-width row: the outermost painted element that
   // is most of the row. A quoted message inside it is painted too, but smaller.
   function bubbleOf(box) {
-    var all = [box].concat(Array.from(box.querySelectorAll("*")));
+    var all = [box].concat(Array.from(box.querySelectorAll("*"))), square = null;
     for (var i = 0; i < all.length; i++) {
       var el = all[i];
       if (!(el instanceof HTMLElement) || el.offsetWidth < 24 || el.offsetHeight < box.offsetHeight * 0.66) continue;
       if (el.offsetWidth > box.offsetWidth * 0.97 && el.childElementCount) continue;
-      if (alpha(getComputedStyle(el).backgroundColor) > 0.05) return el;
+      var cs = getComputedStyle(el);
+      if (alpha(cs.backgroundColor) <= 0.05) continue;
+      if (parseFloat(cs.borderBottomLeftRadius) || parseFloat(cs.borderBottomRightRadius)) return el;
+      square = square || el; // a box around the bubble has no round corners
     }
-    return null;
+    return square;
   }
   function isIncoming(rect) {
     var m = chat.main.getBoundingClientRect();
@@ -104,11 +108,11 @@
   function toBottom() { chat.list.scrollTop = chat.reversed ? 0 : chat.list.scrollHeight; }
 
   // ---- motion ----------------------------------------------------------------
-  function spring(omega, zeta) { // 0 → 1
-    var a = zeta * omega, w = omega * Math.sqrt(1 - zeta * zeta);
-    return function (t) { return 1 - Math.exp(-a * t) * (Math.cos(w * t) + a / w * Math.sin(w * t)); };
-  }
-  var SOFT = spring(17, 0.8), SOFT_TIME = 0.42;
+  // A spring that never goes past its goal: a few percent over the size of a
+  // long message is a bubble visibly bigger than the message.
+  var SOFT_TIME = 0.42;
+  function settled(t) { return 1 - (1 + 19 * t) * Math.exp(-19 * t); }
+  function SOFT(t) { return settled(t) / settled(SOFT_TIME); } // 0 → 1
   function progress(a) { return SOFT(Math.min(SOFT_TIME, (a.currentTime || 0) / 1000)); }
   function play(el, frameAt) {
     var frames = [], n = Math.round(SOFT_TIME * 60);
@@ -287,6 +291,25 @@
     return out;
   }
 
+  // The privacy blur softens the edge of the real one; a sharp one looks bigger.
+  function blurOf(el) {
+    var out = [];
+    for (; el && el !== chat.list; el = el.parentElement) {
+      var f = getComputedStyle(el).filter;
+      if (f && f !== "none") out.push(f);
+    }
+    return out.join(" ");
+  }
+  // For the log: the size aimed at and every other painted box, no content.
+  function sizes(bubble, box) {
+    var out = [];
+    Array.from(box.querySelectorAll("*")).some(function (el) {
+      if (el !== bubble && el.offsetWidth >= 24 && el.offsetHeight >= 16 && alpha(getComputedStyle(el).backgroundColor) > 0.05) out.push(el.offsetWidth + "x" + el.offsetHeight);
+      return out.length > 3;
+    });
+    return bubble.offsetWidth + "x" + bubble.offsetHeight + " of " + box.offsetWidth + "x" + box.offsetHeight + (out.length ? ", inside " + out.join(" ") : "");
+  }
+
   // Everything at its final place, at once.
   function settle() {
     glide.splice(0).forEach(function (a) { a.cancel(); });
@@ -332,6 +355,7 @@
     var g = growth = { stage: stage, hold: row.box.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 3000 }) }; // ends by itself, whatever happens
     glideFrom(row.box.getBoundingClientRect().bottom - older.box.getBoundingClientRect().bottom - room, row.box);
     var body = skin(stage, start, to, radius, cs.backgroundColor);
+    body.root.style.filter = blurOf(bubble);
     if (from !== null) {
       Object.assign(marks.style, { left: start.x + "px", top: start.y + "px", bottom: "auto", backgroundColor: "transparent" });
       stage.appendChild(marks);
@@ -357,6 +381,7 @@
       after(fade(body.root, body.opacity, 0, 170), function () { if (growth === g) settle(); });
     });
     note(from !== null ? "grown from the dots" : "grown");
+    if (sized++ < 6) note("size " + sizes(bubble, row.box));
   }
 
   function onRows(records) {

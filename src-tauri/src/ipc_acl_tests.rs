@@ -252,6 +252,7 @@ fn the_tab_bar_reaches_its_menu_and_order_but_no_account_changes() {
         "account_tab_menu",
         "reorder_accounts",
         "open_privacy_panel",
+        "toggle_focus_mode",
     ] {
         assert!(
             allowed(&app, "shell-main", local, cmd),
@@ -272,7 +273,12 @@ fn the_tab_bar_reaches_its_menu_and_order_but_no_account_changes() {
             "the tab bar must not reach {cmd}"
         );
     }
-    for cmd in ["account_tab_menu", "reorder_accounts", "open_privacy_panel"] {
+    for cmd in [
+        "account_tab_menu",
+        "reorder_accounts",
+        "open_privacy_panel",
+        "toggle_focus_mode",
+    ] {
         assert!(
             !allowed(&app, "wa-default", PAGE, cmd),
             "the page must not reach {cmd}"

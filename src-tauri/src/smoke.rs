@@ -188,7 +188,7 @@ fn accounts_show_as_tabs(app: &AppHandle, page: &str, other: &str) -> Result<boo
     let target = crate::accounts::window_label(other);
     crate::sessions::activate(app, page);
     let shown = wait(&|| {
-        eval(app, "shell-main", "document.documentElement.dataset.tabs==='on'&&document.querySelectorAll('.tab').length===2&&document.querySelectorAll('.tab[aria-selected=true]').length===1&&document.querySelector('#tabs').getBoundingClientRect().height>30")
+        eval(app, "shell-main", "document.documentElement.dataset.tabs==='on'&&document.querySelectorAll('.tab').length===2&&document.querySelectorAll('.tab[aria-selected=true]').length===1&&document.querySelector('#tabs').getBoundingClientRect().height>30&&document.querySelector('#focus').getBoundingClientRect().width>30")
             .is_ok_and(|v| v == "true")
     }) && top(page).is_some_and(|y| y > 0);
     let id = serde_json::to_string(other).map_err(|e| e.to_string())?;

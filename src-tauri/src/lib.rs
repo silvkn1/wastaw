@@ -240,6 +240,7 @@ pub fn run() {
             integration::attach_account,
             integration::reorder_accounts,
             integration::open_privacy_panel,
+            integration::toggle_focus_mode,
             tabmenu::account_tab_menu,
             integration::notification_diagnostics,
             integration::test_notification,

@@ -274,7 +274,7 @@ macro_rules! account_webview {
                 crate::settings::load($app).typing_dots,
                 crate::settings::load($app).receive_animation
             ))
-            .initialization_script(if crate::settings::load($app).focus_mode {
+            .initialization_script(if crate::sessions::focus_mode() {
                 include_str!("../resources/focus.js")
             } else {
                 ""

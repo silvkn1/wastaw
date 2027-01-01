@@ -10,7 +10,7 @@ function plusIcon(){const svg=document.createElementNS("http://www.w3.org/2000/s
 // Every unread count redraws them: the buttons stay, so a click between press and
 // release still counts, and nothing is touched when nothing changed.
 let drawn="",marked=null;
-const privacy=document.getElementById("privacy");
+const privacy=document.getElementById("privacy"),focus=document.getElementById("focus");
 function fillTab(b,a,reachable){
   const face=el("span","face"),parts=[face,el("span","tab-name",a.name)],where=a.detached?t("em outra janela"):a.asleep?t("suspensa, abra para receber mensagens"):"";
   b.setAttribute("aria-selected",String(a.selected));b.tabIndex=reachable?0:-1;
@@ -34,8 +34,8 @@ function newTab(id){
 }
 function drawTabs(){
   const list=Profiles.tabs(known,activeId),chosen=list.find(a=>a.selected);
-  // Without a chat page below there is nothing to blur.
-  privacy.hidden=!chosen;
+  // Without a chat page below there is nothing to blur or to focus on.
+  privacy.hidden=focus.hidden=!chosen;
   const now=JSON.stringify([list,t("em outra janela"),t("suspensa, abra para receber mensagens")]);
   if(now!==drawn){
     drawn=now;
@@ -148,6 +148,7 @@ window.refresh=async(currentId)=>{
 };
 document.getElementById("settings").onclick=()=>invoke("open_app_panel");
 privacy.onclick=()=>invoke("open_privacy_panel").catch(()=>{});
+focus.onclick=()=>invoke("toggle_focus_mode").catch(()=>{});
 // The page below has the same shortcuts (window.rs, bridge.js).
 window.addEventListener("keydown",e=>{
   if(e.ctrlKey===e.metaKey||e.altKey||e.repeat)return;

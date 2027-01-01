@@ -108,7 +108,7 @@ Di Windows, installer mendaftarkan Wastaw sebagai pembuka tautan `whatsapp://`, 
 - Login tersimpan, jadi kode QR cukup dipindai sekali.
 - Ikon tray dengan penanda pesan belum dibaca. Menutup jendela tidak menghentikan aplikasi, kecuali diubah di Pengaturan.
 - Titik mengetik ala iOS: balon tiga titik muncul saat lawan bicara mengetik, lalu membesar menjadi pesannya.
-- Mode fokus: `Ctrl+Shift+F` menyembunyikan daftar chat sampai ditekan lagi.
+- Mode fokus: tombol **Fokus** di bilah tab atau `Ctrl+Shift+F` menyembunyikan daftar chat sampai ditekan lagi.
 - Pintasan global untuk menampilkan atau menyembunyikan jendela.
 - Warna tema untuk Wastaw dan WhatsApp: Hijau (bawaan), Biru, Ungu, Merah muda, Jingga, atau Abu-abu. Pilih di **Pengaturan → Tampilan**.
 - Gaya kaca: panel tembus pandang dengan blur, dan pesan terlihat buram saat lewat di belakang bagian atas chat dan kolom ketik. Aktifkan di **Pengaturan → Tampilan → Gaya**.
